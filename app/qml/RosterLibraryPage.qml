@@ -19,7 +19,7 @@ Item {
         Row { x: 24; y: 22; spacing: 8
               Hdr { text: "ROSTERS  ·  " + Rosters.library.length }
               Info { anchors.verticalCenter: parent.verticalCenter
-                     tip: "Click a roster to open it. Your edits never change it: they become a new custom roster (Ctrl+S). The game lists custom rosters only as \"Custom Roster N\"; the names you give them show here." } }
+                     tip: "Click a roster to open it, and once more to go to its players. Your edits never change it: they become a new custom roster (Ctrl+S). The game lists custom rosters only as \"Custom Roster N\"; the names you give them show here." } }
         Txt { x: 24; y: 92; width: parent.width - 48; wrapMode: Text.WordWrap; visible: Rosters.library.length === 0
               text: "NO ROSTERS YET"
               color: "#B9B9C0"; font.pixelSize: 18 }
@@ -46,9 +46,10 @@ Item {
                     Rectangle { visible: lr.modelData.base; width: bt.implicitWidth + 16; height: 24; radius: 3; color: "#B9B9C0"
                         Text { id: bt; anchors.centerIn: parent; text: "READ-ONLY"; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 14 } }
                     Rectangle { visible: lr.modelData.open; width: ot.implicitWidth + 16; height: 24; radius: 3; color: "#EDEDED"
-                        Text { id: ot; anchors.centerIn: parent; text: "OPEN"; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 14 } }
+                        Text { id: ot; anchors.centerIn: parent; text: "✓ OPEN"; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 14 } }
                 }
-                MouseArea { id: lma; anchors.fill: parent; enabled: !lr.modelData.locked; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Rosters.openRoster(lr.modelData.key) }
+                MouseArea { id: lma; anchors.fill: parent; enabled: !lr.modelData.locked; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: if (lr.modelData.open) win.go("rplayers"); else Rosters.openRoster(lr.modelData.key) }
                 Tag { visible: !!lr.modelData.locked; anchors.right: parent.right; anchors.rightMargin: lr.modelData.active ? 96 : 24; anchors.verticalCenter: parent.verticalCenter
                       text: lr.modelData.online ? "ENCRYPTED" : "CAN'T BE READ"; tint: "#B9B9C0"
                       tip: lr.modelData.online ? "A roster the game downloaded is stored encrypted, so only the game can open it. Start from the default roster instead." : "This save has no roster in it that the app can read." }

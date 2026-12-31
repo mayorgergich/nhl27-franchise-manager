@@ -1217,7 +1217,8 @@ class ShotRunner(QObject):
         def best(n):
             return rm.rows[n]
         return [("rosterclicks-library", lambda: want("opens on the library", (page(), rm.info["ready"]), ("rlibrary", True))),
-                (".l", lambda: click("DEFAULT ROSTER", ymin=200, xmin=90)), (".l", lambda: want("the default roster is open", rm.info["key"], "base")),
+                (".l", lambda: click("✓ OPEN")), (".l", lambda: want("the open roster leads to its players", (page(), rm.info["key"]), ("rplayers", "base"))),
+                (".l", lambda: click("ROSTERS", ymax=60, nth=1)), (".l", lambda: want("back to the library", page(), "rlibrary")),
                 (".l", lambda: [click(x["title"], ymin=200, xmin=90) for x in rm.library if x["locked"]][:1]),
                 (".l", lambda: want("an encrypted roster does not open", rm.info["key"], "base")),
                 (".p", lambda: click("PLAYERS", ymax=60)), (".p", lambda: want("menu PLAYERS", page(), "rplayers")),
@@ -1243,7 +1244,8 @@ class ShotRunner(QObject):
                 (".e", lambda: (nav("rplayers"), rm.setSearch("van skater"))), (".e", lambda: want("the new player is in it", len(rm.rows), 1)),
                 (".e", lambda: (rm.setSearch(""), rm.select(keep["m"]["pid"]))),
                 (".e", lambda: want("the moved player is on the new team", rm.card["team"], keep["dst"].split(" · ")[0])),
-                ("rosterclicks-library-after", lambda: nav("rlibrary"))]
+                ("rosterclicks-library-after", lambda: nav("rlibrary")), (".z", lambda: click("DEFAULT ROSTER", ymin=200, xmin=90)),
+                (".z", lambda: want("another roster opens here", (page(), rm.info["key"]), ("rlibrary", "base")))]
 
     def _bap_click_steps(self, nav):
         """The Be a Pro home driven with a real mouse: every link, the menu, and the plan it shares with the Energy page."""
