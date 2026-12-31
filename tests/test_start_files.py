@@ -1,6 +1,7 @@
 """The files players double-click: the Windows .exe and what the Linux AppImage needs."""
 import importlib.util
 import os
+import runpy
 import shutil
 import sys
 import tempfile
@@ -51,6 +52,33 @@ class StartFiles(unittest.TestCase):
             self.assertEqual(main._again(), ["/x/App.AppImage"])           # our own AppImage
             os.environ["APPDIR"] = "/somewhere/else"
             self.assertEqual(main._again()[0], sys.executable)             # started from another program's AppImage
+
+
+class X11Libraries(unittest.TestCase):
+    """tools/linux/sitecustomize.py: which copy of the small X11 libraries the AppImage takes."""
+
+    def loaded(self, system):
+        with tempfile.TemporaryDirectory() as tmp:
+            x11, place = Path(tmp).resolve() / "x11", Path(tmp).resolve() / "a/b/c/d"
+            x11.mkdir()
+            place.mkdir(parents=True)
+            (x11 / "order.txt").write_text("libxcb-xkb.so.1 libxkbcommon.so.0 libxkbcommon-x11.so.0")
+            shutil.copy(ROOT / "tools/linux/sitecustomize.py", place)
+            got = []
+
+            def cdll(source, mode=0):
+                if "/" not in source and source not in system:
+                    raise OSError(source)
+                got.append(("own " if "/" in source else "system ") + Path(source).name)
+            with mock.patch("ctypes.CDLL", cdll):
+                runpy.run_path(str(place / "sitecustomize.py"))
+            return got
+
+    def test_keyboard_libraries_come_as_a_pair(self):
+        xkb, x11 = "libxkbcommon.so.0", "libxkbcommon-x11.so.0"
+        self.assertEqual(self.loaded({"libxcb-xkb.so.1", xkb, x11}), ["system libxcb-xkb.so.1", "system " + x11])
+        for system in (set(), {xkb}):                      # {xkb}: the mix of both crashed (seen 2026-12-31)
+            self.assertEqual(self.loaded(system), ["own libxcb-xkb.so.1", "own " + xkb, "own " + x11])
 
 
 if __name__ == "__main__":
