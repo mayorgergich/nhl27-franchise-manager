@@ -1,6 +1,6 @@
 """BE A PRO: the pages of a Be a Pro save (BeAPro<n>). Reads the saves, never writes one.
 
-HOME is the property `home`: banner, next trait point, line and form, the week's energy, ratings about to rise. The five pages
+HOME is the property `home`: banner, next trait point, line and form, the week's energy, ratings about to rise. The pages
 behind it have one property each: pro (who he is, his ratings with their EXP), adv (which trait node next, plans), conv
 (conversation tones and talks), line (line bands, grades) and energyPlan (the week's energy and Health, X-Factor prices)."""
 from __future__ import annotations
@@ -15,7 +15,7 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from nhl27core import media as MD
 from nhl27core import palette
 from nhl27core import ratings as R
-from nhl27core.beapro import advisor, convo, energy, lines, onice, save, traits
+from nhl27core.beapro import advisor, career, convo, energy, guide, lines, onice, save, traits
 from nhl27core.beapro.data import SHORT, load
 
 from . import backdrop
@@ -34,6 +34,15 @@ WINDOW, FORM_BAR = 8, 65   # a line move is judged on the average form of 8 game
 FORM_TIP = ("Form score per game, 0-100, from the save. The coach judges a line move or call-up on the average of 8 games at one "
             "level: 65 to pass, 75 after a confident answer, 70 to make the team.")
 LEVELS = {7: "PRESEASON", 44: "WORLD JUNIORS", 45: "WORLD JUNIORS"}
+TYPES = {0: "REGULAR SEASON", 9: "PRESEASON", 6: "WORLD JUNIORS", 7: "WORLD JUNIORS"}
+GOAL_NAME = {"line": ("LINE UP  ·  CALL-UP", "Judged when 8 games at this level are played, on their average form.\n65 after a modest answer (Humble, Influential), 75 after Swagger."),
+             "challenge": ("PERFORMANCE CHALLENGE", "The coach's challenge: the average form of 20 games at this level, against 65."),
+             "team": "The GM's preseason test. Under 70 he is sent down."}
+CHECKS = {"energy": ("ENERGY", "benergy", "12 energy in training make 1 point. The bar holds 12 and gains 6 every Monday; what does not fit is lost."),
+          "tp": ("TRAIT POINTS", "bskill", "A trait point works from the day it is spent."),
+          "xfp": ("X-FACTOR POINTS", "benergy", "What the points in the bank can buy."),
+          "health": ("HEALTH", "benergy", "Low Health takes EXP from the six physical ratings."),
+          "goal": ("COACH'S GOAL", "bcareer", "Games at this level so far, of the games the goal is judged on. A long sim can pass over them.")}
 TONE_COLOR = {"HUMBLE": "#5AC8FA", "SWAGGER": "#FF8A3D", "LEADER": "#FFD24A", "INFLUENTIAL": "#B48CFF",
               "CONFIDENT": "#3DDC5A"}
 BUDGETS = [3, 6, 10, 20, 40]
@@ -63,6 +72,19 @@ def _named(text: str) -> str:
     return text.replace("%1s", "[name]")
 
 
+def _months(a: str, b: str) -> list[dict]:
+    """Month starts between two dates, thinned to at most eight, for a time axis."""
+    import datetime
+    x, y = datetime.date.fromisoformat(a), datetime.date.fromisoformat(b)
+    out, m = [], x.replace(day=1)
+    while m <= y:
+        if m >= x:
+            out.append(m)
+        m = (m + datetime.timedelta(days=32)).replace(day=1)
+    keep = out[::-(-len(out) // 8) or 1]
+    return [{"t": (m - x).days / max(1, (y - x).days), "text": m.strftime("%b").upper() + (f" {m.year}" if m.month == 1 or i == 0 else "")} for i, m in enumerate(keep)]
+
+
 def _logo(t: dict | None) -> str:
     return MD.club_mark(types.SimpleNamespace(full_name=t["fullName"], abbr=t["abbr"], primary=t["primary"], secondary=t["secondary"])) if t else ""
 
@@ -83,11 +105,13 @@ class BeAProBoard(QObject):
     changed = Signal()
     loadedChanged = Signal()
     _loaded = Signal(object)
+    _pastRead = Signal(str)
 
     def __init__(self, backend):
         super().__init__()
         self.b = backend
         self.save_dir = Path(backend.save_dir)
+        self._home = Path(backend.home.root)
         self.state_path = Path(backend.home.root) / "beapro" / "state.json"
         self.loaded = False
         self._busy = False
@@ -106,7 +130,10 @@ class BeAProBoard(QObject):
         self._weeks = 4
         self._trades = 0
         self._pages = {}
+        self._days = []                                          # the career's recorded days up to the open save
+        self._reading = False                                    # the other saves of this career are being read
         self._loaded.connect(self._on_loaded)
+        self._pastRead.connect(self._on_past)
         self.poll = QTimer(self)
         self.poll.setInterval(4000)
         self.poll.timeout.connect(self._check_disk)
@@ -142,6 +169,8 @@ class BeAProBoard(QObject):
             out["slot"] = want
             pro = save.read_pro(self.save_dir / want)
             out["pro"] = pro
+            career.record(self._home, pro, self._mtime(want))
+            out["days"] = career.past(self._home, pro)
             t = pro["teams"]["current"] or pro["teams"]["orgC"]
             prim = f"#{t['primary']:06X}" if t else palette.NEUTRAL["primary"]
             sec = f"#{t['secondary']:06X}" if t else palette.NEUTRAL["secondary"]
@@ -188,12 +217,55 @@ class BeAProBoard(QObject):
             self._sig = out["sig"]
             self._disk_changed = False
             self._talk = None
+            self._days = out["days"]
             self._write_state(slot=self._slot)
             self._build()
             self.poll.start()
+            self._read_past()
         self.loaded = True
         self.changed.emit()
         self.loadedChanged.emit()
+
+    def _mtime(self, slot) -> float:
+        return (self.save_dir / slot / "DATA").stat().st_mtime
+
+    # ------------------------------------------------------------------ the career's other saves
+    def _read_past(self):
+        """Record this pro's other saves (the game's backups too) in the background; one that is recorded already is not read."""
+        pro, slots = self._pro, list(self._slots)
+        name = [pro["player"][k].casefold() for k in ("first", "last")]
+        have = career.known(self._home, pro)
+
+        def todo(s):
+            m = s["meta"]
+            y = str(m.get("SeasonYear", ""))
+            day = f"{y[:4]}-{y[4:6]}-{y[6:8]}"
+            return s["slot"] != pro["slot"] and [str(m.get(k, "")).casefold() for k in ("PlayerFirstName", "PlayerLastName")] == name \
+                and have.get(day, -1) < s["mtime"]
+        rest = [s["slot"] for s in slots if todo(s)]
+        if not rest or self._reading:
+            return
+        self._reading = True
+        self.changed.emit()
+
+        def work():
+            for slot in rest:
+                try:
+                    career.record(self._home, save.read_pro(self.save_dir / slot), self._mtime(slot))
+                except Exception:                                # noqa: BLE001  (a save the game is writing right now)
+                    traceback.print_exc()
+            self._pastRead.emit(pro["slot"])
+        threading.Thread(target=work, daemon=True).start()
+
+    @Slot(str)
+    def _on_past(self, slot):
+        self._reading = False
+        if self._pro:
+            self._days = career.past(self._home, self._pro)
+            self._pages.update(career=self._page_career(self._pro), sim=self._page_sim(self._pro))
+        self.changed.emit()
+        if self._pro and slot != self._pro["slot"]:               # another save was opened meanwhile
+            self._read_past()
 
     def _disk_sig(self, slot):
         try:
@@ -214,7 +286,8 @@ class BeAProBoard(QObject):
     def _build(self):
         p = self._pro
         self._pages = {"pro": self._page_pro(p), "adv": self._page_adv(p), "conv": self._page_conv(p),
-                       "line": self._page_line(p), "energy": self._page_energy()}
+                       "line": self._page_line(p), "energy": self._page_energy(),
+                       "sim": self._page_sim(p), "career": self._page_career(p)}
         self._pages["home"] = self._page_home(p)
 
     def _owned(self) -> set:
@@ -391,6 +464,116 @@ class BeAProBoard(QObject):
         return {"rows": rows, "n": len(run), "window": WINDOW, "bar": FORM_BAR, "avg": round(sum(last) / len(last)) if last else None,
                 "level": LEVELS.get(lv["level"], lg if lg in ("NHL", "AHL") else "") if lv else "", "tip": FORM_TIP}
 
+    # ------------------------------------------------------------------ career
+    @staticmethod
+    def _level(g: dict) -> str:
+        """The kind of game: the level's name, or the club's league."""
+        lg = (g["team"] or {}).get("league", "")
+        return LEVELS.get(g["level"], lg if lg in ("NHL", "AHL") else "LEAGUE")
+
+    def _goals(self, p) -> dict:
+        g = guide.goals(p)
+        rows = [{"name": GOAL_NAME[w["key"]][0], "tip": GOAL_NAME[w["key"]][1], "n": w["n"], "games": w["games"], "avg": w["avg"], "forms": w["forms"],
+                 "bars": [dict(b, need=b["need"], good=b["status"] in ("PASSED", "ON TRACK"), bad=b["status"] in ("MISSED", "OUT OF REACH", "BEHIND"))
+                          for b in w["bars"]]} for w in g["windows"]]
+        pre = g["preseason"]
+        if pre:
+            rows.append({"name": "MAKE THE TEAM", "tip": GOAL_NAME["team"], "n": max(4, pre["games"]), "games": pre["games"], "avg": pre["avg"],
+                         "forms": pre["forms"], "bars": [{"answer": "ANY", "bar": pre["bar"], "need": None, "status": pre["status"],
+                                                          "good": pre["status"] in ("PASSED", "ON TRACK"), "bad": pre["status"] in ("MISSED", "BEHIND")}]})
+        return {"rows": rows, "level": LEVELS.get(g["level"], "") if g["games"] else ""}
+
+    def _page_career(self, p) -> dict:
+        import datetime
+        days, goalie = self._days or [career.day(p)], p["player"]["kind"] == "goalie"
+        num = [datetime.date.fromisoformat(d["date"]).toordinal() for d in days]
+        a, span = num[0], max(1, num[-1] - num[0])
+        lo, hi = min(d["overall"] for d in days) - 1, max(d["overall"] for d in days) + 1
+        step = 1 if hi - lo <= 6 else 2 if hi - lo <= 12 else 5
+        lo, hi = lo - lo % step, hi + -hi % step
+        pts = [{"t": (n - a) / span, "ovr": d["overall"], "date": _day(d["date"]),
+                "tip": f"{_day(d['date'])}, {d['date'][:4]}  ·  {d['overall']} OVR" + (f"  ·  {d['health']}% HEALTH" if d["health"] is not None else "")}
+               for n, d in zip(num, days)]
+        said = [0]                                               # the points with their number written out: none too close to the next
+        for i, q in enumerate(pts):
+            if i and (q["ovr"] != pts[i - 1]["ovr"] or i == len(pts) - 1):
+                if q["t"] - pts[said[-1]]["t"] < 0.05 and i == len(pts) - 1 and len(said) > 1:
+                    said.pop()
+                if q["t"] - pts[said[-1]]["t"] >= 0.05:
+                    said.append(i)
+        for i, q in enumerate(pts):                              # nor under the line up to the next
+            nx = pts[i + 1] if i + 1 < len(pts) else None
+            q["said"] = i in said and not (nx and nx["t"] - q["t"] < 0.03 and nx["ovr"] > q["ovr"])
+        games = career.games(days)
+        stays = sorted([(d["date"], 0, d["team"]) for d in days if d["team"]] + [(g["date"], 1, g["team"]) for g in games if g["team"]], key=lambda x: x[:2])
+        clubs = []
+        for date, _, t in stays:
+            if not clubs or clubs[-1]["row"] != t["row"]:
+                clubs.append({"row": t["row"], "t": min(1.0, max(0.0, (datetime.date.fromisoformat(date).toordinal() - a) / span)), "abbr": t["abbr"],
+                              "logo": _logo(t), "name": _club(t)})
+        by = {}
+        for g in games:
+            by.setdefault(((g["team"] or {}).get("row"), self._level(g) == "PRESEASON"), []).append(g["form"])
+        rows, order = {}, {0: 1, 9: 0, 6: 2, 7: 2}
+        for r in p["totals"]:                                    # the World Juniors' two rows are one line
+            k = (r["year"], order.get(r["type"], 3), (r["team"] or {}).get("row", -1))
+            c = rows.setdefault(k, {"team": r["team"], "year": r["year"], "type": r["type"]})
+            for f, v in r.items():
+                if f not in ("team", "year", "type", "tier"):
+                    c[f] = c.get(f, 0) + v
+
+        def line(r):
+            f = by.get(((r["team"] or {}).get("row"), r["type"] == 9), [])
+            toi = r["toi"] // max(1, r["gp"])
+            cells = [r["gp"], r["w"], f"{r['ga'] * 3600 / max(1, r['toi']):.2f}", f"{(r['sa'] - r['ga']) / max(1, r['sa']):.3f}".lstrip("0")] if goalie else \
+                [r["gp"], r["g"], r["a"], r["pts"], f"{r['pm']:+d}" if r["pm"] else "0", r["shots"], f"{toi // 60}:{toi % 60:02d}"]
+            return {"logo": _logo(r["team"]), "abbr": (r["team"] or {}).get("abbr", ""), "club": _club(r["team"]),
+                    "sub": f"{r['year']}-{(r['year'] + 1) % 100:02d}  ·  {TYPES.get(r['type'], 'PLAYOFFS')}", "cells": [str(c) for c in cells],
+                    "form": str(round(sum(f) / len(f))) if f and len(f) == r["gp"] else "—"}
+        years = len({g["date"][:4] for g in games}) > 1
+        log = [{"date": _day(g["date"]) + (f", {g['date'][:4]}" if years else ""), "level": self._level(g), "opp": (g["opp"] or {}).get("abbr", "?"), "logo": _logo(g["opp"]),
+                "tip": f"{_club(g['team'])} vs {_club(g['opp'])}", "g": g["g"], "a": g["a"], "pm": g["pm"], "shots": g["shots"],
+                "toi": f"{g['toi'] // 60}:{g['toi'] % 60:02d}", "fo": f"{g['foWon']}/{g['foTaken']}" if g["foTaken"] else "—", "form": g["form"],
+                "ok": g["form"] >= FORM_BAR} for g in reversed(games)]
+        return {"points": pts, "lo": lo, "hi": hi, "step": step, "clubs": clubs, "months": _months(days[0]["date"], days[-1]["date"]),
+                "goals": self._goals(p), "goalie": goalie, "bar": FORM_BAR, "saves": len(days), "games": log,
+                "cols": ["GP", "W", "GAA", "SV%"] if goalie else ["GP", "G", "A", "P", "+/-", "S", "TOI"],
+                "totals": [line(rows[k]) for k in sorted(rows, reverse=True)]}
+
+    # ------------------------------------------------------------------ before a sim
+    def _page_sim(self, p) -> dict:
+        st, days = p["store"], self._days or [career.day(p)]
+        out = {"has": st["energy"] is not None and st["health"] is not None and bool(p["date"])}
+        if not out["has"]:
+            return out
+        e, h, d = st["energy"], st["health"], p["date"]
+        g = guide.goals(p)
+        fix = {"energy": f"TRAIN: {e // guide.TRAIN_COST} USES" if e >= guide.TRAIN_COST else "SPENT", "tp": "SPEND THEM" if p["logic"]["tp"] else "SPENT",
+               "health": f"{guide.health(h)['energy']} ENERGY OR {guide.health(h)['days']} DAYS TO 100" if h < 90 else "GOOD",
+               "goal": "GAME BY GAME" if g["inside"] else "NONE OPEN"}
+        chk = []
+        for c in guide.checklist(p, g):
+            label, page, tip = CHECKS[c["key"]]
+            text = fix.get(c["key"], "")
+            if c["key"] == "xfp":
+                text = "  ·  ".join(f"{b['name']} {b['cost']}" for b in c["buys"]) or "NOTHING TO BUY YET"
+                tip += "".join(f"\n{b['name']}: {b['tier']}, {b['cost']} XFP" for b in c["buys"])
+            chk.append({"label": label, "page": page, "tip": tip, "ok": c["ok"], "value": c["value"] or "—", "fix": text})
+        safe = guide.safe_until(e, h, d)
+        sims = [dict(guide.sim_loss(e, h, d, n), label=label) for label, n in guide.SPANS]
+        games = career.games(days)
+        gaps = [{"span": f"{_day(r['from'])} – {_day(r['to'])}", "came": r["came"], "points": r["points"], "rest": r["rest"]}
+                for r in guide.stretches(days, games)]
+        held = guide.held_back(p, days)
+        hs = guide.health(h)
+        out.update(energy=e, cap=guide.CAP, points=e // guide.PER_POINT, checks=chk, safe=_day(safe), safeDay="SUNDAY",
+                   sims=[{"label": s["label"], "until": _day(s["until"]), "lost": s["lost"], "points": f"{s['points']:.1f}".removesuffix(".0")} for s in sims],
+                   gaps=gaps[::-1], health=h, penalty=hs["penalty"],
+                   held=[{"name": SHORT[r["attr"]], "live": r["live"], "full": r["full"], "held": r["held"],
+                          "tip": f"{r['held']:,} EXP below his best at full Health" if r["held"] else ""} for r in held],
+                   history=[{"date": _day(x["date"]), "health": x["health"]} for x in days if x["health"] is not None][-14:])
+        return out
+
     def _page_adv(self, p) -> dict:
         r = advisor.rank(p)
         w = r["weights"]
@@ -523,6 +706,9 @@ class BeAProBoard(QObject):
     conv = Property("QVariant", lambda self: self._pages.get("conv", {}), notify=changed)
     line = Property("QVariant", lambda self: self._pages.get("line", {}), notify=changed)
     energyPlan = Property("QVariant", lambda self: self._pages.get("energy", {}), notify=changed)
+    sim = Property("QVariant", lambda self: self._pages.get("sim", {}), notify=changed)
+    career = Property("QVariant", lambda self: self._pages.get("career", {}), notify=changed)
+    reading = Property(bool, lambda self: self._reading, notify=changed)
 
     # ------------------------------------------------------------------ actions
     @Slot(int)

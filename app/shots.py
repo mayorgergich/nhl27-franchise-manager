@@ -1260,15 +1260,23 @@ class ShotRunner(QObject):
         def link(text, target):
             return [(".l", lambda: click(text + "  ›")), (".l", lambda: want(text, page(), target)),
                     (".l", lambda: click("HOME", ymax=60)), (".l", lambda: want("menu HOME", page(), "bhome"))]
+        def key(k, target):
+            return [(".k", lambda: QTest.keyClick(w, k, Qt.KeyboardModifier.ControlModifier)), (".k", lambda: want(f"Ctrl+{k.name[-1]}", page(), target))]
+
+        def check(label, target):                                                          # a tile of SIM CHECK opens the page that settles it
+            return [*key(Qt.Key.Key_7, "bsim"), (".s", lambda: click(label, ymin=200, ymax=330)), (".s", lambda: want("check " + label, page(), target))]
         return [("bapclicks-home", lambda: want("opens on HOME", page(), "bhome")),
                 *link("SKILL POINTS", "bskill"), *link("LINE & GRADES", "bline"), *link("ALL RATINGS", "bpro"), *link("PLAN", "benergy"),
                 (".c", lambda: click(bp.home["next"][1]["label"], ymin=344)), (".c", lambda: want("a trait card", page(), "bskill")),
-                (".k", lambda: QTest.keyClick(w, Qt.Key.Key_6, Qt.KeyboardModifier.ControlModifier)), (".k", lambda: want("Ctrl+6", page(), "benergy")),
+                *key(Qt.Key.Key_6, "benergy"),
                 *[(".p", lambda: click("+", nth=2))] * 4,                                  # X-Factor training, four uses a week
                 (".p", lambda: want("X-Factor uses planned", [a["n"] for a in bp.energyPlan["alloc"]], [2, 4, 0, 0, 0, 0])),
-                (".k", lambda: QTest.keyClick(w, Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)), (".k", lambda: want("Ctrl+1", page(), "bhome")),
+                *key(Qt.Key.Key_1, "bhome"),
                 ("bapclicks-plan", lambda: want("HOME shows the plan's points", (bp.home["week"]["tp"], bp.home["week"]["xfp"]),
                                                 (bp.energyPlan["res"]["tp"], bp.energyPlan["res"]["xfp"]))),
+                *check("ENERGY", "benergy"), *check("TRAIT POINTS", "bskill"), *check("HEALTH", "benergy"), *check("COACH'S GOAL", "bcareer"),
+                ("bapclicks-career", lambda: want("the career's days", len(bp.career["points"]) >= 1 and not bp.reading, True)),
+                *key(Qt.Key.Key_8, "bcareer"), *key(Qt.Key.Key_1, "bhome"),
                 (".h", lambda: move(at("CLOSEST TO +1"))), (".r", lambda: click("REFRESH", ymax=60)), (".r", lambda: want("REFRESH keeps the page", page(), "bhome"))]
 
     def _beapro_script(self, nav):
@@ -1311,7 +1319,9 @@ class ShotRunner(QObject):
                  ("bap-energy-zero", lambda: ([bp.stepAlloc(k, -12) for k in ("skill", "xfactor", "health", "brand",
                                                                              "management", "teammate")],
                                               bp.setWeeks(1), bp.stepTrades(-3))),
-                 (".bap-energy-reset", lambda: (bp.stepAlloc("skill", 2), bp.setWeeks(4)))]
+                 (".bap-energy-reset", lambda: (bp.stepAlloc("skill", 2), bp.setWeeks(4))),
+                 ("bap-sim", lambda: nav("bsim")),
+                 ("bap-career", lambda: nav("bcareer"))]
 
         def mode(m):
             return lambda: QMetaObject.invokeMethod(self.win, "setMode", Q_ARG("QVariant", m))
@@ -1321,7 +1331,8 @@ class ShotRunner(QObject):
             n = lb.split(" ")[0]
             steps += [(f"bap-home-{n}", lambda lb=lb: (bp.setSlot(lb), nav("bhome"))),
                       (f"bap-pro-{n}", lambda: nav("bpro")), (f"bap-skill-{n}", lambda: nav("bskill")), (f"bap-line-{n}", lambda: nav("bline")),
-                      (f"bap-energy-{n}", lambda: nav("benergy")), (f"bap-convo-{n}", lambda: nav("bconvo"))]
+                      (f"bap-energy-{n}", lambda: nav("benergy")), (f"bap-convo-{n}", lambda: nav("bconvo")),
+                      (f"bap-sim-{n}", lambda: nav("bsim")), (f"bap-career-{n}", lambda: nav("bcareer"))]
         first = next((s for s in bp.info.get("slots", []) if s.startswith(bp.info["slot"] + " ")), "")
         steps += [(".bap-first-slot", lambda: bp.setSlot(first))]
         return steps

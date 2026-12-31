@@ -1,4 +1,5 @@
 """Folders, the running-game check, packing, folder swaps and pictures: no game and no save needed. python -m unittest"""
+import datetime
 import json
 import os
 import random
@@ -282,6 +283,85 @@ class Careers(unittest.TestCase):
         mins = [x["min"] for x in lines.letters()]
         self.assertEqual(mins, sorted(mins, reverse=True))
         self.assertEqual([len(lines.targets(x)) for x in ("NHL", "AHL", "CHL", "?")], [4, 4, 4, 0])
+
+
+class CareerRecord(unittest.TestCase):
+    """The Career and Sim Check pages' rules, on a made-up career."""
+    HOME = {"row": 1, "name": "Home", "abbr": "HOM", "league": "AHL", "fullName": "Home Club", "primary": 1, "secondary": 2}
+    UP = {"row": 2, "name": "Up", "abbr": "UPC", "league": "NHL", "fullName": "Up Club", "primary": 3, "secondary": 4}
+
+    def pro(self, date="2026-10-25", forms=(), level=14, club=None, start="2026-10-01", **kw):
+        d0 = datetime.date.fromisoformat(start)
+        club = club or self.HOME
+        games = [{"date": (d0 + datetime.timedelta(days=2 * i)).isoformat(), "team": club, "opp": self.UP, "no": i + 1, "level": level, "form": f,
+                  "toi": 900, "a": 0, "g": 0, "pm": 0, "shots": 1, "foTaken": 0, "foWon": 0} for i, f in enumerate(forms)]
+        store = {"energy": 6, "health": 100, "xfp": 0, "xfactors": []}
+        store.update(kw.pop("store", {}))
+        p = {"date": date, "player": {"last": "Test", "first": "Pat", "born": "2007-01-02", "heightIn": 73, "ptype": 7, "index": 4000, "overall": 70},
+             "teams": {"current": club}, "logic": {"tp": 0, "nodes": []}, "store": store, "games": games, "totals": [], "archetype": None,
+             "ratings": [{"name": "overall", "live": 70}, {"name": "speed", "attr": 21, "live": 80, "exp": 900}]}
+        p.update(kw)
+        return p
+
+    def test_goals(self):
+        from nhl27core.beapro import guide
+        g = guide.goals(self.pro(forms=[100, 40, 60, 50]))
+        line, long = g["windows"]
+        self.assertEqual([(b["status"], b["need"]) for b in line["bars"]], [("BEHIND", 68), ("BEHIND", 88)])        # (520 - 250) / 4, (600 - 250) / 4
+        self.assertEqual((long["games"], long["bars"][0]["need"]), (4, 66))                                          # (1,300 - 250) / 16
+        self.assertEqual([b["status"] for b in guide.goals(self.pro(forms=[70] * 9))["windows"][0]["bars"]], ["PASSED", "MISSED"])
+        self.assertEqual(guide.goals(self.pro(forms=[0] * 7))["windows"][0]["bars"][0]["status"], "OUT OF REACH")
+        pre = guide.goals(self.pro(forms=[72, 70], level=7, club=self.UP))
+        self.assertEqual((pre["windows"], pre["preseason"]["status"], pre["inside"]), ([], "ON TRACK", True))
+        down = self.pro(forms=[72, 60], level=7, club=self.UP)
+        down["teams"] = {"current": self.HOME}                                                                       # sent down after the preseason
+        self.assertEqual([w["games"] for w in guide.goals(down)["windows"]], [0, 0])
+
+    def test_energy_lost_in_a_sim(self):
+        from nhl27core.beapro import energy, guide
+        with mock.patch.object(energy, "weekly_gain", lambda h: 6):
+            self.assertEqual(guide.mondays("2026-01-04", "2026-01-05"), 1)
+            self.assertEqual([guide.sim_loss(e, 100, "2026-01-23", 151)["lost"] for e in (12, 0)], [132, 120])
+            for e in range(13):
+                last = guide.safe_until(e, 100, "2026-03-03")
+                n = (datetime.date.fromisoformat(last) - datetime.date(2026, 3, 3)).days
+                self.assertEqual((guide.sim_loss(e, 100, "2026-03-03", n)["lost"], guide.sim_loss(e, 100, "2026-03-03", n + 1)["lost"] > 0), (0, True), e)
+
+    def test_record(self):
+        from nhl27core.beapro import career
+        with tempfile.TemporaryDirectory() as t:
+            home = Path(t)
+            a, b = self.pro("2026-10-05", [50, 60]), self.pro("2026-10-25", [50, 60, 70])
+            other = self.pro("2026-10-10", [50, 99])                                             # the same days played again another way
+            twin = self.pro("2026-10-25", [10])
+            twin["player"] = dict(twin["player"], born="2006-05-05")                             # another career under the same name
+            for p in (b, a, other, twin):
+                self.assertTrue(career.record(home, p, 5))
+            self.assertFalse(career.record(home, a, 4))                                          # an older file of a day already known
+            self.assertEqual([d["date"] for d in career.past(home, b)], ["2026-10-05", "2026-10-25"])
+            self.assertEqual([d["date"] for d in career.past(home, a)], ["2026-10-05"])          # nothing from after the open save
+            self.assertEqual([g["form"] for g in career.games(career.past(home, b))], [50, 60, 70])
+            self.assertEqual(len(career.past(home, twin)), 1)
+            (career.folder(home, b) / "2026-10-07.json").write_text("{", encoding="utf-8")       # a damaged file is no fault
+            self.assertEqual(len(career.past(home, b)), 2)
+
+    def test_season_rows(self):
+        from nhl27core.beapro import career
+        sk = bytearray(52)
+        struct.pack_into("<HHHBBI", sk, 0, 4000, 7, 2026, 0, 1, 9000)
+        sk[0x29], sk[0x16], sk[0x0C], sk[0x1E] = 8, 2, 3, 5
+        go = bytearray(48)
+        struct.pack_into("<HHHBBI", go, 0, 4000, 9, 2026, 0, 0, 7200)
+        go[0x27], go[0x12], go[0x24], go[0x16] = 2, 5, 60, 1
+        table = lambda rows: struct.pack("<II", len(rows), 0) + b"".join(rows)                   # noqa: E731
+        body = bytes(4) + b"".join(struct.pack("<I", 4) + bytes(4) for _ in range(9)) + bytes(4) + table([]) + table([bytes(go)]) + table([]) + \
+            table([bytes(52), bytes(sk)])
+        got = career.read_seasons(body, 4000)
+        self.assertEqual([(r["team"], r["year"], r["gp"], r["g"], r["a"], r["pts"], r["toi"]) for r in got], [(7, 2026, 8, 2, 3, 5, 9000)])
+        got = career.read_seasons(body, 4000, True)
+        self.assertEqual([(r["team"], r["gp"], r["ga"], r["sa"], r["w"]) for r in got], [(9, 2, 5, 60, 1)])
+        for n in range(len(body)):                                                               # a body cut anywhere is no crash
+            career.read_seasons(body[:n], 4000)
 
 
 class Fonts(unittest.TestCase):

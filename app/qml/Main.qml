@@ -18,7 +18,7 @@ Window {
     property string page: "dashboard"
     property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves, read only)
     readonly property var rosterPages: ["rlibrary", "rplayers", "rsave"]
-    readonly property var bapPages: ["bhome", "bpro", "bskill", "bconvo", "bline", "benergy"]
+    readonly property var bapPages: ["bhome", "bpro", "bskill", "bconvo", "bline", "benergy", "bsim", "bcareer"]
     property var history: []
     property string dashMode: "proj"     // Trends page's projections panel: proj = the game's projections, watch = season end
     readonly property real stageH: Math.round(Math.max(1080, Math.min(1440, 1920 * height / Math.max(1, width))))
@@ -30,7 +30,8 @@ Window {
     readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
                                         rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE",
-                                        bhome: "HOME", bpro: "RATINGS", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH" })
+                                        bhome: "HOME", bpro: "RATINGS", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
+                                        bsim: "SIM CHECK", bcareer: "CAREER" })
     // The top menu, per mode. A menu's `tabs` are its pages (the drop-down, and the tab row under the bar); `tab` opens
     // the Talks page on that talk, `lt` the League page on that table, `show` hides a page while it has nothing to show.
     readonly property var franchiseNav: [
@@ -123,6 +124,8 @@ Window {
     Shortcut { sequence: "Ctrl+4"; enabled: win.bp; onActivated: win.go("bconvo") }
     Shortcut { sequence: "Ctrl+5"; enabled: win.bp; onActivated: win.go("bline") }
     Shortcut { sequence: "Ctrl+6"; enabled: win.bp; onActivated: win.go("benergy") }
+    Shortcut { sequence: "Ctrl+7"; enabled: win.bp; onActivated: win.go("bsim") }
+    Shortcut { sequence: "Ctrl+8"; enabled: win.bp; onActivated: win.go("bcareer") }
     Shortcut { sequence: "Ctrl+Shift+B"; onActivated: win.setMode(win.bp ? "franchise" : "beapro") }
     Shortcut { sequence: "Ctrl+PgDown"; enabled: win.fr; onActivated: win.stepTab(1) }
     Shortcut { sequence: "Ctrl+PgUp"; enabled: win.fr; onActivated: win.stepTab(-1) }
@@ -219,7 +222,7 @@ Window {
             focus: true
             source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", trends: "DashboardPage.qml",
                        bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
-                       bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml",
+                       bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml", bsim: "beapro/BapSimPage.qml", bcareer: "beapro/BapCareerPage.qml",
                        rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml",
                        players: "PlayersPage.qml", teams: "TeamsPage.qml", draft: "DraftPage.qml", contracts: "ContractsPage.qml", trades: "TradesPage.qml", freeagents: "FreeAgentsPage.qml", roster: "RosterPage.qml", morale: "MoralePage.qml", lines: "LinesPage.qml", staff: "StaffPage.qml", owner: "OwnerPage.qml", awards: "AwardsPage.qml", league: "LeaguePage.qml", expansion: "ExpansionPage.qml", rules: "RulesPage.qml", calendar: "CalendarPage.qml", talks: "TalksPage.qml", review: "ReviewPage.qml",
                        saves: "SavesPage.qml", picker: "PickerPage.qml" })[win.page] : ""
@@ -231,7 +234,7 @@ Window {
             Repeater {
                 model: win.page === "players" ? [["ENTER", "Edit"], ["↑ ↓", "Change rating"], ["ESC", "Back"], ["CTRL+S", "Apply"], ["/", "Search"], ["TAB", "Next field"]]
                      : win.page === "picker" ? [["ENTER", "Open"], ["↑ ↓", "Choose"]].concat(App.header.ready ? [["ESC", "Stay on " + App.header.slot]] : [])
-                     : win.bp ? [["ESC", "Back"], ["CTRL+1…6", "Screens"], ["CTRL+R", "Refresh"], ["CTRL+SHIFT+B", "Franchise"]]
+                     : win.bp ? [["ESC", "Back"], ["CTRL+1…8", "Screens"], ["CTRL+R", "Refresh"], ["CTRL+SHIFT+B", "Franchise"]]
                      : !win.fr ? [["ESC", "Back"], ["CTRL+S", "Save roster"], ["/", "Search"], ["CTRL+1…2", "Screens"], ["CTRL+SHIFT+R", "Franchise"]]
                      : [["ESC", "Back"], ["CTRL+S", "Apply"], ["/", "Search"], ["CTRL+0…9", "Screens"], ["TAB", "Next field"]]
                 Row {

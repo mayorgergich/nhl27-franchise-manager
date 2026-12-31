@@ -38,6 +38,8 @@ Save in the game, press **REFRESH** in the app, and see where your career stands
 | **Conversations** | What each tone usually brings, and what every answer does in the talks with your coach, GM, agent, teammates and the media |
 | **Line & Grades** | Your line score, how far the next line or the NHL is, how close you are to moving down, and the EXP for each game grade |
 | **Energy** | A weekly plan: choose how you spend your energy and see the trait points, X-Factor points and health after some weeks |
+| **Sim Check** | What to settle before you simulate, and how far you can sim before weekly energy is lost |
+| **Career** | Your overall over time, the coach's goals and what your next games must average, season totals and every game with its form |
 
 <!-- pictures -->
 ![Be a Pro home: the next trait point, your line and form, the week's energy and the ratings closest to going up](docs/beapro-home.jpg)
@@ -50,6 +52,8 @@ Save in the game, press **REFRESH** in the app, and see where your career stands
 <!-- /pictures -->
 
 - It never changes a Be a Pro save.
+- The game forgets its older saves and last season's games. The app keeps its own small record of every save it opens, so the
+  Career page grows as you play.
 - Numbers marked **UNVERIFIED** or **ESTIMATE** were worked out from the game and not yet confirmed in a played career.
 - So far it has been tried with forwards only. Goalies and defensemen are read by the same rules, and the pages say so.
 

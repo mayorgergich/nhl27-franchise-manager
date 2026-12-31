@@ -21,6 +21,7 @@ from ..container import read_chunks, read_param, read_slot
 from ..franchise import COMP, LIVE_MAPS, PROJ_MAPS, START_MAPS, FranchiseSave
 from ..tdb import TDB
 from . import xp
+from .career import level_run, read_seasons                  # noqa: F401
 from .data import ATTRS, CODES, GOALIE_ATTRS, GOALIE_CODES, load
 
 LOGIC = 0xC0F3C086
@@ -141,17 +142,8 @@ def read_games(body: bytes) -> list[dict]:
         e = b[8 + GAME * i:8 + GAME * (i + 1)]
         out.append({"date": (DAY0 + datetime.timedelta(days=_u16(e, 0))).isoformat(), "team": _u16(e, 4), "opp": _u16(e, 6),
                     "toi": _u16(e, 8), "level": e[14], "form": e[22], "no": e[23], "a": e[26], "g": e[28],
-                    "pm": struct.unpack_from("<b", e, 38)[0], "shots": e[45]})
+                    "pm": struct.unpack_from("<b", e, 38)[0], "shots": e[45], "foTaken": e[18], "foWon": e[19]})
     return out
-
-
-def level_run(games: list[dict]) -> list[dict]:
-    """The games since the last one numbered 1: the count restarts at every new level (and the coach's windows with it)."""
-    start = 0
-    for k, g in enumerate(games):
-        if g["no"] == 1:
-            start = k
-    return games[start:]
 
 
 def archetype_of(p, base: dict) -> dict | None:
@@ -241,6 +233,9 @@ def read_pro(slot: Path, fs: FranchiseSave | None = None) -> dict:
     games = read_games(ch.get(STATS, b""))
     for g in games:
         g["team"], g["opp"] = team(g["team"]), team(g["opp"])
+    totals = read_seasons(ch.get(STATE, b""), pidx, goalie)
+    for r in totals:
+        r["team"] = team(r["team"])
     fb = ch.get(FEEDBACK, b"")
     pos = [i for i in range(len(fb) - 8) if fb[i:i + 8] == b"\xff\xff\xff\xff\xba\0\0\0"]
     empty = fb[pos[0]:pos[0] + 212] if pos else b""
@@ -260,7 +255,7 @@ def read_pro(slot: Path, fs: FranchiseSave | None = None) -> dict:
                                "summary": arch["summary"]},
         "ratings": ratings, "logic": logic,
         "teams": {"current": here, "orgB": team(logic["orgB"]), "orgC": team(logic["orgC"])},
-        "roster": roster, "store": read_store(ch.get(STATE, b"")), "games": games,
+        "roster": roster, "store": read_store(ch.get(STATE, b"")), "games": games, "totals": totals,
         "line": meta.get("LineId"), "injured": bool(meta.get("IsPlayerInjured")),
         "feedback": {"entries": len(pos), "used": sum(1 for q in pos if fb[q:q + 212] != empty)},
     }
