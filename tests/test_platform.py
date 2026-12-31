@@ -43,6 +43,13 @@ class Places(Tmp):
             self.assertEqual(places.saves_in(self.d / sub), self.saves, sub)
         self.assertIsNone(places.saves_in(self.d / "Games"))
 
+    def test_a_folder_with_rosters_only_opens_the_rosters(self):
+        self.make("saves/RosterDownload0/DATA", "saves/Profile0/DATA")
+        self.assertTrue(places.only_rosters(self.d / "saves"))
+        self.assertFalse(places.only_careers(self.d / "saves"))
+        self.make("saves/BeAGM0/DATA")
+        self.assertFalse(places.only_rosters(self.d / "saves"))
+
     def test_a_folder_with_careers_only_opens_be_a_pro(self):
         self.assertFalse(places.only_careers(self.saves))
         self.make("a/BeAPro0/DATA", "a/RosterCustom0/DATA", "b/BeAPro0/DATA", "b/BeAGM3/DATA", "c/RosterCustom0/DATA")
@@ -204,9 +211,10 @@ class GameData(Tmp):
 
     def test_two_first_starts_at_the_same_time(self):
         """Both build the game's data into the same folder; on Windows a file in use can't be replaced at once."""
+        from nhl27core.gamefiles import build as B
         code = ("import sys; sys.path.insert(0, sys.argv[1])\nfrom nhl27core.gamefiles import build as B\n"
                 "class G:\n    def __init__(self, folder): self.files = self\n    def close(self): pass\n"
-                "B.Game = G\nB.BUILDERS.clear()\n"
+                "B.Game = G\nB.BUILDERS.clear()\nB.rosters.default_slot = lambda g, when: {'DATA': bytes(200000), 'sce_sys/param.bin': b'1'}\n"
                 "B.BUILDERS.update({f'{i}.json': (lambda g, i=i: [i] * 20000) for i in range(12)})\n"
                 "print('ready', flush=True); input()\n"
                 "[B.build('no game', sys.argv[2]) for _ in range(15)]")
@@ -220,8 +228,9 @@ class GameData(Tmp):
         for r in runs:
             err = r.communicate(timeout=120)[1]
             self.assertEqual(r.returncode, 0, err)
-        self.assertEqual(sorted(p.name for p in self.d.iterdir()), sorted([f"{i}.json" for i in range(12)] + ["built.json"]))
+        self.assertEqual(sorted(p.name for p in self.d.iterdir()), sorted([f"{i}.json" for i in range(12)] + ["built.json", "default_roster"]))
         self.assertEqual(json.loads((self.d / "7.json").read_text(encoding="utf-8")), [7] * 20000)
+        self.assertEqual((self.d / B.ROSTER / "DATA").read_bytes(), bytes(200000))
 
     def test_the_start_program_loads_nothing_of_the_game(self):
         """It runs before the player's game has been read: anything loaded then would keep its placeholders."""

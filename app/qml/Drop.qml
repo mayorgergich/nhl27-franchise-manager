@@ -33,6 +33,15 @@ Rectangle {
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: true
             Keys.onReturnPressed: { drop.picked(drop.options[currentIndex]); pop.close() }
+            // typing jumps to the first option that starts with the letters typed
+            property string typed: ""
+            Timer { id: forget; interval: 1200; onTriggered: list.typed = "" }
+            Keys.onPressed: function(e) {
+                if (e.text.length !== 1 || e.text < " ") return
+                typed += e.text.toUpperCase(); forget.restart(); e.accepted = true
+                var i = drop.options.findIndex(o => o.toUpperCase().startsWith(typed))
+                if (i >= 0) currentIndex = i
+            }
             delegate: Item {
                 required property string modelData
                 required property int index

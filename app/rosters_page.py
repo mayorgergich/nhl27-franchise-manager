@@ -1,20 +1,19 @@
 """Roster Manager backend (WRITES new RosterCustom slots, never overwrites one).
 
-The ROSTERS side of the app: the library of custom rosters in the save
-folder plus the read-only default-roster base in the manager's home, which roster the game loads at every boot (and
-new franchises copy), one open roster with pending edits (ratings with overall recalculated, potential tier and
-confidence), and "save as a new custom roster" under a name of the player's choosing. Writing follows the franchise
-side's safety layer: refused while the emulator runs or holds the save folder, staged and re-read in the manager's
-home first, then moved into the free slot (the swap never replaces an existing folder). nhl27core.rosters has the
-format notes. Registered in QML as the singleton `Rosters` (module Nhl27)."""
+The ROSTERS side of the app: the library (the default roster from the player's own game, read-only; the custom rosters of
+the save folder; downloaded ones, which are encrypted and only listed), which roster the game loads at every boot, one
+open roster with pending edits (ratings with overall recalculated, potential, team moves, new players, single fields), and
+"save as a new custom roster" under a name of the player's choosing (nhl27core.rosters.save_new has the safety rules and
+the module the format notes). Registered in QML as the singleton `Rosters` (module Nhl27)."""
 from __future__ import annotations
 
-import os
 import time
+from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nhl27core import chemistry as CH
+from nhl27core import gamedata
 from nhl27core import potential as PT
 from nhl27core import projection as PJ
 from nhl27core import rostergrowth as RG
@@ -43,7 +42,7 @@ class RosterManagerBoard(QObject):
         self._teams: list[dict] = []         # NHL + AHL teams of the open roster (rostermoves.teams)
         self._tab = "ratings"                # card: ratings | team | new
         self._dst = -1                       # TEAM tab: destination team number
-        self._swap = None                    # TEAM tab: swap partner pid (None = a spare / call-up fills his spots)
+        self._swap = None                    # TEAM tab: swap partner pid (None = a spare / call-up takes the place)
         self._new = {"first": "", "last": "", "team": None, "clearXf": False}
         self._op_msg = ""
         self._op_ok = True
@@ -65,6 +64,16 @@ class RosterManagerBoard(QObject):
         self._ovr_msg = ""                   # card: the overall edit's 'can't reach' note
         self._gt: dict[int, int] = {}        # card: next-season targets the player set (pid -> overall)
         self._org_cache = None
+        self._seen: dict[str, tuple] = {}    # slot -> (its files' stamp, content hash, a roster that opens)
+        self._stamp = None                   # of the open roster when it was opened
+        self._blocked = None
+        self._saving = False
+        backend.headerChanged.connect(self._on_lock)
+
+    def _on_lock(self):
+        if self._r and self.b._lock.blocked != self._blocked:           # the game was started or closed
+            self._blocked = self.b._lock.blocked
+            self.changed.emit()
 
     # ------------------------------------------------------------------ library
     def _home(self):
@@ -73,44 +82,69 @@ class RosterManagerBoard(QObject):
     def _dir(self):
         return self.b.save_dir
 
+    def _look(self, s, mine) -> tuple[bool, bool]:
+        """(opens, still what the manager wrote) of a slot; its content is read only when its files changed."""
+        stamp, path = (s["mtime"], s["size"]), self._dir() / s["slot"]
+        if self._seen.get(s["slot"], ("",))[0] != stamp:
+            self._seen[s["slot"]] = (stamp, None, RS.opens(path))
+        _, h, opens = self._seen[s["slot"]]
+        if mine and opens and h is None:
+            try:
+                h = RS.db_hash(path)
+            except (OSError, ValueError):
+                h = ""
+            self._seen[s["slot"]] = (stamp, h, opens)
+        return opens, bool(mine) and h == mine.get("hash")
+
     @Slot()
     def refresh(self):
         lib = []
-        base = RS.base_dir(self._home().root)
-        if base.is_dir():
-            lib.append({"key": BASE_KEY, "slot": "", "title": "DEFAULT ROSTER (DISC)", "path": str(base), "game": "",
-                        "when": "READ-ONLY BASE IN THE MANAGER'S FOLDER", "base": True})
+        if RS.has_default():
+            lib.append({"key": BASE_KEY, "slot": "", "title": "DEFAULT ROSTER", "path": str(gamedata.default_roster()), "game": "",
+                        "when": "FROM YOUR COPY OF THE GAME", "base": True, "locked": False, "stamp": None})
         names = RS.manager_names(self._home().root)
         for s in store.list_slots(self._dir()):
-            if s["group"] != "roster":
+            if s["group"] not in ("roster", "online-roster"):
                 continue
-            title = s["title"] or s["slot"]
-            mine = names.get(s["slot"])
-            if mine:                                          # the name the player gave it here (keyed by slot + hash)
-                try:
-                    same = RS.db_hash(self._dir() / s["slot"]) == mine["hash"]
-                except (OSError, ValueError):
-                    same = False
-                title = mine["name"] + ("" if same else " (CHANGED IN THE GAME SINCE)")
-            lib.append({"key": s["slot"], "slot": s["slot"], "title": title.upper(),
-                        "game": RS.game_label(s["slot"]).upper(),
-                        "path": str(self._dir() / s["slot"]), "base": False,
+            custom = s["group"] == "roster"
+            mine = names.get(s["slot"]) if custom else None
+            opens, same = self._look(s, mine)
+            title = mine["name"] if mine and same else (s["title"] or s["slot"])      # changed since: the slot may hold another roster
+            lib.append({"key": s["slot"], "slot": s["slot"], "title": title.upper(), "path": str(self._dir() / s["slot"]),
+                        "game": RS.game_label(s["slot"]).upper() if custom else "", "base": False, "locked": not opens,
+                        "online": not custom, "stamp": (s["mtime"], s["size"]),
                         "when": time.strftime("SAVED %b %d %H:%M", time.localtime(s["mtime"])).upper()})
         self._lib = lib
         self._active = RS.active_roster(self._dir())
-        if not self._r and lib:
-            self.openRoster(lib[0]["key"])
-            return
+        cur = next((x for x in lib if x["key"] == self._key), None)
+        if self._r and not (self._edits or self._ops) and (cur is None or cur["stamp"] != self._stamp):
+            self._r = None                                    # deleted, or saved again in the game
+        if not self._r:
+            can = [x["key"] for x in lib if not x["locked"]]
+            want = next((k for k in (self._key, self._active.get("name")) if k in can), can[0] if can else None)
+            if want:
+                self._open(want)
+                return
         self.changed.emit()
+        self.cardChanged.emit()
 
     @Slot(str)
     def openRoster(self, key):
-        e = next((x for x in self._lib if x["key"] == key), None)
+        if key == self._key and self._r:
+            return
+        if self._edits or self._ops:
+            n = self._get_info()["editedPlayers"]
+            self.b.toast.emit(f"save or discard your {n} edited player{'s' if n != 1 else ''} first", "error")
+            return
+        self._open(key)
+
+    def _open(self, key):
+        e = next((x for x in self._lib if x["key"] == key and not x["locked"]), None)
         if e is None:
             return
         try:
-            from pathlib import Path
             self._r = RS.Roster(Path(e["path"]))
+            self._stamp = e["stamp"]
             self._key = key
             self._edits = {}
             self._ops = []
@@ -125,8 +159,8 @@ class RosterManagerBoard(QObject):
             self._msg = ""
             rows = self._rows()
             self._sel = rows[0]["pid"] if rows else -1
-        except (OSError, ValueError) as ex:
-            self._r, self._key, self._error = None, "", f"{type(ex).__name__}: {ex}"
+        except (OSError, ValueError, KeyError) as ex:
+            self._r, self._key, self._error = None, "", f"{e['title']}: {ex}"
         self.changed.emit()
         self.cardChanged.emit()
 
@@ -167,10 +201,10 @@ class RosterManagerBoard(QObject):
                 "potFr": v["text"] if differs else "", "potFrNote": note if differs else ""}
 
     def _rows(self) -> list[dict]:
-        if self._rows_cache is not None:
-            return self._rows_cache
         if not self._r:
             return []
+        if self._rows_cache is not None:
+            return self._rows_cache
         q = self._search.casefold().strip()
         out = []
         for p in self._r.players:
@@ -231,26 +265,28 @@ class RosterManagerBoard(QObject):
     def _get_info(self):
         a = self._active
         r = self._r
-        lock = self.b.folder.lock()
+        lock = self.b._lock                                   # polled by the backend; save() looks again itself
         nxt = RS.next_free(self._dir())
         n_fields = sum(len(v) for v in self._edits.values()) + len(self._ops)
         cur = next((x for x in self._lib if x["key"] == self._key), None)
         # creating a franchise asks Default or Custom; Custom copies the active custom roster
-        if a.get("ok") and a.get("name"):
-            here = (self._dir() / a["name"]).is_dir()
-            act = (f"{RS.game_label(a['name']).upper()} ({a['name']}"
-                   + (f": {a['title'].upper()})" if here and a["title"] else ")" if here else ", NOT IN THE SAVE FOLDER)"))
-            act_warn = f"NEW FRANCHISE → CUSTOM = {RS.game_label(a['name']).upper()}"
+        mine = next((x for x in self._lib if x["slot"] and x["slot"] == a.get("name")), None)
+        if a.get("ok") and a.get("type") == "Custom" and a.get("name"):
+            label = RS.game_label(a["name"]).upper()
+            act = label + ("" if mine is None or mine["title"] == label else f" · {mine['title']}")
+            act_warn = f"NEW FRANCHISE → CUSTOM = {label}" if mine else "NOT IN THE SAVE FOLDER"
+        elif a.get("ok") and a.get("name"):
+            act, act_warn = "DOWNLOADED ROSTER", (mine["title"] if mine else a["name"])
         elif a.get("ok"):
-            act, act_warn = "DEFAULT ROSTER (NO CUSTOM ROSTER ACTIVE)", "NEW FRANCHISE → CUSTOM = NONE ACTIVE"
+            act, act_warn = "DEFAULT ROSTER", "NO CUSTOM ROSTER ACTIVE"
         else:
-            act, act_warn = "UNKNOWN", f"COULD NOT READ PROFILE0: {a.get('error', '')}".upper()
+            act, act_warn = "NOT KNOWN", "THE GAME HAS NOT SAVED A PROFILE HERE YET"
         return {
             "ready": r is not None, "error": self._error, "key": self._key,
             "title": cur["title"] if cur else "", "isBase": bool(cur and cur["base"]),
-            "players": len(r.players) if r else 0, "shown": min(len(self._rows()), MAX_ROWS), "matches": len(self._rows()),
+            "players": sum(not p.first.startswith("SDB_CLASS") for p in r.players) if r else 0, "shown": min(len(self._rows()), MAX_ROWS), "matches": len(self._rows()),
             "active": act, "activeWarn": act_warn, "activeSlot": a.get("name", ""),
-            "baseMissing": not RS.base_dir(self._home().root).is_dir(),
+            "baseMissing": not RS.has_default(),
             "search": self._search, "team": self._team, "group": self._group, "sort": self._sort,
             "teams": ["ALL TEAMS"] + sorted({p.team.upper() for p in r.players if p.team and (
                 self._league == "ALL LEAGUES" or p.extra.get("leagueName", "").upper() == self._league)}) if r else ["ALL TEAMS"],
@@ -264,7 +300,7 @@ class RosterManagerBoard(QObject):
             "locked": lock.blocked, "lockText": lock.text.upper() if lock.blocked else "",
             "target": nxt[0] if nxt else "", "targetGame": nxt[1].upper() if nxt else "",
             "defaultName": nxt[1] if nxt else "", "name": self._name, "game": cur["game"] if cur else "",
-            "canSave": bool(r and (self._edits or self._ops) and nxt and not lock.blocked),
+            "canSave": bool(r and (self._edits or self._ops) and nxt and not lock.blocked and not self._saving),
             "msg": self._msg, "msgOk": self._msg_ok, "saveDir": str(self._dir()),
         }
 
@@ -272,7 +308,8 @@ class RosterManagerBoard(QObject):
 
     def _get_library(self):
         a = self._active.get("name", "")
-        return [{**x, "active": bool(a) and x["slot"] == a, "open": x["key"] == self._key} for x in self._lib]
+        return [{**{k: v for k, v in x.items() if k != "stamp"}, "active": bool(a) and x["slot"] == a,
+                 "open": x["key"] == self._key} for x in self._lib]
 
     library = Property("QVariantList", _get_library, notify=changed)
 
@@ -319,7 +356,7 @@ class RosterManagerBoard(QObject):
             "edited": p.pid in self._edits,
             "teamsLine": self._teams_line(p),
             "fields": self._field_rows(p) if self._tab == "fields" else [],
-            "nowTeam": (p.team or "NO TEAM").upper(), "moved": self._move_of(p.pid) is not None,
+            "nowTeam": (p.team or "NO TEAM").upper(), "canMove": self._can_move(p), "moved": self._move_of(p.pid) is not None,
             "moveText": self._move_text(self._move_of(p.pid)) if self._move_of(p.pid) else "",
             "teamOpts": [self._team_label(x) for x in self._teams if x["name"].upper() != (p.team or "").upper()],
             "dst": self._team_label(next(x for x in self._teams if x["row"] == self._dst)) if self._dst >= 0 else "",
@@ -384,7 +421,7 @@ class RosterManagerBoard(QObject):
         curve_ok = 0 <= st["curve"] <= 4
         why = RG.why_not(st["age"], st["pool"]) or ("" if curve_ok else "NO CURVE: THE GAME ROLLS ONE")
         base = {"curve": RG.CURVES[st["curve"]] if curve_ok else "ROLLED", "locked": not RG.PROVEN,
-                "lockText": "LOCKED UNTIL THE IN-GAME PROOF"}
+                "lockText": "Shown only: writing it has not been tried in the game yet."}
         if why:
             fixed = None
             if st["pool"] and st["age"] is not None and 17 <= st["age"] < 27:
@@ -449,9 +486,9 @@ class RosterManagerBoard(QObject):
     org = Property("QVariantMap", _get_org, notify=changed)
 
     def _teams_line(self, p) -> str:
-        ms = self._r.memberships(p)
+        ms = [m for m in self._r.memberships(p) if m["category"] != "custom"]          # not the game's filler teams
         if not ms:
-            return "NOT ON ANY TEAM (FREE AGENT LIST OR UNPLACED)"
+            return "NONE"
         return "  ·  ".join(m["name"].upper() + (" (PRIMARY)" if m["primary"] else "") for m in ms)
 
     def _field_rows(self, p) -> list[dict]:
@@ -472,7 +509,11 @@ class RosterManagerBoard(QObject):
                         "status": f["status"], "constant": f["constant"], "locked": f["locked"]})
         return out
 
-    NO_SWAP = "NO SWAP: A SPARE OR CALL-UP TAKES HIS SPOTS"
+    NO_SWAP = "NOBODY: A SPARE OR CALL-UP TAKES THE PLACE"
+
+    def _can_move(self, p) -> bool:
+        """Free agents and players on a national team only have no place a move could start from."""
+        return RM.club(self._r.memberships(p)) is not None
 
     def _swap_cands(self, p):
         if self._dst < 0:
@@ -491,10 +532,9 @@ class RosterManagerBoard(QObject):
     def _move_text(self, o) -> str:
         p = self._player(o["pid"])
         s = f"MOVE TO {self._team_name(o['dst'])}"
-
         if o.get("swap") is not None:
             q = self._player(o["swap"])
-            s += f" (SWAP WITH {q.name.upper() if q else o['swap']}, WHO GOES TO {(p.team if p else '').upper()})"
+            s += f" · SWAP WITH {q.name.upper() if q else o['swap']}"
         return s
 
     def _get_changes(self):
@@ -529,7 +569,7 @@ class RosterManagerBoard(QObject):
                 tp = self._player(o["template"])
                 out.append({"pid": o["template"], "name": f"{o['first']} {o['last']}".upper(), "team": "NEW PLAYER",
                             "ovr": str(self._r.overall(tp)) if tp else "", "op": i,
-                            "text": f"NEW PLAYER, A COPY OF {tp.name.upper() if tp else '?'} (RATINGS, FACE, VOICE) · "
+                            "text": f"COPY OF {tp.name.upper() if tp else '?'} · "
                                     + self._team_name(o.get("team"))
                                     + (" · X-FACTORS CLEARED" if o.get("clearXf") else "")})
         return sorted(out, key=lambda x: (x.get("op", -1) >= 0, x["name"]))
@@ -569,7 +609,8 @@ class RosterManagerBoard(QObject):
     def select(self, pid):
         if pid != self._sel:
             self._sel = pid
-            self._ovr_msg = ""
+            self._ovr_msg = self._op_msg = ""
+            self._dst, self._swap = -1, None
             self.changed.emit()
             self.cardChanged.emit()
 
@@ -802,7 +843,7 @@ class RosterManagerBoard(QObject):
         if err:
             self._op_msg, self._op_ok = f"NOT POSSIBLE: {err}".upper(), False
         else:
-            self._ops, self._op_msg, self._op_ok = ops, "MOVE ADDED: SAVE TO WRITE IT (CTRL+S)", True
+            self._ops, self._op_msg, self._op_ok = ops, "MOVE ADDED", True
             self._dst, self._swap = -1, None
         self._dirty()
 
@@ -817,7 +858,7 @@ class RosterManagerBoard(QObject):
     @Slot(str, str)
     def setNew(self, key, value):
         if key in ("first", "last"):
-            self._new[key] = value.strip()[:30]
+            self._new[key] = value[:30]
         elif key == "team":
             self._new["team"] = next((x["row"] for x in self._teams if self._team_label(x) == value), None)
         elif key == "clearXf":
@@ -827,18 +868,19 @@ class RosterManagerBoard(QObject):
     @Slot()
     def addNew(self):
         p = self._player(self._sel)
-        if p is None or not self._new["first"] or not self._new["last"]:
+        first, last = self._new["first"].strip(), self._new["last"].strip()
+        if p is None or not first or not last:
             self._op_msg, self._op_ok = "GIVE THE NEW PLAYER A FIRST AND LAST NAME", False
             self.changed.emit()
             return
-        op = {"op": "create", "first": self._new["first"], "last": self._new["last"], "template": p.pid,
+        op = {"op": "create", "first": first, "last": last, "template": p.pid,
               "team": self._new["team"], "clearXf": self._new["clearXf"]}
         err = self._try_ops(self._ops + [op])
         if err:
             self._op_msg, self._op_ok = f"NOT POSSIBLE: {err}".upper(), False
         else:
             self._ops.append(op)
-            self._op_msg, self._op_ok = f"{op['first']} {op['last']} ADDED: SAVE TO WRITE IT (CTRL+S)".upper(), True
+            self._op_msg, self._op_ok = f"{op['first']} {op['last']} ADDED".upper(), True
             self._new = {"first": "", "last": "", "team": None, "clearXf": False}
         self._dirty()
 
@@ -864,65 +906,30 @@ class RosterManagerBoard(QObject):
 
     @Slot(str)
     def setName(self, text):
-        self._name = text.strip()[:60]
+        self._name = text[:60]
         self.changed.emit()
 
     # ------------------------------------------------------------------ save
     @Slot()
     def save(self):
         """Write the open roster + edits as a NEW custom roster (next free RosterCustom<n>) under the chosen name."""
+        if not self._r or self._saving:
+            return
+        self._saving, self._msg, self._msg_ok = True, "SAVING…", True
+        self.changed.emit()
+        QTimer.singleShot(50, self._save)                     # a few seconds of work: show that first
+
+    def _save(self):
+        self._saving = False
         try:
-            msg, slot = self._write()
-            self.refresh()
-            self.openRoster(slot)                             # keep editing on top of what was just saved
-            self._msg, self._msg_ok = msg, True
+            out = RS.save_new(self._r, self.b.folder, self._home(), self._name.strip(), self._edits, self._ops)
         except (store.SafetyError, OSError, ValueError, KeyError) as e:
             self._msg, self._msg_ok = f"NOT SAVED: {e}".upper(), False
+            self.refresh()
+            return
+        self._edits, self._ops, self._r, self._key = {}, [], None, out["slot"]
+        self.refresh()                                        # opens what was just saved: keep editing on top of it
+        n = out["players"]
+        self._msg, self._msg_ok = (f"SAVED: {out['title']} · {n} PLAYER{'S' if n != 1 else ''} · IN THE GAME IT IS "
+                                   f"{RS.game_label(out['slot'])}").upper(), True
         self.changed.emit()
-
-    def _write(self) -> tuple[str, str]:
-        if not self._r or not (self._edits or self._ops):
-            raise ValueError("nothing to save")
-        folder = self.b.folder
-        st = folder.lock()
-        if st.blocked:
-            raise store.SafetyError(f"{st.text}. Quit the game first")
-        nxt = RS.next_free(self._dir())
-        if nxt is None:
-            raise ValueError("no free custom roster slot (RosterCustom0-10 are all used)")
-        slot, default_title = nxt
-        title = self._name or default_title
-        stage = folder.staging("roster")
-        new = stage / slot
-        ops = [dict(o) for o in self._ops]
-        self._r.write_new(new, title, self._edits, ops)
-        check = RS.Roster(new)                                # re-read: every edit is there
-        for pid, ch in self._edits.items():
-            p = check.by_pid[pid]
-            got = {**check.ratings(p), **dict(zip((RS.TIER, RS.CONF), check.potential(p) or (None, None)))}
-            if any("." in k for k in ch):
-                got.update({f"{f['table']}.{f['code']}": f["value"] for f in check.field_rows(p)})
-            if any(got.get(k) != v for k, v in ch.items()):
-                raise ValueError(f"verification failed for {p.name}")
-        for o in ops:
-            if o["op"] == "move":
-                q = check.by_pid.get(o["pid"])
-                if q is None or q.team.upper() != self._team_name(o["dst"]):
-                    raise ValueError(f"verification failed: {q.name if q else o['pid']} is not on {self._team_name(o['dst'])}")
-            elif o.get("newPid") not in check.by_pid:
-                raise ValueError(f"verification failed: {o['first']} {o['last']} is missing")
-        st = folder.lock()                                    # the game may have started meanwhile
-        if st.blocked:
-            raise store.SafetyError(f"{st.text}. Nothing was written into the save folder")
-        live = self._dir() / slot
-        if live.exists():
-            raise store.SafetyError(f"{slot} appeared meanwhile; nothing written")
-        store.move(new, live)
-        RS.remember_name(self._home().root, slot, title, RS.db_hash(live))
-        self._home().log({"event": "roster-written", "slot": slot, "title": title, "from": self._key,
-                          "players": len(self._edits), "fields": sum(len(v) for v in self._edits.values()),
-                          "moves": sum(o["op"] == "move" for o in ops), "created": sum(o["op"] == "create" for o in ops)})
-        n = len(set(self._edits) | {o.get("pid", o.get("newPid")) for o in ops})
-        self._edits, self._ops = {}, []
-        return (f"SAVED \"{title}\" AS {slot} · {n} PLAYER{'S' if n != 1 else ''} · IN THE GAME: "
-                f"{RS.game_label(slot).upper()} · LOAD IT THERE TO MAKE IT ACTIVE (NEW FRANCHISE → CUSTOM)", slot)

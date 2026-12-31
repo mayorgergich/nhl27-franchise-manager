@@ -13,7 +13,7 @@ Item {
         x: 96; y: 200; width: 1100; height: 760 + rs.ex
         Hdr { x: 24; y: 22; text: "PENDING EDITS · " + (rs.i.editedPlayers || 0) + " PLAYER" + (rs.i.editedPlayers === 1 ? "" : "S") + " · " + (rs.i.editedFields || 0) + " FIELD" + (rs.i.editedFields === 1 ? "" : "S") }
         Chip { anchors.right: parent.right; anchors.rightMargin: 20; y: 12; visible: (rs.i.editedPlayers || 0) > 0; text: "DISCARD ALL"; height: 32; fontSize: 15; onClicked: Rosters.discard() }
-        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12; text: "ON TOP OF " + (rs.i.title || "") }
+        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12; text: rs.i.ready ? "ON TOP OF " + rs.i.title : "NO ROSTER OPEN" }
         Txt { x: 24; y: 92; visible: (rs.i.editedPlayers || 0) === 0; text: "NOTHING EDITED YET"; color: "#B9B9C0"; font.pixelSize: 19 }
         ListView {
             id: chL
@@ -42,7 +42,10 @@ Item {
         Hdr { x: 24; y: 22; text: "SAVE AS A NEW CUSTOM ROSTER" }
         Column {
             x: 24; y: 56; width: parent.width - 48; spacing: 14
-            Small { text: "NAME · IN THE GAME: " + (rs.i.targetGame || "CUSTOM ROSTER N"); color: App.header.accent; font.pixelSize: 13 }
+            Row { spacing: 8
+                  Small { anchors.verticalCenter: parent.verticalCenter; text: "NAME" + (rs.i.targetGame ? "  ·  IN THE GAME: " + rs.i.targetGame : ""); color: App.header.accent; font.pixelSize: 13 }
+                  Info { anchors.verticalCenter: parent.verticalCenter
+                         tip: "Saved as a new roster" + (rs.i.target ? " (" + rs.i.target + ")" : "") + ": the one you opened and every other save stay as they are. The game shows only \"Custom Roster N\"; your name shows here. To play with it, load it in the game." } }
             Rectangle {
                 width: parent.width; height: 44; radius: 3
                 color: nameIn.activeFocus ? "#33FFFFFF" : "#1AFFFFFF"
@@ -58,14 +61,10 @@ Item {
                     onTextEdited: Rosters.setName(text)
                 }
             }
-            Txt { width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16; color: "#C9C9D0"
-                  text: rs.i.target ? "IT BECOMES " + rs.i.target + ", LISTED IN THE GAME AS \"" + rs.i.targetGame + "\". THE ROSTER YOU OPENED STAYS AS IT IS." : "NO FREE CUSTOM ROSTER SLOT (RosterCustom0-10 ARE ALL USED)" }
-            Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.locked; text: (rs.i.lockText || "") + ": QUIT THE GAME TO SAVE"; color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 16 }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !rs.i.target; text: "ALL 11 CUSTOM ROSTERS ARE USED: DELETE ONE IN THE GAME"; color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 16 }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.locked; text: "QUIT THE GAME TO SAVE"; color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 16 }
             Chip { text: "SAVE NEW ROSTER  ⟶"; primary: !!rs.i.canSave; enabled_: !!rs.i.canSave; width: 260; height: 46; onClicked: Rosters.save() }
             Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.msg; text: rs.i.msg || ""; color: rs.i.msgOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
-            Item { width: 1; height: 6 }
-            Small { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: "#FFB547"
-                    text: "ACTIVE NOW: " + (rs.i.active || "") + " · NEW FRANCHISE → CUSTOM COPIES THE ACTIVE ONE" }
         }
     }
 }

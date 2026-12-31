@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 TITLE = re.compile(r"PPSA\d{5}$")
-SLOT = re.compile(r"(BeAGM|BeAPro|RosterCustom)\d+$|Profile0$")
+ROSTER = re.compile(r"(UGC)?Roster(Custom|Download|Online|Save)\d+$")
+SLOT = re.compile(rf"(BeAGM|BeAPro)\d+$|Profile0$|{ROSTER.pattern}")
 
 
 def _dirs(p: Path) -> list[Path]:
@@ -31,6 +32,12 @@ def only_careers(folder) -> bool:
     """Be a Pro saves and no franchise."""
     names = {d.name.rstrip("0123456789") for d in _dirs(Path(folder))}
     return "BeAPro" in names and "BeAGM" not in names
+
+
+def only_rosters(folder) -> bool:
+    """Rosters, and neither a franchise nor a career."""
+    names = [d.name for d in _dirs(Path(folder))]
+    return any(map(ROSTER.match, names)) and not any(n.startswith(("BeAGM", "BeAPro")) for n in names)
 
 
 def saves_in(folder) -> Path | None:

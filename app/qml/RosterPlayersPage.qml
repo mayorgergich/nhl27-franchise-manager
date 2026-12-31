@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Nhl27
 
-// Roster Manager players: every player of the open roster, and his card with the ratings (overall
+// Roster Manager players: every player of the open roster, and a card with the ratings (overall
 // and categories recalculated like the game) and potential tier / confidence to edit. Edits stay pending until saved
 // as a new custom roster (Ctrl+S).
 Item {
@@ -29,7 +29,8 @@ Item {
                 selectionColor: "#EDEDED"; selectedTextColor: "#111"
                 text: rp.i.search || ""
                 onTextEdited: Rosters.setSearch(text)
-                Keys.onEscapePressed: { text = ""; Rosters.setSearch("") }
+                Keys.onShortcutOverride: function(e) { e.accepted = e.key === Qt.Key_Escape && text !== "" }      // before "Esc = back"
+                Keys.onEscapePressed: Rosters.setSearch("")
             }
         }
         Drop { width: Math.min(natural, 300); label: "LEAGUE"; value: rp.i.league || ""; options: rp.i.leagues || []; onPicked: (v) => Rosters.setLeague(v) }
@@ -49,7 +50,7 @@ Item {
         x: 96; y: 200; width: 900; height: 760 + rp.ex
         //                      PLAYER TEAM POS TYPE  OVR  POTENTIAL
         readonly property var cx: [24,  262, 474, 514, 630, 680]
-        Hdr { x: 24; y: 22; text: (rp.i.title || "") + " · " + (rp.i.matches || 0) + " PLAYERS" + ((rp.i.matches || 0) > (rp.i.shown || 0) ? " (FIRST " + rp.i.shown + ")" : "") }
+        Hdr { x: 24; y: 22; text: !rp.i.ready ? "NO ROSTER OPEN" : rp.i.title + " · " + rp.i.matches + " PLAYERS" + ((rp.i.matches || 0) > (rp.i.shown || 0) ? " (FIRST " + rp.i.shown + ")" : "") }
         Repeater {
             model: [["PLAYER", "name"], ["TEAM", "team"], ["POS", ""], ["TYPE", ""], ["OVR", "ovr"], ["POTENTIAL", "tier"]]
             Small {
@@ -92,12 +93,12 @@ Item {
         visible: rp.orgView
         x: 96; y: 200; width: 900; height: 760 + rp.ex
         Hdr { x: 24; y: 22; width: parent.width - 260; elide: Text.ElideRight; text: rp.o.name || "" }
-        Txt { anchors.right: parent.right; anchors.rightMargin: 24; y: 14; font.weight: Font.ExtraBold; font.pixelSize: 26
+        Txt { id: conN; anchors.right: parent.right; anchors.rightMargin: 24; y: 14; font.weight: Font.ExtraBold; font.pixelSize: 26
               text: (rp.o.contracts || 0) + "/" + (rp.o.max || 50)
               color: (rp.o.contracts || 0) > (rp.o.max || 50) ? "#FF5A5A" : "white" }
-        Small { anchors.right: parent.right; anchors.rightMargin: 104; y: 24; text: "CONTRACTS"; font.pixelSize: 13
-                Info { anchors.left: parent.right; anchors.leftMargin: 6; anchors.verticalCenter: parent.verticalCenter
-                       tip: "Players with this club's NHL rights and a contract (NHL or AHL club, or signed and playing elsewhere). Grey name = no NHL contract." } }
+        Small { anchors.right: conI.left; anchors.rightMargin: 6; y: 24; text: "CONTRACTS"; font.pixelSize: 13 }
+        Info { id: conI; anchors.right: conN.left; anchors.rightMargin: 12; y: 22
+                       tip: "Players with this club's NHL rights and a contract (NHL or AHL club, or signed and playing elsewhere). Grey name = no NHL contract." }
         Repeater {
             model: rp.o.cols || []
             Item {
@@ -165,10 +166,10 @@ Item {
             x: 24; y: 98; spacing: 8
             Chip { text: "RATINGS"; primary: rp.i.tab === "ratings"; height: 34; fontSize: 15; onClicked: Rosters.setTab("ratings") }
             Chip { text: "TEAM" + (rp.c.moved ? " ●" : ""); primary: rp.i.tab === "team"; height: 34; fontSize: 15; onClicked: Rosters.setTab("team") }
-            Chip { text: "NEW PLAYER FROM HIM"; primary: rp.i.tab === "new"; height: 34; fontSize: 15; onClicked: Rosters.setTab("new") }
+            Chip { text: "COPY TO A NEW PLAYER"; primary: rp.i.tab === "new"; height: 34; fontSize: 15; onClicked: Rosters.setTab("new") }
             Chip { text: "ALL FIELDS"; primary: rp.i.tab === "fields"; height: 34; fontSize: 15; onClicked: Rosters.setTab("fields") }
         }
-        // overall (solved into his ratings, like the franchise card's target) + potential in the game's words
+        // overall (solved into the ratings, like the franchise card's target) + potential in the game's words
         Row {
             id: ovrRow
             x: 24; y: 146; spacing: 6; visible: rp.i.tab === "ratings"
@@ -190,7 +191,7 @@ Item {
             Drop { visible: !!rp.c.hasPot; width: Math.min(natural, 170)
                    label: "CONF."; value: rp.c.confText || ""; options: rp.c.confs || []; onPicked: (v) => Rosters.setConfText(v) }
             Info { anchors.verticalCenter: parent.verticalCenter
-                   tip: "OVR: the ratings that move his overall most are raised or lowered (wheel or − / +). POT. / CONF.: the game's own words, as Edit Players shows them; * = not yet seen on a player in-game; MED 1/3 … LOW 2/2: the game shows one word, the step sets how close to the top of his band he can grow. Amber dot / NEW FRANCHISE: from 26 a franchise labels him by his overall, from 27 confidence reads EXACT, from 30 he may drop a band at creation." }
+                   tip: "OVR (wheel or − / +): raises or lowers the ratings that move the overall most. POT. / CONF.: the game's own words; * = not yet seen on a player in the game. MED 1/3 … LOW 2/2: the game shows one word, the step sets how close to the top of the band the player can grow. Amber dot / NEW FRANCHISE: from 26 a franchise labels a player by overall, from 27 confidence reads EXACT, from 30 the label may drop a band." }
             Chip { visible: !!rp.c.edited; text: "REVERT"; height: 38; fontSize: 16; onClicked: Rosters.revertPlayer() }
         }
         Small {
@@ -214,7 +215,7 @@ Item {
                 spacing: 6; anchors.verticalCenter: parent.verticalCenter
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "NEXT SEASON"; color: App.header.accent; font.pixelSize: 13 }
                 Info { anchors.verticalCenter: parent.verticalCenter
-                       tip: "A new franchise rolls one growth year per player at creation from his overall, potential, confidence and the hidden curve: the roster sets the odds, not the value. Set a target to see the cheapest hidden change (curve, confidence inside the shown word) and the cheapest shown one, each with its chance. Writing it stays locked until the in-game proof." }
+                       tip: "A new franchise rolls one year of growth for every player from overall, potential, confidence and a hidden growth curve: the roster sets the odds, not the value. Set a target to see which change makes it likeliest. Shown only: it has not been tried in the game yet." }
                 Chip { visible: !!gro.g.ok; text: "−"; width: 32; height: 34; fontSize: 18; enabled_: !!gro.g.ok && gro.g.target > gro.g.now.lo; onClicked: Rosters.bumpGrowth(-1) }
                 Rectangle {
                     visible: !!gro.g.ok; width: 52; height: 34; radius: 3
@@ -234,12 +235,17 @@ Item {
             Row {
                 anchors.left: groL.right; anchors.leftMargin: 12; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                 spacing: 6; clip: true
-                Tag { visible: gro.g.ok && gro.g.explicit && !!gro.g.locked; anchors.verticalCenter: parent.verticalCenter
+                Tag { visible: !!gro.g.ok && gro.g.explicit && !!gro.g.locked; anchors.verticalCenter: parent.verticalCenter
                       text: "LOCKED"; tint: "#FFB547"; tip: gro.g.lockText || "" }
-                Txt { visible: gro.g.ok && gro.g.explicit && gro.g.reach === false; anchors.verticalCenter: parent.verticalCenter
+                Txt { visible: !!gro.g.ok && gro.g.explicit && gro.g.reach === false; anchors.verticalCenter: parent.verticalCenter
                       text: "NOT LIKELIEST WITH ANY SETTING"; color: "#FFB547"; font.pixelSize: 15 }
+                Txt { id: picksT; visible: !!gro.g.ok && !!gro.g.locked && text !== ""; anchors.verticalCenter: parent.verticalCenter
+                      width: Math.max(0, parent.width - x); elide: Text.ElideRight; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 14
+                      text: (gro.g.picks || []).map(p => p.p + " %: " + p.text).join("   OR   ")
+                      HoverHandler { id: picksH }
+                      ToolTip.visible: picksH.hovered && truncated; ToolTip.text: text }
                 Repeater {
-                    model: gro.g.ok ? gro.g.picks : []
+                    model: gro.g.ok && !gro.g.locked ? gro.g.picks : []
                     Chip { required property var modelData
                            text: modelData.p + " %: " + modelData.text; height: 30; fontSize: 13
                            enabled_: !gro.g.locked
@@ -293,24 +299,28 @@ Item {
         Column {
             visible: rp.i.tab === "team"
             x: 24; y: 150; width: parent.width - 48; spacing: 14
-            Txt { width: parent.width; elide: Text.ElideRight; text: "NOW ON " + (rp.c.nowTeam || ""); font.weight: Font.ExtraBold; font.pixelSize: 22 }
+            Txt { width: parent.width; elide: Text.ElideRight; text: rp.c.teamsLine === "NONE" ? "FREE AGENT" : rp.c.nowTeam || ""; font.weight: Font.ExtraBold; font.pixelSize: 22 }
             Txt { visible: !!rp.c.moved; width: parent.width; wrapMode: Text.WordWrap; text: "PENDING: " + (rp.c.moveText || ""); color: "#3DDC5A"; font.weight: Font.DemiBold; font.pixelSize: 17 }
+            Tag { visible: rp.c.canMove === false; text: "CAN'T BE MOVED HERE"; tip: "Only a player on a club can be moved, not a free agent or someone on a national team only." }
             Row {
-                spacing: 10
+                spacing: 10; visible: !!rp.c.canMove
                 Drop { width: 420; label: "MOVE TO"; value: rp.c.dst || "CHOOSE A TEAM"; options: rp.c.teamOpts || []; onPicked: (v) => Rosters.setDst(v) }
                 Chip { text: "ADD MOVE"; primary: !!rp.c.dst; enabled_: !!rp.c.dst; height: 38; fontSize: 16; onClicked: Rosters.addMove() }
                 Chip { visible: !!rp.c.moved; text: "UNDO MOVE"; height: 38; fontSize: 16; onClicked: Rosters.undoMove() }
+                Info { anchors.verticalCenter: parent.verticalCenter
+                       tip: "To any club: NHL, AHL, ECHL, PWHL, junior, Europe, alumni. National teams stay as they are. The player's line, power play and penalty kill places go to the best spare of that position on the old club (for NHL clubs also from the AHL club), or to the player in the swap. Tried in the game: swaps and moves between NHL clubs, and Europe to junior." }
             }
             Drop { visible: !!rp.c.dst; width: Math.min(natural, parent.width); label: "SWAP WITH"; value: rp.c.swap || ""; options: rp.c.swapOpts || []; onPicked: (v) => Rosters.setSwap(v) }
             Txt { visible: !!rp.i.opMsg; width: parent.width; wrapMode: Text.WordWrap; text: rp.i.opMsg || ""; color: rp.i.opOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
-            Info { tip: "Any club: NHL, AHL, ECHL, PWHL, junior, Europe, alumni (not national or all-star teams; his national team stays). His line, PP and PK spots go to the best spare of his position on his old team (a call-up from the AHL club only for NHL teams), or to the player he is swapped with. Checked in-game: Hellebuyck and Allen swapped, Caufield to New Jersey, Snively from Djurgården to London." }
         }
         // ---------------------------------------------------------------- NEW PLAYER: a copy of this one
         Column {
             visible: rp.i.tab === "new"
             x: 24; y: 150; width: parent.width - 48; spacing: 14
-            Txt { width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 17; color: "#C9C9D0"
-                  text: "A NEW PLAYER STARTS AS A COPY OF " + (rp.c.name || "") + ": HIS RATINGS, FACE AND VOICE. PICK A PLAIN, SIMILAR PLAYER AS THE TEMPLATE FOR SOMEONE THE GAME IS MISSING." }
+            Row { spacing: 8
+                  Txt { width: Math.min(implicitWidth, 700); elide: Text.ElideRight; text: "COPY OF " + (rp.c.name || ""); font.weight: Font.ExtraBold; font.pixelSize: 22 }
+                  Info { anchors.verticalCenter: parent.verticalCenter
+                         tip: "The new player starts with the same ratings, face and voice: choose a similar player. On a club the new player starts as a spare, without a team in the game's free agent list. Tried in the game: a skater on an NHL club and a goalie as a free agent." } }
             Row {
                 spacing: 10
                 Repeater {
@@ -339,26 +349,25 @@ Item {
             }
             Row {
                 spacing: 10
-                Small { anchors.verticalCenter: parent.verticalCenter; width: 120; text: "HIS X-FACTORS"; color: App.header.accent; font.pixelSize: 13 }
+                Small { anchors.verticalCenter: parent.verticalCenter; width: 120; text: "X-FACTORS"; color: App.header.accent; font.pixelSize: 13 }
                 Chip { text: "KEEP"; primary: !rp.c.clearXf; height: 32; fontSize: 14; onClicked: Rosters.setNew("clearXf", "0") }
                 Chip { text: "CLEAR"; primary: !!rp.c.clearXf; height: 32; fontSize: 14; onClicked: Rosters.setNew("clearXf", "1") }
             }
             Txt { width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16
-                  text: rp.c.clearXf ? "THE NEW PLAYER GETS NO X-FACTORS" : "COPIED: " + (rp.c.newXf || "NONE"); color: "#C9C9D0" }
+                  text: rp.c.clearXf ? "NONE" : rp.c.newXf || "NONE"; color: "#C9C9D0" }
             Row {
                 spacing: 10
                 Chip { text: "ADD NEW PLAYER"; primary: true; height: 38; fontSize: 16; onClicked: Rosters.addNew() }
             }
             Txt { visible: !!rp.i.opMsg; width: parent.width; wrapMode: Text.WordWrap; text: rp.i.opMsg || ""; color: rp.i.opOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
-            Info { tip: "On a team he starts as a spare (no line spot); as a free agent he is in the game's free-agent list. Checked in-game: a new skater on New Jersey, a new free-agent goalie and a new player on Finland all appear and stay after the game re-saves the roster." }
         }
-        // ---------------------------------------------------------------- ALL FIELDS: every field of his records
+        // ---------------------------------------------------------------- ALL FIELDS: every field of the records
         Item {
             id: fieldsBox
             visible: rp.i.tab === "fields"
             x: 0; y: 146; width: parent.width; height: parent.height - 146
             //                        FIELD  WHERE VALUE RANGE STATUS
-            readonly property var cx: [24,   400,  500,  590,  730]
+            readonly property var cx: [24,   350,  440,  530,  660]
             Row {
                 x: 24; y: 0; spacing: 10
                 Rectangle {
@@ -375,7 +384,9 @@ Item {
                     }
                 }
                 Small { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12
-                        text: (rp.c.fields || []).length + " FIELDS · GREEN = VERIFIED, GREY = MEANING FROM ITS NAME ONLY" }
+                        text: (rp.c.fields || []).length + " FIELDS" }
+                Info { anchors.verticalCenter: parent.verticalCenter
+                       tip: "Green: what the field does was checked. Grey: its meaning comes from its name only. Amber: not changed here (numbers other records point to, or values the app works out itself)." }
             }
             Txt { x: 24; y: 40; width: parent.width - 48; visible: !!rp.i.opMsg && rp.i.tab === "fields"; elide: Text.ElideRight
                   text: rp.i.opMsg || ""; color: rp.i.opOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 15 }
@@ -393,7 +404,7 @@ Item {
                     required property var modelData
                     width: fl.width; height: 30
                     Rectangle { x: 12; y: 5; width: 4; height: 20; visible: fr.modelData.edited; color: "#3DDC5A" }
-                    Txt { x: fieldsBox.cx[0]; width: 370; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: fr.modelData.name
+                    Txt { x: fieldsBox.cx[0]; width: 316; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: fr.modelData.name
                           color: fr.modelData.locked ? "#80FFFFFF" : "white"; font.weight: Font.DemiBold; font.pixelSize: 16 }
                     Small { x: fieldsBox.cx[1]; anchors.verticalCenter: parent.verticalCenter; text: fr.modelData.table; font.pixelSize: 12 }
                     Rectangle {
@@ -410,7 +421,7 @@ Item {
                             onActiveFocusChanged: if (!activeFocus && text !== fr.modelData.value) Rosters.setField(fr.modelData.key, text)
                         }
                     }
-                    Small { x: fieldsBox.cx[3]; width: 136; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: fr.modelData.range; font.pixelSize: 12 }
+                    Small { x: fieldsBox.cx[3]; width: 122; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: fr.modelData.range; font.pixelSize: 12 }
                     Small { x: fieldsBox.cx[4]; width: fl.width - fieldsBox.cx[4] - 20; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12
                             text: fr.modelData.locked ? fr.modelData.locked : fr.modelData.status + (fr.modelData.constant ? " · SAME FOR EVERYONE" : "")
                             color: fr.modelData.locked ? "#FFB547" : fr.modelData.status === "VERIFIED" ? "#3DDC5A" : "#B9B9C0" }

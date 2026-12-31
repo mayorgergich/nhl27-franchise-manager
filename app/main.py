@@ -45,9 +45,10 @@ def parse_args(argv):
                     "picker (the franchise picker, then opens the preselected franchise) | "
                     "projection (growth target + labels, new slot: copies only) | "
                     "settings (the settings strip at unproven values) | "
-                    "beapro (the Be a Pro pages; no franchise is opened)")
+                    "beapro (the Be a Pro pages; no franchise is opened) | rosters (the Rosters pages) | "
+                    "rosterclicks (edits and saves a roster: copies only)")
     ap.add_argument("--mode", default=None, choices=("franchise", "rosters", "beapro"), help="start in this mode (default: "
-                    "franchise, or Be a Pro when the save folder holds no franchise)")
+                    "franchise; Be a Pro or Rosters when the save folder holds only those)")
     ap.add_argument("--shot-delay", type=int, default=1500)
     ap.add_argument("--shot-part", default="", help="K/N: render only the K-th of N equal parts of a long script (the steps before it "
                     "still run, without pictures or checks), so that N copies of the run can share the work")

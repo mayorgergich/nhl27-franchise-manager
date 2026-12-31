@@ -6,7 +6,8 @@ with the TDB checksums recomputed, so the buffer is always loadable; `finish(buf
 buffer further themselves.  `check(buf)` is pure (it never touches the buffer, and does not verify checksums:
 use `tdb.crcs_ok`).
 
-Field names are the game's XML names (nhl_game-meta.xml); the stored 4-letter codes come from data/rostermoves.json.
+Field names are the game's XML names (nhl_game-meta.xml); their stored 4-letter codes are read from the
+player's own game (rostermoves.json, nhl27core.gamefiles.rosters).
 Team rows are the ttOk rows: 0-31 NHL, 32-35 all-star divisions,
 36-67 AHL, 68+ other leagues.
 
@@ -468,9 +469,9 @@ def move(buf: bytearray, pid: int, dst_team: int, swap_with: int | None = None,
     if swap_with is not None:
         q = _find_row(m, swap_with)
         if q[C["team"]] != dst:
-            raise RosterEditError(f"{m.name(swap_with)} is not on the destination team")
+            raise RosterEditError(f"{m.name(swap_with)} is not on {m.team_name(dst)}")
         if _cls(src) != _cls(dst):
-            raise RosterEditError("a swap needs both teams in the same league class")
+            raise RosterEditError("a swap needs two NHL clubs or two AHL clubs")
         qinfo = _slotinfo(m, q)
         if GROUP[m.pos(pid)] != GROUP[m.pos(swap_with)] and (info["rs"] or qinfo["rs"]):
             raise RosterEditError("swap partners are different position groups; slots can't be exchanged")
@@ -501,8 +502,7 @@ def move(buf: bytearray, pid: int, dst_team: int, swap_with: int | None = None,
             if rep is None and _cls(src) == "NHL":
                 rep = _callup(m, src, pid, log.append)
             if rep is None:
-                raise RosterEditError(f"team {src} has no scratch of position group {GROUP[m.pos(pid)]} to inherit "
-                                      f"{m.name(pid)}'s slots; swap with a player instead")
+                raise RosterEditError(_no_spare(m, src, pid))
             _merge_slots(m, rep, info)
             log.append(f"  {m.name(m.entry[rep[C['playerindex']]])} inherits {m.name(pid)}'s "
                        f"{len(info['flags'])} slot flags on team {src}")
@@ -695,7 +695,7 @@ def create(buf: bytearray, first: str, last: str, template_pid: int, team=None, 
 
 
 # ===================================================================================== any-league moves
-# Team data comes from data/roster_world.json (ttOk index -> name / category / line sheet).
+# Team data: roster_world.json of the game data (ttOk index -> name / category / line sheet).
 _WORLD = gamedata.load("roster_world.json")["teams"]
 MOVABLE_CATEGORIES = ("pro", "europe", "junior", "alumni")
 ALLSTAR = range(32, 36)
@@ -720,6 +720,18 @@ def _tname(m, t) -> str:
 def _movable(t) -> bool:
     w = _world(t)
     return bool(w) and t not in ALLSTAR and w.get("category") in MOVABLE_CATEGORIES and w.get("sheet") == "full"
+
+
+def _no_spare(m, team, pid) -> str:
+    who = {"F": "forward", "D": "defenceman", "G": "goalie"}[GROUP[m.pos(pid)]]
+    return f"{_tname(m, team)} has no spare {who} for {m.name(pid)}'s place: choose a player to swap with"
+
+
+def club(rows: list[dict]) -> int | None:
+    """The club of a player's `memberships` a move starts from: the only one, or the primary one of several (alumni, the
+    second league entry of some European clubs). None for free agents and players on a national team only."""
+    own = [x for x in rows if x["category"] not in NOT_CLUB and x["team"] not in ALLSTAR]
+    return own[0]["team"] if len(own) == 1 else next((x["team"] for x in own if x["primary"]), None)
 
 
 def memberships(buf, pid: int) -> list[dict]:
@@ -762,8 +774,8 @@ def _find_row_any(m, pid, src=None):
     else:
         pick = [d for d in rows if _category(d[C["team"]]) not in NOT_CLUB and d[C["team"]] not in ALLSTAR]
     if len(pick) != 1:
-        raise RosterEditError(f"{m.name(pid)}: {len(pick)} club rows to move (memberships: "
-                              f"{[d[C['team']] for d in rows]}); need exactly 1")
+        raise RosterEditError(f"{m.name(pid)} is not on {_tname(m, src)}" if src is not None else
+                              f"{m.name(pid)} is on {len(pick)} clubs: one is needed")
     return pick[0]
 
 
@@ -839,8 +851,7 @@ def move_any(buf: bytearray, pid: int, dst_team: int, src_team: int | None = Non
             if rep is None and src in NHL:
                 rep = _callup(m, src, pid, log.append)
             if rep is None:
-                raise RosterEditError(f"team {src} has no scratch of position group {GROUP[m.pos(pid)]} to inherit "
-                                      f"{m.name(pid)}'s slots; swap with a player instead")
+                raise RosterEditError(_no_spare(m, src, pid))
             _merge_slots(m, rep, info)
             log.append(f"  {m.name(m.pid(rep))} inherits {m.name(pid)}'s {len(info['flags'])} slot flags "
                        f"(+rosterstatus {info['rs']}, captain {info['captain']}) on team {src}")
@@ -943,4 +954,6 @@ def check_all(buf, base_buf) -> list[str]:
             out.append(f"team {t} {_tname(m, t)}: {p}" + ("" if t in base else " (team had no rows before)"))
     for t in sorted(set(base) - set(now)):
         out.append(f"team {t} {_tname(mb, t)}: all rows gone")
+    out += [f"new {what} {n} is in the game's special range (it would crash)" for what, a, b in
+            (("player id", m.bio, mb.bio), ("roster entry", m.entry, mb.entry)) for n in sorted(set(a) - set(b)) if n >= SPECIAL_FROM]
     return out

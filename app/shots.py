@@ -521,7 +521,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None}[script]
+                      "beapro": None, "bapclicks": None, "rosters": None, "rosterclicks": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -538,6 +538,8 @@ class ShotRunner(QObject):
             (lambda: self._team_steps(nav)) if script == "team" else \
             (lambda: self._beapro_script(nav)) if script == "beapro" else \
             (lambda: self._bap_click_steps(nav)) if script == "bapclicks" else \
+            (lambda: self._roster_steps(nav)) if script == "rosters" else \
+            (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -943,55 +945,8 @@ class ShotRunner(QObject):
                       ("calendar-chicago", lambda: cal.setClub(next(n for n in cal.info["clubs"] if "CHICAGO" in n))),
                       ("calendar-day-back", lambda: [cal.stepDay(-1) for _ in range(3)]),
                       (".calendar-mine", lambda: (cal.mine(), cal.setScope("remaining"), cal.stepDay(0)))]
-        rm = getattr(self, "rosters", None)                   # Roster Manager: the ROSTERS mode
-        if rm is not None:
-            def rm_mode(m, page):
-                return lambda: ((rm.refresh() if m == "rosters" else None), self.win.setProperty("mode", m), nav(page))
-
-            def rm_pick(group, key):
-                def f():
-                    rm.setGroup(group)
-                    if rm.rows:
-                        rm.select(key(rm.rows)["pid"])
-                return f
-            steps += [("rosters", rm_mode("rosters", "rlibrary")),
-                      ("rosters-players", lambda: nav("rplayers")),
-                      ("rosters-edited", lambda: (rm.setGroup("ALL"), rm.selectName("Leo Carlsson"), rm.setRating("oRUd", 70),
-                                                  rm.setTier(1), rm.setConf(5))),
-                      ("rosters-goalie", rm_pick("G", lambda rs: rs[0])),
-                      ("rosters-longest-name", rm_pick("ALL", lambda rs: max(rs, key=lambda r: len(r["name"])))),
-                      ("rosters-overall-up", lambda: (rm.selectName("Leo Carlsson"), rm.bumpOverall(3))),
-                      ("rosters-overall-cant", lambda: (rm.select(min(rm.rows, key=lambda r: r["ovr"])["pid"]), rm.setOverall(99))),
-                      ("rosters-growth-target", lambda: (rm.selectName("Ivan Demidov"), rm.bumpGrowth(1))),
-                      ("rosters-growth-far", lambda: rm.bumpGrowth(9)),
-                      ("rosters-growth-none", lambda: rm.selectName("Connor McDavid")),
-                      ("rosters-org", lambda: (rm.setTeam("MONTREAL CANADIENS"), rm.setView("org"))),
-                      ("rosters-org-pick", lambda: rm.select(rm.org["cols"][2]["players"][0]["pid"]) if rm.org.get("ready") and
-                       rm.org["cols"][2]["players"] else None),
-                      ("rosters-org-most-rights", lambda: rm.setTeam(max(
-                          (t for t in rm.info["teams"] if t != "ALL TEAMS"),
-                          key=lambda t: (rm.setTeam(t), len(rm.org["cols"][2]["players"]) if rm.org.get("ready") else -1)[1]))),
-                      ("rosters-org-list", lambda: rm.setView("list")),
-                      (".rosters-org-off", lambda: (rm.setView("org"), rm.setTeam("ALL TEAMS"))),
-                      ("rosters-team-tab", lambda: (rm.setGroup("ALL"), rm.selectName("Connor Hellebuyck"), rm.setTab("team"),
-                                                    rm.setDst("NEW JERSEY DEVILS · NHL"),
-                                                    rm.setSwap(next(s for s in rm.card["swapOpts"] if "JAKE ALLEN" in s)))),
-                      ("rosters-team-added", lambda: rm.addMove()),
-                      ("rosters-new-tab", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Test"),
-                                                   rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))),
-                      ("rosters-new-clear-xf", lambda: rm.setNew("clearXf", "1")),
-                      ("rosters-new-added", lambda: rm.addNew()),
-                      ("rosters-league", lambda: (rm.setTab("ratings"), rm.setLeague("SHL (SWEDEN)"))),
-                      ("rosters-fields", lambda: (rm.setLeague("ALL LEAGUES"), rm.selectName("Connor McDavid"),
-                                                  rm.setTab("fields"))),
-                      ("rosters-fields-find", lambda: rm.setFieldFilter("contract")),
-                      ("rosters-fields-edited", lambda: (rm.setFieldFilter(""), rm.setField(
-                          next(f["key"] for f in rm.card["fields"] if f["name"] == "CUPSWON"), "3"))),
-                      ("rosters-euro-move", lambda: (rm.selectName("Jake Allen"), rm.setTab("team"), rm.setDst(
-                          next(o for o in rm.card["teamOpts"] if o.startswith("VÄXJÖ LAKERS"))))),
-                      ("rosters-euro-added", lambda: rm.addMove()),
-                      ("rosters-save", lambda: (rm.setTab("ratings"), nav("rsave"))),
-                      (".rosters-off", lambda: (rm.discard(), rm.setGroup("ALL"), rm_mode("franchise", "dashboard")()))]
+        steps += self._roster_steps(nav)                      # Roster Manager: the ROSTERS mode
+        steps += [(".rosters-off", lambda: self.win.setProperty("mode", "franchise")), (".rosters-gone", lambda: nav("dashboard"))]
         fb = getattr(self, "freeagents", None)                # free agents
         if fb is not None:
             steps += [("freeagents", lambda: (vw.setGame(False) if vw else None, nav("freeagents"))),
@@ -1087,6 +1042,131 @@ class ShotRunner(QObject):
                 ("picker-stress-pool", fake("BeAGM14", True)),
                 ("picker-real", lambda: b.showPicker()),
                 ("dashboard-after-picker", close)]
+
+    def _roster_steps(self, nav):
+        """Every Roster Manager page and its states, on the default roster of the player's game; nothing is saved."""
+        rm = self.rosters
+
+        def pick(group, key):
+            def go():
+                rm.setGroup(group)
+                if rm.rows:
+                    rm.select(key(rm.rows)["pid"])
+            return go
+
+        def full():
+            """A full library: 11 long names, the active one, one that can't be read, a downloaded one."""
+            word = "MY SEASON WITH EVERY SUMMER SIGNING AND THE NEW DRAFT CLASS, SECOND TRY"
+            rm._lib = [{"key": f"RosterCustom{n}", "slot": f"RosterCustom{n}", "title": f"{n} {word}", "game": f"CUSTOM ROSTER {n + 1}",
+                        "path": "", "base": False, "locked": n == 4, "online": False, "stamp": None, "when": "SAVED SEP 28 23:58"} for n in range(11)]
+            rm._lib += [{**rm._lib[0], "key": f"RosterDownload{n}", "slot": f"RosterDownload{n}", "title": word, "game": "", "locked": True,
+                         "online": True} for n in range(2)]
+            active("Custom", "RosterCustom9")
+
+        def active(kind, slot):
+            rm._active = {"ok": True, "type": kind, "slot": 0, "name": slot, "title": ""}
+            rm.changed.emit()
+
+        def empty():
+            rm._lib, rm._r, rm._key, rm._active = [], None, "", {"ok": False}
+            rm.changed.emit()
+            rm.cardChanged.emit()
+
+        def most_rights():
+            best = max((t for t in rm.info["teams"] if t != "ALL TEAMS"),
+                       key=lambda t: (rm.setTeam(t), len(rm.org["cols"][2]["players"]) if rm.org.get("ready") else -1)[1])
+            rm.setTeam(best)
+
+        def on_team(name, dst, swap=None):
+            def go():
+                rm.selectName(name)
+                rm.setTab("team")
+                rm.setDst(next((o for o in rm.card["teamOpts"] if o.startswith(dst)), ""))
+                if swap:
+                    rm.setSwap(next((s for s in rm.card["swapOpts"] if swap in s), ""))
+            return go
+        return [("rosters", lambda: (rm.refresh(), rm.openRoster("base"), self.win.setProperty("mode", "rosters"), nav("rlibrary"))),
+                ("rosters-library-full", full), ("rosters-library-download-active", lambda: active("Download", "RosterDownload0")),
+                ("rosters-library-empty", empty), ("rosters-players-empty", lambda: nav("rplayers")), ("rosters-save-empty", lambda: nav("rsave")),
+                ("rosters-players", lambda: (rm.refresh(), nav("rplayers"))),
+                ("rosters-edited", lambda: (rm.setGroup("ALL"), rm.selectName("Leo Carlsson"), rm.setRating("oRUd", 70), rm.setTier(1), rm.setConf(5))),
+                ("rosters-goalie", pick("G", lambda rs: rs[0])),
+                ("rosters-longest-name", pick("ALL", lambda rs: max(rs, key=lambda r: len(r["name"])))),
+                ("rosters-overall-up", lambda: (rm.selectName("Leo Carlsson"), rm.bumpOverall(3))),
+                ("rosters-overall-cant", lambda: (rm.select(min(rm.rows, key=lambda r: r["ovr"])["pid"]), rm.setOverall(99))),
+                ("rosters-growth-target", lambda: (rm.selectName("Ivan Demidov"), rm.bumpGrowth(1))),
+                ("rosters-growth-far", lambda: rm.bumpGrowth(9)),
+                ("rosters-growth-none", lambda: rm.selectName("Connor McDavid")),
+                ("rosters-org", lambda: (rm.setTeam("MONTREAL CANADIENS"), rm.setView("org"))),
+                ("rosters-org-pick", lambda: rm.select(rm.org["cols"][2]["players"][0]["pid"]) if rm.org.get("ready") and rm.org["cols"][2]["players"] else None),
+                ("rosters-org-most-rights", most_rights), ("rosters-org-list", lambda: rm.setView("list")),
+                (".rosters-org-off", lambda: (rm.setView("org"), rm.setTeam("ALL TEAMS"), rm.setGroup("ALL"))),
+                ("rosters-team-tab", on_team("Connor Hellebuyck", "NEW JERSEY DEVILS · NHL", "JAKE ALLEN")),
+                ("rosters-team-added", lambda: rm.addMove()),
+                ("rosters-team-free-agent", lambda: (rm.setSearch(""), rm.select(next(p.pid for p in rm._r.players if not p.team and not rm._can_move(p))))),
+                ("rosters-new-tab", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Test"),
+                                             rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))),
+                ("rosters-new-clear-xf", lambda: rm.setNew("clearXf", "1")),
+                ("rosters-new-added", lambda: rm.addNew()),
+                ("rosters-league", lambda: (rm.setTab("ratings"), rm.setLeague("SHL (SWEDEN)"))),
+                ("rosters-fields", lambda: (rm.setLeague("ALL LEAGUES"), rm.selectName("Connor McDavid"), rm.setTab("fields"))),
+                ("rosters-fields-find", lambda: rm.setFieldFilter("contract")),
+                ("rosters-fields-edited", lambda: (rm.setFieldFilter(""), rm.setField(next(f["key"] for f in rm.card["fields"] if f["name"] == "CUPSWON"), "3"))),
+                ("rosters-euro-move", on_team("Jake Allen", "VÄXJÖ LAKERS")), ("rosters-euro-added", lambda: rm.addMove()),
+                ("rosters-save", lambda: (rm.setTab("ratings"), nav("rsave"))),
+                ("rosters-save-message", lambda: (rm.__dict__.update(_msg="NOT SAVED: " + "NHL 27 IS RUNNING. QUIT THE GAME FIRST " * 3, _msg_ok=False),
+                                                  rm.changed.emit())),
+                (".rosters-discard", lambda: (rm.discard(), rm.setGroup("ALL")))]
+
+    def _roster_click_steps(self, nav):
+        """A roster edited and saved with a real mouse and keyboard. Writes a new roster into the save folder: copies only."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        w, rm, keep = self.win, self.rosters, {}
+        at, move, click, want = self._mouse()
+
+        def key(k, mod=Qt.KeyboardModifier.NoModifier):
+            QTest.keyClick(w, k, mod)
+
+        def typed(text):
+            for c in text:
+                QTest.keyClick(w, c)
+
+        def page():
+            return w.property("page")
+
+        def slots():
+            return sorted(p.name for p in Path(rm.info["saveDir"]).iterdir() if p.name.startswith("RosterCustom"))
+
+        def best(n):
+            return rm.rows[n]
+        return [("rosterclicks-library", lambda: want("opens on the library", (page(), rm.info["ready"]), ("rlibrary", True))),
+                (".l", lambda: click("DEFAULT ROSTER", ymin=200, xmin=90)), (".l", lambda: want("the default roster is open", rm.info["key"], "base")),
+                (".l", lambda: [click(x["title"], ymin=200, xmin=90) for x in rm.library if x["locked"]][:1]),
+                (".l", lambda: want("an encrypted roster does not open", rm.info["key"], "base")),
+                (".p", lambda: click("PLAYERS", ymax=60)), (".p", lambda: want("menu PLAYERS", page(), "rplayers")),
+                (".p", lambda: (keep.update(p=best(1), was=slots()), click(keep["p"]["name"], ymin=270, xmin=90))),
+                (".p", lambda: want("a player of the list", rm.card["pid"], keep["p"]["pid"])),
+                (".o", lambda: click("−", ymin=340, ymax=390)), (".o", lambda: want("overall -1", rm.card["ovr"], keep["p"]["ovr"] - 1)),
+                (".s", lambda: key(Qt.Key.Key_Slash)), (".s", lambda: typed("connor m")), (".s", lambda: want("the search takes a space", rm.info["search"], "connor m")),
+                (".s", lambda: key(Qt.Key.Key_Escape)), (".s", lambda: want("Esc clears the search", rm.info["search"], "")),
+                (".t", lambda: (keep.update(m=best(3)), click(keep["m"]["name"], ymin=270, xmin=90))), (".t", lambda: click("TEAM", ymin=290, ymax=340)),
+                (".t", lambda: click("CHOOSE A TEAM")), (".t", lambda: typed("new j")), (".t", lambda: key(Qt.Key.Key_Return)),
+                (".t", lambda: (keep.update(dst=rm.card["dst"]), want("typing finds the team", keep["dst"], "NEW JERSEY DEVILS · NHL"))),
+                (".t", lambda: click("ADD MOVE")), ("rosterclicks-move", lambda: want("the move is pending", rm.card["moved"], True)),
+                (".n", lambda: click("COPY TO A NEW PLAYER")), (".n", lambda: click("FIRST NAME")), (".n", lambda: typed("Test")),
+                (".n", lambda: click("LAST NAME")), (".n", lambda: typed("Van Skater")), (".n", lambda: want("a name with a space", rm.card["newLast"], "Van Skater")),
+                (".n", lambda: click("ADD NEW PLAYER")), ("rosterclicks-new", lambda: want("three edited", rm.info["editedPlayers"], 3)),
+                (".l", lambda: click("ROSTERS", ymax=60, nth=1)), (".l", lambda: want("menu ROSTERS", page(), "rlibrary")),
+                (".v", lambda: key(Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)), (".v", lambda: want("Ctrl+S", page(), "rsave")),
+                (".v", lambda: click(rm.info["defaultName"], xmin=1200)), (".v", lambda: typed("My first roster")),
+                (".v", lambda: want("the roster's name", rm.info["name"], "My first roster")), ("rosterclicks-save", lambda: click("SAVE NEW ROSTER  ⟶")),
+                ("rosterclicks-saved", lambda: want("saved as one new roster", (rm.info["msgOk"], len(slots()) - len(keep["was"]), rm.info["title"],
+                                                                                 rm.info["editedPlayers"]), (True, 1, "MY FIRST ROSTER", 0))),
+                (".e", lambda: (nav("rplayers"), rm.setSearch("van skater"))), (".e", lambda: want("the new player is in it", len(rm.rows), 1)),
+                (".e", lambda: (rm.setSearch(""), rm.select(keep["m"]["pid"]))),
+                (".e", lambda: want("the moved player is on the new team", rm.card["team"], keep["dst"].split(" · ")[0])),
+                ("rosterclicks-library-after", lambda: nav("rlibrary"))]
 
     def _bap_click_steps(self, nav):
         """The Be a Pro home driven with a real mouse: every link, the menu, and the plan it shares with the Energy page."""
@@ -1187,7 +1267,8 @@ class ShotRunner(QObject):
 
     def maybe_start(self):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
-            (self.script in ("beapro", "bapclicks") and self.beapro.loaded)
+            (self.script in ("beapro", "bapclicks") and self.beapro.loaded) or \
+            (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
         self.started = True

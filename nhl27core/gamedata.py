@@ -32,6 +32,12 @@ def built_dir() -> Path:
     return Path(os.environ.get("NHL27FM_GAMEDATA") or user_dir() / "gamedata")
 
 
+def default_roster() -> Path:
+    """The game's default roster as a slot folder. It is not there when it could not be read from the player's version of the game."""
+    from .gamefiles.build import ROSTER
+    return built_dir() / ROSTER
+
+
 def ready(game_dir=None) -> bool:
     """True when the game's data has been built by this version of the builders, from the game as it is now (a game folder
     that can't be reached, such as a drive that is not plugged in, is no reason to build again)."""
@@ -41,7 +47,8 @@ def ready(game_dir=None) -> bool:
     except (OSError, ValueError):
         return False
     now = signature(game_dir) if game_dir else None
-    return info.get("format") == FORMAT and (not now or now == info.get("signature")) and all((built_dir() / n).is_file() for n in BUILDERS)
+    return info.get("format") == FORMAT and (not now or now == info.get("signature")) \
+        and all((built_dir() / n).is_file() for n in BUILDERS) and (not info.get("roster") or (default_roster() / "DATA").is_file())
 
 
 def path(name: str) -> Path:

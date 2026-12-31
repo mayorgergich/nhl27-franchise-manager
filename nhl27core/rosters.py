@@ -16,9 +16,14 @@ overall and the six categories itself (nhl27core.ratings, exact like the game).
 - The active roster: Profile0's JSON "Roster": {"ActiveRosterType", "ActiveRosterSaveSlot"}; the game loads it at
   every boot. Creating a franchise asks Default or Custom; Custom copies the active custom roster.
   Read-only here.
-- The default roster base: a game-made copy of the disc roster, kept in the manager's home; read-only."""
+- The default roster is built from the player's own game (nhl27core.gamefiles.rosters: the same database, byte for byte, as
+  a game-made save of it) and opened read-only like a custom one.
+- Downloaded rosters (Faceoff's online roster = RosterDownload0) hold an encrypted block instead of a database: listed,
+  never opened. A downloaded roster that is not encrypted opens like the default roster.
+- `save_new` is the only way into the save folder."""
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import re
@@ -31,7 +36,7 @@ from . import gamedata, potential as PT
 from . import ratings as R
 from . import rostermoves as RM
 from . import tdb as T
-from .container import SlotData, parse_index, read_slot, read_vfile, write_slot
+from .container import SlotData, peek, read_param, read_slot, read_vfile, write_slot
 
 TIER, CONF = "AMoQ", "feBm"
 TIERS = range(1, 11)
@@ -39,7 +44,6 @@ CONFS = range(1, 7)
 # labels: nhl27core.potential (the game's strings; stored tier = scouting tier + 1, stored confidence = accuracy + 1)
 ROSTER_DATE = (2026, 9, 15)            # the roster's season reference date
 POS = {0: "C", 1: "LW", 2: "RW", 3: "D", 4: "G"}
-BASE = "default"                       # home/rosters/<BASE>/RosterCustom0
 # a slot whose metadata lacks these stops the game's roster-list loop: every LATER slot disappears
 META_KEYS = ("CRCValue", "FileDisplayName", "FileCreateDate")
 SLOT_MAX = 11                          # RosterCustom0-10: the game lists slot 10, not slot 20 (tested)
@@ -70,7 +74,8 @@ def _txt(s: str) -> str:
 
 # ------------------------------------------------------------------------------------------------ active roster
 def active_roster(save_dir: Path) -> dict:
-    """{'type': 'None' | 'Custom' | ..., 'slot': int, 'name': RosterCustom<n> or '', 'title', 'ok'} from Profile0."""
+    """{'type': 'None' | 'Custom' | 'Download' | 'UGCDownload' | 'Online', 'slot': int, 'name': the slot folder or '', 'title', 'ok'}
+    from Profile0."""
     p = Path(save_dir) / "Profile0"
     try:
         dec = read_slot(p).dec
@@ -81,23 +86,24 @@ def active_roster(save_dir: Path) -> dict:
     if not m:
         return {"ok": False, "type": "", "slot": -1, "name": "", "title": "", "error": "no Roster block in Profile0"}
     typ, n = m.group(1).decode(), int(m.group(2))
-    name = f"RosterCustom{n}" if typ == "Custom" and n >= 0 else ""
+    kind = {"Custom": "RosterCustom", "Download": "RosterDownload", "UGCDownload": "UGCRosterDownload", "Online": "RosterOnline"}.get(typ)
+    name = f"{kind}{n}" if kind and n >= 0 else ""
     title = ""
     if name and (Path(save_dir) / name / "sce_sys/param.bin").is_file():
-        from .container import read_param
         title = read_param(Path(save_dir) / name)["title"]
     return {"ok": True, "type": typ, "slot": n, "name": name, "title": title}
 
 
 # ------------------------------------------------------------------------------------------------ roster slots
-def base_dir(home_root: Path) -> Path:
-    return Path(home_root) / "rosters" / BASE / "RosterCustom0"
+def has_default() -> bool:
+    return (gamedata.default_roster() / "DATA").is_file()
 
 
-def is_roster(slot: Path) -> bool:
+def opens(slot: Path) -> bool:
+    """A roster database, and not an encrypted download."""
     try:
-        return read_slot(slot).dec[:2] == b"DB"
-    except (OSError, ValueError):
+        return peek(slot) == b"DB"
+    except (OSError, ValueError, IndexError, struct.error):
         return False
 
 
@@ -105,7 +111,7 @@ def game_label(slot: str) -> str:
     """What the game's custom roster list shows: "Custom Roster N", N = slot number + 1, built as "%s %d" from no stored
     field (tested in-game). A custom name is not possible for RosterCustom slots
     (only online roster kinds show FileDisplayName): our names are manager-only."""
-    m = re.search(r"(\d+)$", slot)
+    m = re.fullmatch(r"RosterCustom(\d+)", slot)
     return f"Custom Roster {int(m.group(1)) + 1}" if m else slot
 
 
@@ -349,7 +355,6 @@ class Roster:
         return out
 
     def title(self) -> str:
-        from .container import read_param
         return read_param(self.slot)["title"]
 
     # writing ---------------------------------------------------------
@@ -393,9 +398,11 @@ class Roster:
             base = bytes(buf)
             for op in ops:
                 if op["op"] == "move" and not tested_path(RM.player_team(buf, op["pid"]), op["dst"]):
-                    # any other club: the all-leagues move (NOT yet tested in-game);
-                    # it moves the primary club itself
-                    RM.move_any(buf, op["pid"], op["dst"], swap_with=op.get("swap"))
+                    # any other club: the all-leagues move; it moves the primary club itself
+                    rows = RM.memberships(buf, op["pid"])
+                    if op["dst"] in {x["team"] for x in rows}:
+                        raise ValueError(f"{self.by_pid[op['pid']].name} is on that team already")
+                    RM.move_any(buf, op["pid"], op["dst"], src_team=RM.club(rows), swap_with=op.get("swap"))
                 elif op["op"] == "move":
                     src = RM.player_team(buf, op["pid"])
                     RM.move(buf, op["pid"], op["dst"], swap_with=op.get("swap"))
@@ -422,25 +429,30 @@ class Roster:
                 raise ValueError("the roster would not be consistent: " + "; ".join(new[:3]))
         return bytes(buf)
 
-    def write_new(self, out: Path, title: str, changes: dict[int, dict], ops: list[dict] = ()) -> None:
+    def _shell(self) -> SlotData:
+        """The slot whose wrapping a new custom roster gets: its own; the default roster's when this one is a download (the
+        game gives every kind of slot its own version number) or lacks a key the game's roster list needs."""
+        if self.slot.name.startswith("RosterCustom") and all(k in self.meta for k in META_KEYS):
+            return self.sd
+        if not has_default():
+            raise ValueError("this roster can't be saved without the game's default roster, and that could not be read")
+        return read_slot(gamedata.default_roster())
+
+    def write_new(self, out: Path, title: str, changes: dict[int, dict], ops: list[dict] = (), when=None) -> None:
         """Write a NEW slot folder `out` (RosterCustom<n>, must not exist): the edited database, the name in param.bin
         (title + subtitle: the PS save list and the manager show it) and the metadata's FileDisplayName. The game's own
-        roster list shows only "Custom Roster N" (game_label)."""
-        self.write_dec(out, title, self.build_db(changes, ops))
+        roster list shows only "Custom Roster N" (game_label). when: the date it gets (default: now)."""
+        self.write_dec(out, title, self.build_db(changes, ops), when)
 
-    def write_dec(self, out: Path, title: str, dec: bytes) -> None:
+    def write_dec(self, out: Path, title: str, dec: bytes, when=None) -> None:
         """Write a NEW slot folder `out` holding the database `dec` (built from this roster: same size and tables), with
-        this roster's metadata (FileDisplayName = title) and param.bin (title + subtitle)."""
+        the metadata of `_shell` (FileDisplayName = title) and param.bin (title + subtitle)."""
         if not T.crcs_ok(dec):
             raise ValueError("checksums do not verify after the edit")
-        missing = [k for k in META_KEYS if k not in self.meta]
-        if missing:
-            raise ValueError(f"the source roster's metadata lacks {missing}: the game would hide every later slot")
-        sd = self.sd
+        sd = self._shell()
         raw = sd.vfile("__SaveLoadMetaData")
         if raw and title:
-            import datetime
-            sd = _with_vfile(sd, "__SaveLoadMetaData", _display_name(raw, title, datetime.datetime.now()))
+            sd = _with_vfile(sd, "__SaveLoadMetaData", _display_name(raw, title, when or datetime.datetime.now()))
         write_slot(sd, out, dec, title, roster=True)
         if title:                                   # the subtitle repeats the title on game-made rosters
             pb = bytearray((out / "sce_sys/param.bin").read_bytes())
@@ -459,7 +471,7 @@ def _num(x) -> int:
 
 # fields the field editor never writes: ids and links (the move tool keeps them consistent), values the game computes
 LOCKED_NAMES = {"game_id": "THE PLAYER'S ID", "team": "USE THE TEAM TAB", "proteam": "USE THE TEAM TAB",
-                "jersey": "USE THE TEAM TAB (JERSEYS MUST BE FREE ON HIS TEAMS)", "overall": "CALCULATED BY THE GAME",
+                "jersey": "SET BY A MOVE (THE NUMBER MUST BE FREE ON THE TEAM)", "overall": "CALCULATED BY THE GAME",
                 "c_overall": "CALCULATED BY THE GAME"}
 
 
@@ -468,7 +480,7 @@ def locked_reason(kind: str, tn: str, code: str, name: str) -> str:
         return LOCKED_NAMES.get(name, "THE PLAYER'S ID")
     if tn in ("yvSd", "yuHm"):
         if code == "FLFh" or code in R.composites(kind):
-            return "CALCULATED FROM HIS RATINGS"
+            return "CALCULATED FROM THE RATINGS"
         if code == "sFgQ":
             return "PLAYER TYPE: CHANGES HOW OVERALL IS CALCULATED"
     return ""
@@ -590,7 +602,7 @@ _WORLD = None
 
 
 def _world() -> dict:
-    """data/roster_world.json."""
+    """roster_world.json of the game data: teams (name, league, category), leagues, player fields."""
     global _WORLD
     if _WORLD is None:
         _WORLD = gamedata.load("roster_world.json")
@@ -654,15 +666,64 @@ def _with_vfile(sd: SlotData, name: str, blob: bytes) -> SlotData:
     return SlotData(sd.slot, bytes(data), sd.index_raw, idx, main, sd.ts, sd.main_vfile, sd.dec)
 
 
-def install_base(src: Path, home_root: Path) -> Path:
-    """Copy a game-made default roster slot into the manager's home as the read-only base."""
-    dst = base_dir(home_root)
-    if dst.exists():
-        return dst
-    r = Roster(src)                                   # refuses anything that is not a verified roster
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(r.slot, dst)
-    for f in dst.rglob("*"):
-        if f.is_file():
-            f.chmod(0o444)
-    return dst
+def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: list[dict] = ()) -> dict:
+    """Write roster `r` with its edits as a NEW custom roster: the next free RosterCustom<n>, never an existing one. Prepared
+    in the app's own folder, read back and checked edit by edit, moved into the save folder in one step, checked again.
+    Refused while the game that owns the save folder runs (looked at before the work and once more before the move).
+    folder / home: store.SaveFolder, store.Home. Returns {"slot", "title", "players"}."""
+    from . import store
+    if not changes and not ops:
+        raise ValueError("nothing to save")
+
+    def closed(what):
+        st = folder.lock()
+        if st.blocked:
+            raise store.SafetyError(f"{st.text}. {what}")
+    closed("Quit the game first")
+    free = next_free(folder.dir)
+    if free is None:
+        raise ValueError("no free custom roster slot (RosterCustom0-10 are all used)")
+    slot, default_name = free
+    title = (name or default_name).encode()[:127].decode(errors="ignore")          # the room param.bin has for it
+    ops = [dict(o) for o in ops]
+    stage = folder.staging("roster")
+    try:
+        new = stage / slot
+        r.write_new(new, title, changes, ops)
+        _verify(Roster(new), changes, ops)
+        content = db_hash(new)
+        closed("Nothing was written into the save folder")
+        live = folder.dir / slot
+        if live.exists():
+            raise store.SafetyError(f"{slot} appeared meanwhile; nothing written")
+        store.move(new, live)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)          # empty now, or a refused roster
+    if db_hash(live) != content:
+        raise store.SafetyError(f"{slot} was written, but reading it back gave something else: delete it in the game")
+    remember_name(home.root, slot, title, content)
+    players = len(set(changes) | {o.get("newPid", o.get("pid")) for o in ops})
+    home.log({"event": "roster-written", "slot": slot, "title": title, "from": r.slot.name, "players": len(changes),
+              "fields": sum(len(v) for v in changes.values()), "moves": sum(o["op"] == "move" for o in ops),
+              "created": sum(o["op"] == "create" for o in ops)})
+    return {"slot": slot, "title": title, "players": players}
+
+
+def _verify(r: Roster, changes: dict[int, dict], ops: list[dict]) -> None:
+    """Every edit and every move is in the roster just written."""
+    for pid, ch in changes.items():
+        p = r.by_pid[pid]
+        got = {**r.ratings(p), **dict(zip((TIER, CONF), r.potential(p) or (None, None)))}
+        if any("." in k for k in ch):
+            got.update({f"{f['table']}.{f['code']}": f["value"] for f in r.field_rows(p)})
+        if any(got.get(k) != v for k, v in ch.items()):
+            raise ValueError(f"verification failed for {p.name}")
+    want = {}                                             # player -> the team the last move put them on (None: no team)
+    for o in ops:
+        want[o.get("newPid", o.get("pid"))] = o["dst"] if o["op"] == "move" else o.get("team")
+        if o.get("swap") is not None:
+            want.pop(o["swap"], None)
+    for pid, team in want.items():
+        p = r.by_pid.get(pid)
+        if p is None or team is not None and team not in {m["team"] for m in r.memberships(p)}:
+            raise ValueError(f"verification failed: {p.name if p else pid} is not where the edit put them")

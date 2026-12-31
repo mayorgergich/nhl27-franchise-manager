@@ -22,6 +22,7 @@ from pathlib import Path
 from . import emulator
 from .container import read_param
 from .identity import FIELDS, decide, identity_of, label
+from .places import ROSTER
 from .settings import Settings, atomic_write_json, fsync_dir as _fsync_dir
 from .franchise import (ACC_KEY, CEILING, PLAYER_CHUNK, TARGET_KEY, TIER_KEY, FranchiseSave, is_backup_pool, is_writable_slot,
                         rating_part)
@@ -853,7 +854,7 @@ class SaveFolder:
 
 
 def list_slots(save_dir: Path) -> list[dict]:
-    """Every slot folder: name, group (franchise / backup-pool / roster / other), title, subtitle, detail, mtime."""
+    """Every slot folder: name, group (franchise / backup-pool / roster / online-roster / other), title, subtitle, detail, mtime."""
     out = []
     save_dir = Path(save_dir)
     if not save_dir.is_dir():
@@ -872,6 +873,8 @@ def list_slots(save_dir: Path) -> list[dict]:
             group = "franchise"
         elif name.startswith("RosterCustom"):
             group = "roster"
+        elif ROSTER.match(name):
+            group = "online-roster"
         else:
             group = "other"
         try:
@@ -882,6 +885,6 @@ def list_slots(save_dir: Path) -> list[dict]:
         m = re.search(r"(\d+)$", name)
         out.append({"slot": name, "group": group, "num": int(m.group(1)) if m else 0, "mtime": mtime,
                     "size": size, **param})
-    order = {"franchise": 0, "backup-pool": 1, "roster": 2, "other": 3}
+    order = {"franchise": 0, "backup-pool": 1, "roster": 2, "online-roster": 3, "other": 4}
     out.sort(key=lambda s: (order[s["group"]], s["slot"].rstrip("0123456789"), s["num"]))
     return out

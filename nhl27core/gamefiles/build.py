@@ -11,18 +11,21 @@ import io
 import json
 import os
 import re
+import shutil
+import struct
 import time
 from collections import defaultdict
 from pathlib import Path
 
-from . import beapro
+from . import beapro, rosters
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
-FORMAT = 3                                  # raise it when a builder changes: the app then reads the game again
+FORMAT = 4                                  # raise it when a builder changes: the app then reads the game again
 SHIPPED = Path(__file__).resolve().parents[1] / "data"
 LOC = "@loc:"
 BUILDERS = {}
+ROSTER = f"default_roster/{rosters.NAME}"      # the default roster as a slot folder (nhl27core.gamefiles.rosters)
 
 
 def builder(name):
@@ -329,6 +332,7 @@ def resolve(x, loc):
 for _name in ("strategy.json", "settings_strip.json", "rating_labels.json"):
     BUILDERS[_name] = (lambda n: lambda g: resolve(json.loads((SHIPPED / n).read_text(encoding="utf-8")), g.loc))(_name)
 BUILDERS.update(beapro.FILES)
+BUILDERS.update(rosters.FILES)
 
 
 def signature(game_folder) -> list:
@@ -358,25 +362,35 @@ def build(game_folder, out_folder, progress=None) -> dict:
     first and then written in one go under names of this process, so two starts at the same time do not disturb each other."""
     out = Path(out_folder)
     out.mkdir(parents=True, exist_ok=True)
-    marker, texts = out / "built.json", {}
+    marker, files, now = out / "built.json", {}, signature(game_folder)
     g = Game(game_folder)
     try:
         for i, (name, fn) in enumerate(BUILDERS.items()):
             if progress:
-                progress(i, len(BUILDERS), name)
+                progress(i, len(BUILDERS) + 1, name)
             try:
                 data = fn(g)
             except (KeyError, IndexError, StopIteration, ValueError, AssertionError) as e:
                 raise GameFilesError(f"this version of the game stores its tables differently ({name}: {type(e).__name__})") from e
-            texts[name] = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            files[name] = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+        if progress:
+            progress(len(BUILDERS), len(BUILDERS) + 1, ROSTER)
+        try:
+            slot = rosters.default_slot(g, max((when for _name, _size, when in now), default=0))
+        except (GameFilesError, LookupError, ValueError, RuntimeError, struct.error):
+            slot = {}                                                       # everything else works without it; the Rosters page says so
+        files.update({f"{ROSTER}/{name}": content for name, content in slot.items()})
     finally:
         g.files.close()
-    info = {"format": FORMAT, "files": sorted(BUILDERS), "game": str(game_folder), "signature": signature(game_folder)}
+    info = {"format": FORMAT, "files": sorted(BUILDERS), "game": str(game_folder), "signature": now, "roster": bool(slot)}
     _patient(lambda: marker.unlink(missing_ok=True))
-    for name, text in [*texts.items(), (marker.name, json.dumps(info))]:
+    if not slot:
+        shutil.rmtree(out / ROSTER, ignore_errors=True)                     # of the game before its update
+    for name, content in [*files.items(), (marker.name, json.dumps(info).encode())]:
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
         tmp = out / f"{name}.{os.getpid()}.tmp"
-        tmp.write_text(text, encoding="utf-8")
+        tmp.write_bytes(content)
         _patient(lambda: tmp.replace(out / name))
     if progress:
-        progress(len(BUILDERS), len(BUILDERS), "")
+        progress(1, 1, "")
     return info

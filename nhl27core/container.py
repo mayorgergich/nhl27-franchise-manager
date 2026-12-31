@@ -105,8 +105,8 @@ def _lz4_block_decompress(src: bytes, out: bytearray) -> None:
                 out.append(out[start + k])
 
 
-def lz4_frame_decompress(buf: bytes, pos: int = 0, verify: bool = True):
-    """Returns (data, end_pos). Raises ValueError on a bad frame or checksum."""
+def lz4_frame_decompress(buf: bytes, pos: int = 0, verify: bool = True, first: int | None = None):
+    """Returns (data, end_pos). Raises ValueError on a bad frame or checksum. first = only that many bytes, unchecked."""
     (magic,) = struct.unpack_from("<I", buf, pos)
     if magic != LZ4_MAGIC:
         raise ValueError(f"no lz4 frame at {pos:#x}")
@@ -140,6 +140,8 @@ def lz4_frame_decompress(buf: bytes, pos: int = 0, verify: bool = True):
             out += block
         else:
             _lz4_block_decompress(block, out)
+        if first is not None and len(out) >= first:
+            return bytes(out[:first]), p
     if content_cksum:
         (cks,) = struct.unpack_from("<I", buf, p)
         p += 4
@@ -319,6 +321,14 @@ def read_slot(slot: Path) -> SlotData:
     if struct.unpack_from("<I", payload, end)[0] != len(dec):
         raise ValueError(f"{slot}: decoded size trailer mismatch")
     return SlotData(slot, data, index_raw, idx, main, ts, vf, dec)
+
+
+def peek(slot: Path, n: int = 2) -> bytes:
+    """The first bytes of a slot's decoded main file, without decoding all of it."""
+    slot = Path(slot)
+    entry = next((e for e in parse_index((slot / "INDEX").read_bytes()) if e["name"] == slot.name), None)
+    payload = read_vfile((slot / "DATA").read_bytes(), entry)[16:] if entry else b""
+    return lz4_frame_decompress(payload, 1, first=n)[0] if payload[:1] == b"\x01" else payload[:n]
 
 
 def read_param(slot: Path) -> dict:

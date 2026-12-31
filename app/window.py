@@ -36,13 +36,18 @@ from app.viewmode import ViewMode
 
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
+ROSTER_SCRIPTS = ("rosters", "rosterclicks")   # the same for the Rosters pages
 
 
 def _start_mode(args, save_dir) -> str:
-    """Franchise, unless told otherwise or the folder holds Be a Pro saves only."""
+    """Franchise, unless told otherwise or the folder holds only Be a Pro saves or only rosters."""
     if args.shot and args.shot_script in BAP_SCRIPTS:
         return "beapro"
-    return args.mode or ("beapro" if not (args.slot or args.shot) and places.only_careers(save_dir) else "franchise")
+    if args.shot and args.shot_script in ROSTER_SCRIPTS:
+        return "rosters"
+    if args.mode or args.slot or args.shot:
+        return args.mode or "franchise"
+    return "beapro" if places.only_careers(save_dir) else "rosters" if places.only_rosters(save_dir) else "franchise"
 
 
 def open_window(app, args, home, save_dir, game_dir=None) -> int:
@@ -51,7 +56,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     home = store.Home(home.root)
     media.open_game(game_dir)
     # the franchise picker is the first screen; --slot and the shot scripts (except "picker") open a slot directly; the Be a Pro ones open no franchise
-    use_picker = not args.slot and (not args.shot or args.shot_script in ("picker", *BAP_SCRIPTS))
+    use_picker = not args.slot and (not args.shot or args.shot_script in ("picker", *BAP_SCRIPTS, *ROSTER_SCRIPTS))
     backend = Backend(save_dir, home, args.slot, picker=use_picker)
     qmlRegisterSingletonInstance(Backend, "Nhl27", 1, 0, "App", backend)
     view = ViewMode(backend)                   # GAME VIEW / TRUE VALUES on every page (backend.view)
@@ -145,6 +150,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)
         beapro.loadedChanged.connect(runner.maybe_start)
+        win.modeChanged.connect(runner.maybe_start)
     code = app.exec()
     del engine
     return code
