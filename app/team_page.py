@@ -163,7 +163,7 @@ class TeamBoard(QObject):
         return {"ready": True, "row": self._row, "mine": self._mine(), "own": own if own is not None else -1, "tab": self._tab,
                 "name": self._t.full_name.upper(), "tabs": tabs,
                 "leagues": [{"key": k, "label": w, "on": k == on} for k, w in lg],
-                "clubs": [{"row": t.row, "abbr": t.abbr, "name": t.full_name.upper(), "logo": MD.logo_url(t),
+                "clubs": [{"row": t.row, "abbr": t.abbr, "name": t.full_name.upper(), "logo": MD.club_mark(t),
                            "on": t.row == self._row, "mine": t.row == own} for t in clubs]}
 
     info = Property("QVariantMap", _get_info, notify=changed)
@@ -297,7 +297,7 @@ class TeamBoard(QObject):
 
     def _opp(self, g) -> dict:
         t = self._save.teams[g["opp"]]
-        return {"row": t.row, "logo": MD.logo_url(t), "abbr": t.abbr, "name": t.full_name.upper(), "at": "VS" if g["home"] else "@"}
+        return {"row": t.row, "logo": MD.club_mark(t), "abbr": t.abbr, "name": t.full_name.upper(), "at": "VS" if g["home"] else "@"}
 
     @staticmethod
     def _tally(games) -> str:
@@ -430,7 +430,7 @@ class TeamBoard(QObject):
             near = year == self._next_draft() and any(q.get("projected") or q.get("final") for q in picks)
             cells = []
             for rnd in range(1, FO.DRAFT_ROUNDS + 1):
-                cells.append([{"logo": MD.logo_url(self._save.teams[q["orig"]]), "own": q["orig"] == self._row,
+                cells.append([{"logo": MD.club_mark(self._save.teams[q["orig"]]), "own": q["orig"] == self._row,
                                "num": f"#{q['pick']}" if near else ""} for q in picks if q["round"] == rnd])
             out.append({"year": str(year), "count": len(picks), "cells": cells})
         return out

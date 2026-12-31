@@ -112,7 +112,7 @@ class HomeBoard(QObject):
 
     def _club(self, row) -> dict:
         t = self._team(row)
-        return {"row": row, "abbr": t.abbr if t else "", "logo": MD.logo_url(t),
+        return {"row": row, "abbr": t.abbr if t else "", "logo": MD.club_mark(t),
                 "name": t.full_name.upper() if t else "", "city": self._city(t),
                 "nick": nickname(t.full_name).upper() if t else ""}
 
@@ -277,7 +277,7 @@ class HomeBoard(QObject):
                 x = races[key][0]
                 row = self._row_of(x["club"])
                 out.append({**self._person(x["pid"]), "key": key, "title": title, "name": x["name"].upper(),
-                            "logo": MD.logo_url(self._team(row)) if row is not None else ""})
+                            "logo": MD.club_mark(self._team(row)) if row is not None else ""})
         return out
 
     def _make_dates(self):

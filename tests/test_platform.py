@@ -1,4 +1,4 @@
-"""Folders, the running-game check, packing and folder swaps: no game and no save needed. python -m unittest"""
+"""Folders, the running-game check, packing, folder swaps and pictures: no game and no save needed. python -m unittest"""
 import json
 import os
 import random
@@ -228,6 +228,99 @@ class Tables(unittest.TestCase):
         self.assertEqual((t.index, t.rows, [s16(r[0]) for r in t.cells], t.spans()), (5, 2, [[7, -1], [9]], [[7, 65535], [9]]))
 
 
+class Pictures(Tmp):
+    """Logos and faces, with a picture and a game folder made by hand."""
+
+    @staticmethod
+    def block(alpha, a_bits, c0, c1, c_bits):
+        return bytes(alpha) + a_bits.to_bytes(6, "little") + struct.pack("<HHI", c0, c1, c_bits)
+
+    def game(self):
+        """A 64 x 60 picture: blocks in one square of 16 x 16; block (0, 0) solid red, (column 1, row 0) red to blue per line
+        with see-through ends, (column 0, row 1) solid blue, everything else clear."""
+        blocks = [bytes(16)] * 256
+        red, blue = 0xF800, 0x001F
+        blocks[0] = self.block((255, 255), 0, red, blue, 0)
+        blocks[4] = self.block((255, 0), sum(1 << 3 * i for i in (0, 4, 8, 12)), red, blue, 0b11111111_10101010_01010101_00000000)
+        blocks[1] = self.block((255, 255), 0, blue, red, 0)
+        info = bytearray(0xB8)
+        info[0x0C] = 0x3C
+        struct.pack_into("<HH", info, 0x16, 64, 60)
+        pack = lambda b: struct.pack(">IBBH", len(b), 0, 0x70, len(b)) + b                            # stored, not compressed
+        a, b = pack(bytes(info)), pack(b"".join(blocks))
+        (self.d / "game/Data").mkdir(parents=True)
+        (self.d / "game/Data/x.cas").write_bytes(b"...." + a + b)
+        spot = [0, 4, len(a), 0, 4 + len(a), len(b)]
+        return {"archives": ["Data/x.cas"], "logo": {"7": spot}, "mark": {}, "face": {"12": spot}, "clubs": {"testville bears": 7}}
+
+    def test_decode(self):
+        from nhl27core.gamefiles import pictures
+        w, h, px = pictures.read(self.d / "game", cat := self.game(), "face", 12)
+        at = lambda x, y: tuple(px[4 * (64 * y + x):4 * (64 * y + x) + 4])
+        self.assertEqual((w, h, len(px)), (64, 60, 64 * 60 * 4))
+        self.assertEqual([at(0, 0), at(3, 3), at(0, 4), at(8, 0)], [(255, 0, 0, 255)] * 2 + [(0, 0, 255, 255), (0, 0, 0, 0)])
+        self.assertEqual([at(5, y) for y in range(4)], [(255, 0, 0, 255), (0, 0, 255, 255), (170, 0, 85, 255), (85, 0, 170, 255)])
+        self.assertEqual([at(4, y)[3] for y in range(4)], [0, 0, 0, 0])
+        self.assertIsNone(pictures.read(self.d / "game", cat, "face", 13))
+
+    def test_pages(self):
+        from nhl27core import media
+        self.addCleanup(media._STATE.clear)
+        team = mock.Mock(abbr="TVB", full_name="Testville Bears", primary=0xC8102E, secondary=0x192168)
+        player, save = object(), mock.Mock()
+        save.rec_bytes.return_value = bytes(media.ART_ID) + struct.pack("<H", 12) + bytes(9)
+        env = {"NHL27FM_GAMEDATA": str(self.d), "NHL27FM_HOME": str(self.d / "home")}
+        with mock.patch.dict(os.environ, env):
+            media.open_game(None)
+            self.assertEqual((media.club_mark(team).split(":")[1], media.club_mark(team)[-1], media.face_url(save, player)), ("TVB", ":", ""))
+            self.make("pictures.json", text=json.dumps(self.game()))
+            self.make("home/cache/pictures/0123abcd/face-12.png")                   # of the game before its update
+            media.open_game(self.d / "game")
+            self.assertFalse((self.d / "home/cache/pictures/0123abcd").exists())
+            self.assertTrue(media.club_mark(team).endswith(":7"))
+            self.assertEqual(media.face_url(save, player), "image://game/face/12")
+            self.assertEqual(media.load("mark", "7"), media.load("logo", "7"))
+            (self.d / "game/Data/x.cas").unlink()
+            self.assertIsNone(media.load("face", "12"))
+            media.open_game(None)
+            self.assertEqual(media.face_url(save, player), "")                      # not read before, and no game to read it from
+            with mock.patch.dict(os.environ, {"NHL27FM_PICTURES": "0"}):
+                media.open_game(self.d / "game")
+                self.assertEqual((media.club_mark(team)[-1], media.face_url(save, player)), (":", ""))
+
+    def test_kept_after_the_first_time(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtCore import QSize
+        from app.pictures import GamePictures
+        from nhl27core import media
+        self.addCleanup(media._STATE.clear)
+        self.make("pictures.json", text=json.dumps(self.game()))
+        with mock.patch.dict(os.environ, {"NHL27FM_GAMEDATA": str(self.d), "NHL27FM_HOME": str(self.d / "home")}):
+            media.open_game(self.d / "game")
+            pictures, size = GamePictures(), QSize()
+            first = pictures.requestImage("face/12", size, QSize(32, 30))
+            self.assertEqual((size.width(), size.height(), first.width(), first.height()), (64, 60, 32, 30))
+            (self.d / "game/Data/x.cas").unlink()
+            again = pictures.requestImage("face/12", size, QSize())
+            self.assertEqual((again.width(), again.pixelColor(0, 0).name(), again.pixelColor(20, 20).alpha()), (64, "#ff0000", 0))
+            self.assertTrue(pictures.requestImage("logo/7", size, QSize()).isNull())
+            self.assertEqual([p.name for p in media.cached("face", 12).parent.iterdir()], ["face-12.png"])
+
+    def test_packed_names(self):
+        """Names packed with the code a = 0, b = 10, end = 11 (lowest bit first)."""
+        from nhl27core.gamefiles.archive import _Names
+        end, a, b = -1, -1 - ord("a"), -1 - ord("b")
+        tree = (b, end, a, 0)                                            # the last pair is the start
+        bits, offsets = "", []
+        for name in ("ab", "ba", "abba", ""):
+            offsets.append(len(bits))
+            bits += name.replace("b", "10").replace("a", "0") + "11"
+        words = int(bits[::-1], 2).to_bytes(8, "little")
+        toc = bytes(60) + struct.pack(">2I", *struct.unpack("<2I", words)) + struct.pack(">4i", *tree)
+        h = (60, 0, 4, 0, 0, 0, 0, 0, 60, 0, 0, 4, 2, 4, 68)
+        self.assertEqual(_Names(toc, h).starting(offsets, "ab"), [(0, "ab"), (2, "abba")])
+
+
 @unittest.skipUnless(os.environ.get("NHL27FM_TEST_GAME"), "set NHL27FM_TEST_GAME to the game folder")
 class RealGame(Tmp):
     def test_build(self):
@@ -235,6 +328,13 @@ class RealGame(Tmp):
         build(os.environ["NHL27FM_TEST_GAME"], self.d)
         for n in BUILDERS:
             self.assertNotIn(LOC, (self.d / n).read_text(encoding="utf-8"), n)
+        from nhl27core.gamefiles import pictures
+        cat = json.loads((self.d / "pictures.json").read_text(encoding="utf-8"))
+        for kind, number, size in (("logo", cat["clubs"]["edmonton oilers"], (512, 512)), ("mark", cat["clubs"]["boston bruins"], (128, 128)),
+                                   ("face", next(iter(cat["face"])), (512, 340))):
+            w, h, px = pictures.read(os.environ["NHL27FM_TEST_GAME"], cat, kind, number)
+            self.assertEqual((w, h), size)
+            self.assertTrue(0 in px[3::4] and 255 in px[3::4])
 
 
 if __name__ == "__main__":

@@ -229,7 +229,7 @@ Item {
                             gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Qt.alpha(App.header.accent, 0.5) } GradientStop { position: 1; color: Qt.alpha(App.header.accent, 0.08) } } }
                 Hover { visible: dma.containsMouse }
                 Num { x: 16; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.rank; font.pixelSize: 16; color: "#8D95A6" }
-                Logo { x: 44; size: 30; anchors.verticalCenter: parent.verticalCenter; source: dr.modelData.logo }
+                Logo { x: 44; size: 30; letters: false; anchors.verticalCenter: parent.verticalCenter; source: dr.modelData.logo }
                 Txt { x: 86; width: 118; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.nick; font.pixelSize: 19 }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 152; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.gp; font.pixelSize: 18; font.weight: Font.DemiBold; color: "#8D95A6" }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 70; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.rec; font.pixelSize: 18; font.weight: Font.DemiBold; color: "#8D95A6" }

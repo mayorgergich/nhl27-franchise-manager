@@ -37,7 +37,7 @@ Rectangle {
                     required property var modelData
                     required property int index
                     y: 8 + index * 29; width: g.width; height: 28
-                    Logo { x: 12; size: 24; source: side.modelData.logo; anchors.verticalCenter: parent.verticalCenter }
+                    Logo { x: 12; size: 24; letters: false; source: side.modelData.logo; anchors.verticalCenter: parent.verticalCenter }
                     Txt { x: 42; anchors.verticalCenter: parent.verticalCenter; text: side.modelData.abbr; font.pixelSize: 19; font.weight: Font.DemiBold
                           color: side.modelData.lost ? "#8D95A6" : "white" }
                     Num { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: side.modelData.score

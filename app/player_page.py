@@ -217,7 +217,7 @@ class PlayerBoard(QObject):
         at = recs.index(p.rec) if p.rec in recs else -1
         own = self._own(p)
         return {"ready": True, "rec": p.rec, "first": p.first.upper(), "last": p.last.upper(), "jersey": str(p.jersey or ""),
-                "face": MD.face_url(s, p), "team": shown.full_name.upper() if shown else "NO CLUB", "club": self._club_page(shown), "logo": MD.logo_url(shown),
+                "face": MD.face_url(s, p), "team": shown.full_name.upper() if shown else "NO CLUB", "club": self._club_page(shown), "logo": MD.club_mark(shown),
                 "colors": palette.banner(shown.primary, shown.secondary) if shown else palette.banner("#2B3140", "#1A1E28"),
                 "bits": [b for b in bits if b], "tags": tags, "ovr": gv.get("ovr") or str(cv.get("ovr", "")),
                 "d": 0 if gv else cv.get("d", 0), "old": cv.get("old", 0), "since": since, "facts": facts, "gv": bool(gv),
@@ -300,7 +300,7 @@ class PlayerBoard(QObject):
                 continue
             t = s.teams[club] if 0 <= club < len(s.teams) else None
             out.append({"season": RO.season_text(year), "year": year, "po": po, "stage": "PLAYOFFS" if po else "REGULAR SEASON",
-                        "abbr": t.abbr if t else "", "logo": MD.logo_url(t), "league": t.league if t else "", "raw": v,
+                        "abbr": t.abbr if t else "", "logo": MD.club_mark(t), "league": t.league if t else "", "raw": v,
                         "cells": [stat_text(k, v[k]) for k, _ in cols]})
         return out
 

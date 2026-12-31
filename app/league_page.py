@@ -148,7 +148,7 @@ class LeagueBoard(QObject):
 
         def club(r):
             t = teams[r["club"]] if isinstance(r["club"], int) and 0 <= r["club"] < len(teams) else None
-            return {"kind": "club", "row": r["club"], "abbr": r["abbr"], "name": (r["name"] or "").upper(), "logo": MD.logo_url(t),
+            return {"kind": "club", "row": r["club"], "abbr": r["abbr"], "name": (r["name"] or "").upper(), "logo": MD.club_mark(t),
                     "gp": r["gp"], "w": r["w"],
                     "l": r["l"], "otl": r["otl"], "pts": r["pts"], "pct": f"{r['pct']:.3f}".lstrip("0") if r["pct"] is not None else "–",
                     "rw": r["rw"],                               # pct is None before the first game

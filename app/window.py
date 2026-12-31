@@ -7,7 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import Q_ARG, QMetaObject, QTimer, QUrl
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
 
-from nhl27core import gamedata, store
+from nhl27core import gamedata, media, store
 from app.backend import Backend
 from app.contracts import ContractsBoard
 from app.roster_page import RosterBoard
@@ -24,6 +24,7 @@ from app.league_page import LeagueBoard
 from app.lines_page import LinesBoard
 from app.calendar_page import CalendarBoard
 from app.home_page import HomeBoard
+from app.pictures import GamePictures
 from app.player_page import PlayerBoard
 from app.team_page import TeamBoard
 from app.talks_page import TalksBoard
@@ -35,10 +36,11 @@ from app.viewmode import ViewMode
 HERE = Path(__file__).resolve().parent
 
 
-def open_window(app, args, home, save_dir) -> int:
+def open_window(app, args, home, save_dir, game_dir=None) -> int:
     if gamedata.unresolved:                    # loaded before the game's texts were read: the pages would show placeholders
         raise RuntimeError(f"texts of the game are missing in {', '.join(sorted(gamedata.unresolved))}")
     home = store.Home(home.root)
+    media.open_game(game_dir)
     # the franchise picker is the first screen; --slot and the shot scripts (except "picker") open a slot directly
     use_picker = not args.slot and (not args.shot or args.shot_script == "picker")
     backend = Backend(save_dir, home, args.slot, picker=use_picker)
@@ -87,6 +89,8 @@ def open_window(app, args, home, save_dir) -> int:
     roster_mgr = RosterManagerBoard(backend)          # Roster Manager: custom rosters, the ROSTERS mode
     qmlRegisterSingletonInstance(RosterManagerBoard, "Nhl27", 1, 0, "Rosters", roster_mgr)
     engine = QQmlApplicationEngine()
+    pictures = GamePictures()
+    engine.addImageProvider("game", pictures)
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
     if not engine.rootObjects():
         sys.exit("QML failed to load")

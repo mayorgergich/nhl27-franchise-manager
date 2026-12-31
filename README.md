@@ -7,6 +7,17 @@ It opens your save and shows what the game keeps from you: trade values, growth 
 line chemistry, morale, the draft board, the owner's goals, the whole league. You can also change things: ratings, potential,
 names and looks, trades, signings, league rules, custom rosters.
 
+<!-- pictures -->
+![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
+
+| | |
+|---|---|
+| ![Team page: lines with their chemistry, cap and top scorers](docs/team.jpg) | ![Player page: every rating, the growth target and the labels](docs/player.jpg) |
+| ![Draft board: what a prospect can become, where they go and who is a steal](docs/draft.jpg) | ![Contracts: cap hits, clauses and the years ahead](docs/contracts.jpg) |
+
+In these pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
+<!-- /pictures -->
+
 **Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
 
 ## Start
@@ -41,7 +52,7 @@ Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager
 ## What is not in here
 
 No files, texts, tables, logos or player pictures of the game. The app reads what it needs from your own copy and keeps it
-on your PC. It is a fan project, not connected to EA SPORTS, the NHL or the NHLPA.
+on your PC. Logos and faces are read when a page first shows them; players the game has no picture of get a silhouette. It is a fan project, not connected to EA SPORTS, the NHL or the NHLPA.
 
 ## Tests
 

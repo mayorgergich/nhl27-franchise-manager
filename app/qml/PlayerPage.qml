@@ -32,14 +32,14 @@ Item {
                 PathLine { x: 1920; y: 0 } PathLine { x: 1920; y: 292 } PathLine { x: 1370; y: 292 } PathLine { x: 1421; y: 0 } }
         }
         Rink { anchors.fill: parent }
-        Logo { x: 330; y: -46; size: 400; opacity: 0.2; source: pp.i.logo || "" }
+        Logo { x: 330; y: -46; size: 400; opacity: 0.2; letters: false; source: pp.i.logo || "" }
         Num { x: 20; y: 14; text: pp.i.jersey || ""; font.pixelSize: 150; font.letterSpacing: -6; color: "#33FFFFFF" }
         Image { x: 36; anchors.bottom: parent.bottom; height: 282; width: height * 512 / 340; source: pp.i.face || ""; asynchronous: true; smooth: true; mipmap: true; fillMode: Image.PreserveAspectFit }
         Txt { x: 500; y: 32; text: pp.i.first || ""; font.pixelSize: 44; font.weight: Font.Medium }
         Txt { id: ln; x: 500; y: 78; width: 740; height: 84; text: pp.i.last || ""; font.pixelSize: 80; font.weight: Font.ExtraBold; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 40; verticalAlignment: Text.AlignVCenter }
         Rectangle { x: 500; y: 164; width: Math.min(740, ln.contentWidth); height: 5; color: "white" }
         Row { x: 500; y: 184; spacing: 14
-            Logo { size: 36; source: pp.i.logo || ""; visible: !!pp.i.logo }
+            Logo { size: 36; letters: false; source: pp.i.logo || ""; visible: !!pp.i.logo }
             Txt { anchors.verticalCenter: parent.verticalCenter; text: pp.i.team || ""; font.pixelSize: 23; font.weight: Font.DemiBold; font.underline: tma2.containsMouse
                   MouseArea { id: tma2; anchors.fill: parent; anchors.leftMargin: -50; anchors.topMargin: -6; anchors.bottomMargin: -6; hoverEnabled: true; enabled: pp.i.club >= 0; cursorShape: Qt.PointingHandCursor
                               onClicked: { Team.select(pp.i.club); win.go("team") } } }
@@ -314,7 +314,7 @@ Item {
                     y: 26; width: parent.width; height: parent.height - 26; clip: true; model: sp.s.rows || []; boundsBehavior: Flickable.StopAtBounds
                     delegate: Item { id: sr; required property var modelData; width: tbl.width - 2; height: 50
                         Txt { x: 16; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.season; font.pixelSize: 19 }
-                        Logo { x: 96; size: 30; anchors.verticalCenter: parent.verticalCenter; source: sr.modelData.logo }
+                        Logo { x: 96; size: 30; letters: false; anchors.verticalCenter: parent.verticalCenter; source: sr.modelData.logo }
                         Txt { x: 136; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.abbr; font.pixelSize: 18 }
                         Lab { x: 186; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.po ? "PLAYOFFS" : sr.modelData.league === "NHL" ? "REGULAR SEASON" : sr.modelData.league + " SEASON"; font.pixelSize: 15; color: sr.modelData.po ? "#D8B25A" : pp.mut }
                         Repeater { model: sr.modelData.cells; Num { required property string modelData; required property int index; x: 320 + index * tbl.cw; width: tbl.cw - 14; horizontalAlignment: Text.AlignRight

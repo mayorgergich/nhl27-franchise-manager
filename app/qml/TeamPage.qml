@@ -32,7 +32,7 @@ Item {
                 width: 54; height: (tp.height - 64) / Math.max(1, (tp.i.clubs || []).length); y: index * height
                 Rectangle { anchors.fill: parent; visible: cl.modelData.on || ch.hovered; color: cl.modelData.on ? Qt.alpha(App.header.accent, 0.3) : "#14FFFFFF" }
                 Rectangle { width: 4; height: parent.height; visible: cl.modelData.on || cl.modelData.mine; color: cl.modelData.on ? App.header.accent : "#5A6274" }
-                Logo { anchors.centerIn: parent; size: ch.hovered || cl.modelData.on ? 30 : 26; source: cl.modelData.logo }
+                Logo { anchors.centerIn: parent; size: ch.hovered || cl.modelData.on ? 30 : 26; wide: 1.45; source: cl.modelData.logo }
                 MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Team.select(cl.modelData.row) }
                 Hint { id: ch; anchors.fill: parent; tip: cl.modelData.name; beside: true }
             }
@@ -274,7 +274,7 @@ Item {
                         width: 558; height: nx.bodyHeight / 4; y: index * height
                         Hover { visible: nma.containsMouse }
                         Lab { x: 16; width: 92; anchors.verticalCenter: parent.verticalCenter; text: nr.modelData.day; font.pixelSize: 16 }
-                        Logo { x: 118; anchors.verticalCenter: parent.verticalCenter; size: 28; source: nr.modelData.logo }
+                        Logo { x: 118; anchors.verticalCenter: parent.verticalCenter; size: 28; letters: false; source: nr.modelData.logo }
                         Txt { x: 160; width: 290; anchors.verticalCenter: parent.verticalCenter; text: nr.modelData.at + " " + nr.modelData.name; font.pixelSize: 18; elide: Text.ElideRight }
                         Lab { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: nr.modelData.tag || nr.modelData.record; font.pixelSize: 16 }
                         Sep { visible: nr.index < 3 }
@@ -374,7 +374,7 @@ Item {
                             Rectangle { width: 4; height: parent.height; color: !gm.modelData.played ? (gm.modelData.next ? App.header.accent : "transparent") : gm.modelData.win ? "#2FA866" : "#C43B4C" }
                             Lab { x: 11; width: 24; anchors.verticalCenter: parent.verticalCenter; text: gm.modelData.wd; font.pixelSize: 13 }
                             Num { x: 32; width: 24; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; text: gm.modelData.day; font.pixelSize: 14; color: gm.modelData.b2b ? "#FFB547" : "#C6CCD8" }
-                            Logo { x: 62; anchors.verticalCenter: parent.verticalCenter; size: Math.min(26, gm.height - 4); source: gm.modelData.logo; opacity: gm.modelData.tag === "PRE" ? 0.55 : 1 }
+                            Logo { x: 62; anchors.verticalCenter: parent.verticalCenter; size: Math.min(26, gm.height - 4); letters: false; source: gm.modelData.logo; opacity: gm.modelData.tag === "PRE" ? 0.55 : 1 }
                             Lab { x: 94; anchors.verticalCenter: parent.verticalCenter; text: (gm.modelData.at === "@" ? "@ " : "") + gm.modelData.abbr; font.pixelSize: 15; color: gm.modelData.at === "@" ? tp.mut : "white" }
                             Row { anchors.right: parent.right; anchors.rightMargin: 9; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                                 Lab { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; text: gm.modelData.tag || gm.modelData.extra; font.pixelSize: 12 }

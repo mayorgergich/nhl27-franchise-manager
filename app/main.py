@@ -127,7 +127,7 @@ def main(argv=None):
         if save_dir is None:
             return 1
     from app.window import open_window
-    code = open_window(_qt_app(), args, home, save_dir)
+    code = open_window(_qt_app(), args, home, save_dir, game_dir)
     if code == FOLDERS:                                # FOLDERS on the picker: start again at the first-start window
         subprocess.Popen([sys.executable, *_flags(), str(HERE / "main.py"), *(a for a in argv if a != "--setup"), "--setup"])
         code = 0

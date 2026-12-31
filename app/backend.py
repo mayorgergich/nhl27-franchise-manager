@@ -536,7 +536,7 @@ class Backend(QObject):
         return {
             "ready": s is not None, "slot": self.slot, "title": (s.title if s else "").upper(),
             "team": (t.full_name if t else (s.meta.get("TeamFullName", "") if s else "")).upper(),
-            "abbr": abbr_of(t) or "NHL", "logo": MD.logo_url(t), "date": game_date(s.date) if s else "",
+            "abbr": abbr_of(t) or "NHL", "logo": MD.club_mark(t), "date": game_date(s.date) if s else "",
             "gm": (s.gm if s else "").upper(),
             "primary": self._pal["primary"], "secondary": self._pal["secondary"], "accent": self._pal["accent"],
             "badge": self._pal["badge"], "badgeRing": self._pal["badgeRing"], "bg": self._bg,

@@ -16,7 +16,7 @@ from pathlib import Path
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
-FORMAT = 1                                  # raise it when a builder changes: the app then reads the game again
+FORMAT = 2                                  # raise it when a builder changes: the app then reads the game again
 SHIPPED = Path(__file__).resolve().parents[1] / "data"
 LOC = "@loc:"
 BUILDERS = {}
@@ -67,6 +67,21 @@ class Game:
 
     def code(self, table, field):
         return next(f for t, f, _tn, fn, _lo in self.meta if t == table and fn == field)
+
+
+# ------------------------------------------------------------------------------------------------ logos and faces
+@builder("pictures.json")
+def _pictures(g):
+    from .. import media, tdb
+    from . import pictures
+    out = pictures.catalog(g.files)
+    teams = tdb.TDB(g.files.read(g.files.find("t3db/nhl_game.db"))).table("ttOk")
+    clubs = out["clubs"] = {}
+    for i in range(teams.cur_records):
+        name, art = teams.text(i, "nHXc"), teams.get(i, "rnOl")
+        if str(art) in out["logo"]:
+            clubs.setdefault(media.norm(name), art)
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ contracts, free agency

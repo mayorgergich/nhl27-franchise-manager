@@ -6,9 +6,12 @@ that manifest and returns any of them by name. Nothing here writes to the game f
 """
 from __future__ import annotations
 
+import functools
 import struct
+import sys
 import uuid
 import zlib
+from array import array
 from pathlib import Path
 
 SIGNED_MAGIC = b"\x00\xd1\xce\x01"
@@ -22,10 +25,11 @@ class GameFilesError(Exception):
     """The folder is not a game folder this app can read; the text is for the player."""
 
 
-def _zstd():
+@functools.cache
+def zstd():
     try:
-        from compression import zstd                    # Python 3.14
-        return zstd.decompress
+        from compression import zstd as z                 # Python 3.14
+        return z.decompress
     except ImportError:
         import zstandard                                # older Python
         return lambda b: zstandard.ZstdDecompressor().decompressobj().decompress(b)
@@ -132,12 +136,60 @@ def _ebx_names(manifest: bytes):
         yield i + 1, b[o:b.index(b"\x00", o)].decode("utf-8", "replace")
 
 
+class _Names:
+    """The names of an archive's bundles; they are packed with a code of their own (short codes for common letters)."""
+
+    def __init__(self, toc, h):
+        self.packed = bool(h[11] & 4)
+        if not self.packed:
+            self.raw = toc[h[8]:]
+            return
+        words = array("I", toc[h[8]:h[8] + 4 * h[12]])
+        if sys.byteorder == "little":
+            words.byteswap()
+        self.bits = words.tobytes() + bytes(8)
+        self.tree = struct.unpack_from(f">{h[13]}i", toc, h[14])
+        self.codes, todo = {}, [(len(self.tree) // 2 - 1, 0, 0)]
+        while todo:
+            node, code, size = todo.pop()
+            if node < 0:
+                self.codes[chr(-1 - node)] = (code, size)
+            else:
+                todo += [(self.tree[2 * node + b], code | b << size, size + 1) for b in (0, 1)]
+
+    def starting(self, offsets, start):
+        """[(index, name)] of the names that begin with `start`; only those are unpacked."""
+        if not self.packed:
+            names = ((i, self.raw[o:self.raw.index(b"\x00", o)].decode("latin-1")) for i, o in enumerate(offsets))
+            return [(i, n) for i, n in names if n.startswith(start)]
+        want = size = 0
+        for c in start:
+            if c not in self.codes:
+                return []
+            code, n = self.codes[c]
+            want, size = want | code << size, size + n
+        bits, mask, wide, grab = self.bits, (1 << size) - 1, size // 8 + 2, int.from_bytes
+        return [(i, self._unpack(o)) for i, o in enumerate(offsets)
+                if grab(bits[o >> 3:(o >> 3) + wide], "little") >> (o & 7) & mask == want]
+
+    def _unpack(self, bit):
+        out, root = [], len(self.tree) // 2 - 1
+        while True:
+            node = root
+            while node >= 0:
+                node = self.tree[2 * node + (self.bits[bit >> 3] >> (bit & 7) & 1)]
+                bit += 1
+            if node == -1:
+                return "".join(out)
+            out.append(chr(-1 - node))
+
+
 class GameFiles:
     """`GameFiles(folder).read("gamemodes/...")`: the files of the updated game (Patch wins over Data)."""
 
     def __init__(self, root):
         self.root = Path(root)
-        self._handles, self._cache, self._zstd = {}, {}, _zstd()
+        self._handles, self._cache, self._zstd = {}, {}, zstd()
         self._folders, supers = {}, []
         for layer, name in LAYERS:
             f = self.root / name / "layout.toc"
@@ -149,6 +201,7 @@ class GameFiles:
             supers += [(layer, s["name"], self.root / name / (s["name"] + ".toc")) for s in lay["superBundles"]]
         if not supers:
             raise GameFilesError("this folder has no Data/layout.toc: choose the folder that holds the game's Data folder")
+        self._supers = supers
         chunks, collector = {}, None
         for layer, name, path in supers:
             if not path.is_file():
@@ -182,9 +235,24 @@ class GameFiles:
             name = d[strings + o:d.index(b"\x00", strings + o)].decode("utf-8", "replace")
             self._files[name] = (d[guids + 16 * e[6]:guids + 16 * e[6] + 16], e[4], e[5])
 
+    def bundles(self, superbundle, start):
+        """(name, locations of its parts) of every bundle whose name begins with `start`, the updated game's last."""
+        for _layer, name, path in self._supers:
+            if name.rsplit("/", 1)[-1] != superbundle or not path.is_file():
+                continue
+            b = _signed(path)
+            h = struct.unpack_from(">15I", b, 0)
+            entries = struct.unpack_from(f">{4 * h[2]}I", b, h[1])
+            for i, n in _Names(b, h).starting(entries[::4], name.split("/")[0].lower() + "/" + start):
+                yield n.split("/", 1)[1], _bundle_locations(b, struct.unpack_from(">Q", b, h[1] + 16 * i + 8)[0])
+
+    def archive(self, loc) -> str:
+        """The archive a location is in, as a path inside the game folder."""
+        return f"{LAYERS[loc[0]][1]}/Ps5/{self._folders[loc[1] & 0xFFFFFFFF]}/cas_{loc[2]:02d}.cas"
+
     def _range(self, loc):
-        layer, folder, cas, offset, size = loc
-        path = self.root / LAYERS[layer][1] / "Ps5" / self._folders[folder & 0xFFFFFFFF] / f"cas_{cas:02d}.cas"
+        offset, size = loc[3:]
+        path = self.root / self.archive(loc)
         f = self._handles.get(path)
         if f is None:
             f = self._handles[path] = open(path, "rb")

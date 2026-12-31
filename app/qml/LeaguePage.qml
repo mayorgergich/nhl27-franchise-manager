@@ -63,8 +63,7 @@ Item {
                         Rectangle { anchors.fill: parent; color: srm.containsMouse || sr.modelData.mine ? "#1AFFFFFF" : "transparent" }
                         MouseArea { id: srm; anchors.fill: parent; hoverEnabled: true; enabled: parent.open; cursorShape: Qt.PointingHandCursor
                                     onClicked: { Team.select(sr.modelData.row); win.go("team") } }
-                        Image { x: 24; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; source: sr.modelData.logo || ""
-                                asynchronous: true; smooth: true; mipmap: true; fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(44, 44) }
+                        Logo { x: 24; anchors.verticalCenter: parent.verticalCenter; size: 22; letters: false; source: sr.modelData.logo || "" }
                         Txt { x: 54; anchors.verticalCenter: parent.verticalCenter; width: 262; elide: Text.ElideRight
                               text: sr.modelData.name || ""; font.pixelSize: 16; font.weight: sr.modelData.mine ? Font.ExtraBold : Font.DemiBold
                               color: sr.modelData.mine ? App.header.accent : "white" }
