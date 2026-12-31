@@ -13,7 +13,6 @@ Rectangle {
     focus: visible
     onVisibleChanged: if (visible) forceActiveFocus()
     MouseArea { anchors.fill: parent }
-    Keys.onEscapePressed: App.txClose()
     Keys.onReturnPressed: if (dlg.t.state === "confirm") App.txConfirm(); else if (dlg.t.state !== "working") App.txClose()
 
     function money(v) { return v >= 1000000 ? "$" + (v / 1000000).toFixed(3) + "M" : "$" + Math.round(v / 1000) + "K" }

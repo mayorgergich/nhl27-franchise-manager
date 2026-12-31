@@ -98,9 +98,13 @@ Window {
         if (history.length > 20) history.shift()
         page = p
     }
+    // Esc: this shortcut comes before any Keys handler, so the dialogs are closed here, the one on top first
     function back() {
-        if (App.applyInfo.state && App.applyInfo.state !== "idle") { App.closeApply(); return }
         if (confirm.visible) { confirm.visible = false; return }
+        if (App.txInfo.state && App.txInfo.state !== "idle") { App.txClose(); return }
+        if (App.applyInfo.state && App.applyInfo.state !== "idle") { App.closeApply(); return }
+        if (fr && identityRec >= 0) { identityRec = -1; return }
+        if (fr && Events.info.show && page !== "picker") { Events.close(); return }
         if (page === "picker") { if (App.closePicker()) page = history.length > 0 ? history.pop() : "dashboard"; return }
         if (history.length > 0) page = history.pop()
     }

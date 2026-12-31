@@ -12,7 +12,6 @@ Rectangle {
     focus: visible
     onVisibleChanged: if (visible) forceActiveFocus()
     MouseArea { anchors.fill: parent; onClicked: Events.close() }
-    Keys.onEscapePressed: Events.close()
     Keys.onReturnPressed: Events.openPage()
     Keys.onEnterPressed: Events.openPage()
 

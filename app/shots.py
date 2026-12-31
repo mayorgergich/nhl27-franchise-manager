@@ -230,6 +230,32 @@ class ShotRunner(QObject):
                 (".r", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
                 (".r", lambda: want(f"{where}: Esc puts the rating back", state(), (keep["page"], keep["was"], True)))]
 
+    def _dialog_steps(self):
+        """Esc on the Players page closes the dialog that is open and keeps the page; a save being written stays open."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        w, b, eb, (_at, _move, click, want) = self.win, self.b, self.events, self._mouse()
+
+        def esc():
+            QTest.keyClick(w, Qt.Key.Key_Escape)
+
+        def tx(state):
+            b._tx = dict(b._tx, state=state)
+            b.txChanged.emit()
+
+        def shown():
+            return [w.property("page"), *(n for n, on in (("identity", w.property("identityRec") >= 0), ("save", b.txInfo["state"] != "idle"),
+                                                          ("apply", b.applyInfo["state"] != "idle"), ("event", bool(eb.info["show"]))) if on)]
+        out = []
+        for name, key, start in (("the identity dialog", "identity", lambda: click("IDENTITY…")),
+                                 ("the save dialog", "save", lambda: b.txIdentity({"rec": b._sel, "edit": {"jersey": 98}})),
+                                 ("the apply dialog", "apply", b.prepareApply), ("the event card", "event", lambda: eb.preview("deadline"))):
+            out += [(".d", start), (".d", lambda n=name, k=key: want(f"{n} is open", shown(), ["players", k])), (".d", esc),
+                    (".d", lambda n=name: want(f"Esc closes {n}", shown(), ["players"]))]
+            if key == "save":                                            # the same dialog while it writes
+                out += [(".d", lambda: tx("working")), (".d", esc), (".d", lambda: want("Esc waits for a save", shown(), ["players", "save"])), (".d", lambda: tx("idle"))]
+        return [*out, (".d", lambda: click("SMART")), (".d", esc), (".d", lambda: want("Esc closes an open list", shown(), ["players"]))]
+
     def _click_steps(self, nav):
         """The menu, Home and the player page driven with a real mouse: every click is checked for where it leads."""
         from PySide6.QtCore import QPoint, Qt
@@ -279,7 +305,7 @@ class ShotRunner(QObject):
             (".z6", lambda: want("the search field is empty", bool(at("⌕  SEARCH ALL PLAYERS")), True)),
             (".z7", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".z8", lambda: want("Esc in an empty search goes back", page(), "player")),
             *self._rating_steps("player page", lambda: b.draft.changes),
-            (".z9", lambda: nav("players")), *self._rating_steps("Players", lambda: b.draft.changes),
+            (".z9", lambda: nav("players")), *self._rating_steps("Players", lambda: b.draft.changes), *self._dialog_steps(),
             (".za0", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".za1", lambda: want("the next Esc goes back", page() != "players", True)),
             (".za", lambda: (nav("team"), tb.setTab("overview"))), (".zb", lambda: click("GOALIES", ymin=430, ymax=470)),
             (".zc", lambda: want("line tab GOALIES", next(t["key"] for t in tb.lines["tabs"] if t["on"]), "G")),

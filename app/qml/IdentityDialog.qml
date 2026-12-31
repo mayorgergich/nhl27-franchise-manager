@@ -23,7 +23,6 @@ Rectangle {
     focus: visible
     onVisibleChanged: if (visible) load()
     MouseArea { anchors.fill: parent }
-    Keys.onEscapePressed: win.identityRec = -1
 
     function pad(n) { return (n < 10 ? "0" : "") + n }
     function load() {
