@@ -92,15 +92,14 @@ In all pictures club logos and faces are left out on purpose. The app shows them
 ## Start
 
 **Windows 10 or 11 (64-bit):** get the zip from the [releases](https://github.com/mayorgergich/nhl27-franchise-manager/releases),
-unpack it and double-click `NHL 27 Franchise Manager.cmd`. Nothing to install. The app is not signed, so Windows may ask
-before it starts.
+unpack it (right-click, **Extract All**) and double-click `NHL 27 Franchise Manager.exe`. Nothing to install, no Python
+needed. The app is not signed, so Windows may ask before it starts: **More info**, then **Run anyway**.
 
-**Linux:** Python 3.12 or newer, then in this folder:
+**Linux (64-bit):** get the `.AppImage` from the same page. Right-click it, **Properties**, allow it to run as a program, then
+double-click it. Nothing to install, no Python needed. It runs on Ubuntu 22.04, Debian 12, SteamOS 3 and newer systems.
 
-```
-python -m pip install -r requirements.txt
-./nhl27-franchise-manager
-```
+From the source, on any Linux with Python 3.12 or newer: `python -m pip install -r requirements.txt`, then
+`./nhl27-franchise-manager`.
 
 The first start asks for two folders:
 
@@ -143,8 +142,8 @@ It is a fan project, not connected to EA SPORTS, the NHL or the NHLPA.
 `python -m unittest` runs without a game or a save. With `NHL27FM_TEST_GAME` set to the game folder it also reads the
 game's tables.
 
-`python tools/build_windows.py` builds the Windows zip on any system. It puts the app next to its own copy of Python and Qt;
-their licences are in the zip's `licenses` folder.
+`python tools/build_windows.py` builds the Windows zip on any system with LLVM, `python tools/build_linux.py` the AppImage on
+Linux. Both put the app next to its own copy of Python and Qt; their licences are in the `licenses` folder.
 
 ## Licence
 

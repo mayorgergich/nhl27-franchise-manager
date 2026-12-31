@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the Windows zip: the app, a private copy of Python, and the parts of Qt the app uses. Runs on any system.
+"""Builds the Windows zip: the app, a private copy of Python, the parts of Qt the app uses, and the .exe that starts it.
+Runs on any system that has LLVM (clang, lld-link, llvm-dlltool, llvm-rc) for the .exe.
 
   python tools/build_windows.py            -> dist/NHL27-Franchise-Manager-<version>-windows.zip
 
@@ -10,7 +11,9 @@ import json
 import re
 import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -36,7 +39,9 @@ QML = ("QtCore", "QtQml", "QtQml/Models", "QtQml/WorkerScript", "QtQuick", "QtQu
        "QtQuick/Shapes", "QtQuick/Templates", "QtQuick/Window", "Qt/labs/folderlistmodel")
 PLUGINS = ("platforms/qwindows.dll", "platforms/qoffscreen.dll", "imageformats/qsvg.dll", "imageformats/qjpeg.dll",
            "imageformats/qico.dll", "iconengines/qsvgicon.dll", "styles/qmodernwindowsstyle.dll")
-START = '@echo off\r\nstart "" "%~dp0runtime\\pythonw.exe" "%~dp0app\\main.py" %*\r\n'
+LAUNCHER = ROOT / "tools/windows"
+IMPORTS = {"kernel32": ("GetModuleFileNameW", "GetFileAttributesW", "GetCommandLineW", "CreateProcessW", "CloseHandle", "ExitProcess"),
+           "user32": ("MessageBoxW", "AllowSetForegroundWindow")}
 
 
 def fetch(name, url, sha):
@@ -105,6 +110,47 @@ def qt_files(z: zipfile.ZipFile) -> set[str]:
     return want
 
 
+def launcher(target: Path, version: str):
+    """The .exe with the app's icon and version (tools/windows/launcher.c). The same sources give the same bytes."""
+    numbers = ",".join((version.split(".") + ["0"] * 4)[:4])
+    names = {"FileDescription": NAME, "ProductName": NAME, "FileVersion": version, "ProductVersion": version,
+             "OriginalFilename": target.name, "LegalCopyright": "MIT licence", "CompanyName": "NHL 27 Franchise Manager project"}
+    values = "\n".join(f'VALUE "{k}", "{v}"' for k, v in names.items())
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+
+        def run(*cmd):
+            try:
+                subprocess.run([str(c) for c in cmd], check=True, cwd=t)
+            except (OSError, subprocess.CalledProcessError) as e:
+                sys.exit(f"the .exe could not be built ({e}): LLVM is needed (clang, lld-link, llvm-dlltool, llvm-rc)")
+        for n in ("launcher.c", "launcher.manifest", "icon.ico"):
+            shutil.copy(LAUNCHER / n, t / n)
+        (t / "app.rc").write_text(f"""1 ICON "icon.ico"
+1 24 "launcher.manifest"
+1 VERSIONINFO
+FILEVERSION {numbers}
+PRODUCTVERSION {numbers}
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+BLOCK "StringFileInfo" BEGIN BLOCK "040904B0" BEGIN
+{values}
+END END
+BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x409, 1200 END
+END
+""", encoding="ascii")
+        run("llvm-rc", "/no-preprocess", "/fo", "app.res", "app.rc")
+        for dll, functions in IMPORTS.items():
+            (t / f"{dll}.def").write_text(f"LIBRARY {dll}.dll\nEXPORTS\n" + "\n".join(functions) + "\n", encoding="ascii")
+            run("llvm-dlltool", "-m", "i386:x86-64", "-d", f"{dll}.def", "-l", f"{dll}.lib")
+        run("clang", "--target=x86_64-pc-windows-msvc", "-Os", "-Wall", "-Werror", "-fshort-wchar", "-ffreestanding", "-mno-stack-arg-probe",
+            "-fno-stack-protector", "-c", "launcher.c", "-o", "launcher.obj")
+        run("lld-link", "/nologo", "/subsystem:windows,6.02", "/entry:start", "/nodefaultlib", "/Brepro", "/dynamicbase", "/nxcompat",
+            "/highentropyva", "/out:app.exe", "launcher.obj", "app.res", *(f"{d}.lib" for d in IMPORTS))
+        shutil.copyfile(t / "app.exe", target)
+
+
 def main():
     version = re.search(r'APP_VERSION = "([^"]+)"', (ROOT / "nhl27core/store.py").read_text(encoding="utf-8"))[1]
     out = DIST / "windows" / NAME
@@ -136,7 +182,7 @@ def main():
     shutil.copy(ROOT / "LICENSE", out / "LICENSE")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")                      # its pictures are only on the project's page
     (out / "README.md").write_text(re.sub(r"<!-- pictures -->.*?<!-- /pictures -->\n\n", "", readme, flags=re.S), encoding="utf-8")
-    (out / f"{NAME}.cmd").write_bytes(START.encode("ascii"))
+    launcher(out / f"{NAME}.exe", version)
     target = DIST / f"NHL27-Franchise-Manager-{version}-windows.zip"
     target.unlink(missing_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

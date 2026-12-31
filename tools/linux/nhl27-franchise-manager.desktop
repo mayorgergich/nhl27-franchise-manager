@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NHL 27 Franchise Manager
+Comment=Edits franchise saves and rosters of NHL 27
+Exec=AppRun
+Icon=nhl27-franchise-manager
+Terminal=false
+Categories=Game;Utility;

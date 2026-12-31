@@ -132,9 +132,17 @@ def main(argv=None):
     from app.window import open_window
     code = open_window(_qt_app(), args, home, save_dir, game_dir)
     if code == FOLDERS:                                # FOLDERS on the picker: start again at the first-start window
-        subprocess.Popen([sys.executable, *_flags(), str(HERE / "main.py"), *(a for a in argv if a != "--setup"), "--setup"])
+        subprocess.Popen([*_again(), *(a for a in argv if a != "--setup"), "--setup"])
         code = 0
     return code
+
+
+def _again() -> list[str]:
+    """What starts this program anew. An AppImage closes its own files when it ends, so the whole file has to start again."""
+    image, inside = os.environ.get("APPIMAGE"), os.environ.get("APPDIR")
+    if image and inside and HERE.is_relative_to(Path(inside).resolve()):
+        return [image]
+    return [sys.executable, *_flags(), str(HERE / "main.py")]
 
 
 def _flags() -> list[str]:
