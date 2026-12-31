@@ -27,6 +27,12 @@ def _is_save(p: Path) -> bool:
     return any(SLOT.match(d.name) for d in _dirs(p))
 
 
+def only_careers(folder) -> bool:
+    """Be a Pro saves and no franchise."""
+    names = {d.name.rstrip("0123456789") for d in _dirs(Path(folder))}
+    return "BeAPro" in names and "BeAGM" not in names
+
+
 def saves_in(folder) -> Path | None:
     """The folder with the save slots (BeAGM0 …) that belongs to `folder`."""
     p = Path(folder)

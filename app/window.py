@@ -7,8 +7,9 @@ from pathlib import Path
 from PySide6.QtCore import Q_ARG, QMetaObject, QTimer, QUrl
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
 
-from nhl27core import gamedata, media, store
+from nhl27core import gamedata, media, places, store
 from app.backend import Backend
+from app.beapro_page import BeAProBoard
 from app.contracts import ContractsBoard
 from app.roster_page import RosterBoard
 from app.draft import DraftBoard
@@ -34,6 +35,14 @@ from app.viewmode import ViewMode
 
 
 HERE = Path(__file__).resolve().parent
+BAP_SCRIPTS = ("beapro", "bapclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
+
+
+def _start_mode(args, save_dir) -> str:
+    """Franchise, unless told otherwise or the folder holds Be a Pro saves only."""
+    if args.shot and args.shot_script in BAP_SCRIPTS:
+        return "beapro"
+    return args.mode or ("beapro" if not (args.slot or args.shot) and places.only_careers(save_dir) else "franchise")
 
 
 def open_window(app, args, home, save_dir, game_dir=None) -> int:
@@ -41,8 +50,8 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         raise RuntimeError(f"texts of the game are missing in {', '.join(sorted(gamedata.unresolved))}")
     home = store.Home(home.root)
     media.open_game(game_dir)
-    # the franchise picker is the first screen; --slot and the shot scripts (except "picker") open a slot directly
-    use_picker = not args.slot and (not args.shot or args.shot_script == "picker")
+    # the franchise picker is the first screen; --slot and the shot scripts (except "picker") open a slot directly; the Be a Pro ones open no franchise
+    use_picker = not args.slot and (not args.shot or args.shot_script in ("picker", *BAP_SCRIPTS))
     backend = Backend(save_dir, home, args.slot, picker=use_picker)
     qmlRegisterSingletonInstance(Backend, "Nhl27", 1, 0, "App", backend)
     view = ViewMode(backend)                   # GAME VIEW / TRUE VALUES on every page (backend.view)
@@ -88,6 +97,8 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(TalksBoard, "Nhl27", 1, 0, "Talks", talks_board)
     roster_mgr = RosterManagerBoard(backend)          # Roster Manager: custom rosters, the ROSTERS mode
     qmlRegisterSingletonInstance(RosterManagerBoard, "Nhl27", 1, 0, "Rosters", roster_mgr)
+    beapro = BeAProBoard(backend)              # the Be a Pro pages (BeAPro saves, read only)
+    qmlRegisterSingletonInstance(BeAProBoard, "Nhl27", 1, 0, "BeAPro", beapro)
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
@@ -97,9 +108,10 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     win = engine.rootObjects()[0]
     if args.maximized:
         win.showMaximized()
-    if args.mode != "franchise":                    # after backend.start (queued first): the picker can't take the page
-        QTimer.singleShot(0, lambda: QMetaObject.invokeMethod(win, "setMode", Q_ARG("QVariant", args.mode)))
+    mode = _start_mode(args, save_dir)
     QTimer.singleShot(0, backend.start)
+    if mode != "franchise":                         # after backend.start: the picker can't take the page
+        QTimer.singleShot(0, lambda: QMetaObject.invokeMethod(win, "setMode", Q_ARG("QVariant", mode)))
     if args.shot:
         if args.window:
             w, h = (int(v) for v in args.window.lower().split("x"))
@@ -129,8 +141,10 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         runner.player = player_board
         runner.team = team_board
         runner.view = view
+        runner.beapro = beapro
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)
+        beapro.loadedChanged.connect(runner.maybe_start)
     code = app.exec()
     del engine
     return code

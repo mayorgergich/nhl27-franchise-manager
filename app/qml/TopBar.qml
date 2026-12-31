@@ -8,7 +8,7 @@ Item {
     readonly property var cur: { for (var i = 0; i < win.nav.length; i++) if (win.nav[i].key === open) return win.nav[i]; return null }
     readonly property bool ready: App.header.ready && win.page !== "picker"
     readonly property bool closed: App.header.game === "closed"
-    readonly property color accent: App.header.accent
+    readonly property color accent: win.bp && BeAPro.info.accent ? BeAPro.info.accent : App.header.accent
     width: 1920; height: 64
     function close() { open = "" }
     function menuX(key) { for (var i = 0; i < menus.count; i++) if (menus.itemAt(i) && menus.itemAt(i).modelData.key === key) return 246 + menus.itemAt(i).x + 6; return 246 }
@@ -30,7 +30,7 @@ Item {
                text: "NHL<font color=\"" + String(tb.accent) + "\">27</font>"
                font.family: "Archivo W118"; font.weight: Font.ExtraBold; font.pixelSize: 22 }
         Txt { id: md; x: nm.x + nm.implicitWidth + 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; color: "#A9B0BF"
-              text: win.fr ? "FRANCHISE" : "ROSTERS" }
+              text: win.fr ? "FRANCHISE" : win.bp ? "BE A PRO" : "ROSTERS" }
         Chevron { x: md.x + md.implicitWidth + 7; anchors.verticalCenter: parent.verticalCenter }
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#232936" }
         MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -96,12 +96,25 @@ Item {
                  text: View.game ? "GAME VIEW" : "TRUE VALUES"; onClicked: View.toggle() }
         TopBtn { visible: win.fr && tb.ready; anchors.verticalCenter: parent.verticalCenter
                  text: "ALERTS"; count: Home.alerts.length; onClicked: win.go("roster") }
-        Txt { visible: !win.fr; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 16; rightPadding: 6
+        Item {                                   // Be a Pro: the pro's club, the save's date
+            visible: win.bp && !!BeAPro.info.ready; width: bcl.width + 62 + 20; height: 63
+            Rectangle { width: 1; height: parent.height; color: "#232936" }
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#232936" }
+            Logo { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 42; source: BeAPro.info.logo || "" }
+            Column {
+                id: bcl; x: 64; anchors.verticalCenter: parent.verticalCenter
+                Txt { text: BeAPro.info.day || ""; font.pixelSize: 20; font.weight: Font.DemiBold }
+                Txt { text: "●  READ ONLY" + ((BeAPro.info.slots || []).length > 1 ? "" : "  ·  " + (BeAPro.info.title || "").toUpperCase()); color: "#3DDC7A"; font.pixelSize: 14; font.weight: Font.DemiBold }
+            }
+        }
+        Drop { visible: win.bp && (BeAPro.info.slots || []).length > 1; anchors.verticalCenter: parent.verticalCenter      // which Be a Pro save
+               width: 300; label: "SAVE"; value: BeAPro.info.slotLabel || ""; options: BeAPro.info.slots || []; onPicked: function(v) { BeAPro.setSlot(v) } }
+        Txt { visible: !win.fr && !win.bp; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 16; rightPadding: 6
               text: tb.closed ? "●  SAFE TO SAVE ROSTERS" : "●  SAVE AFTER YOU QUIT NHL 27"; color: tb.closed ? "#3DDC7A" : "#FFB547" }
-        TopBtn { readonly property bool fresh: win.fr && !!App.header.diskChanged    // the game has saved since the load
+        TopBtn { readonly property bool fresh: win.bp ? !!BeAPro.info.diskChanged : win.fr && !!App.header.diskChanged    // the game has saved since the load
                  visible: win.fr ? (App.header.ready || win.page === "picker") : true; anchors.verticalCenter: parent.verticalCenter
                  text: fresh ? "NEW SAVE · REFRESH" : "REFRESH"; primary: fresh
-                 onClicked: win.fr ? win.refreshSaves() : Rosters.refresh() }
+                 onClicked: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : Rosters.refresh() }
         TopBtn { visible: win.fr && tb.ready; anchors.verticalCenter: parent.verticalCenter; primary: App.header.canApply; warn: App.header.conflicts > 0
                  text: App.header.conflicts > 0 ? "CHECK · " + App.header.conflicts : "APPLY · " + App.header.pendingRatings
                  onClicked: { win.go("review"); if (App.header.canApply) App.prepareApply() } }
@@ -115,7 +128,7 @@ Item {
         x: tb.open === "club" ? Math.min(1920 - width - 10, right.x + club.x) : tb.open === "mode" ? 0 : tb.menuX(tb.open)
         y: 63; radius: 4; color: "#11141B"; border.color: "#394153"
         width: tb.open === "club" ? 470 : tb.open === "mode" ? 236 : 292
-        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? 2 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12)
+        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? 3 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12)
         HoverHandler { id: dropHover; onHoveredChanged: if (!hovered) closer.restart() }
         MouseArea { anchors.fill: parent }       // clicks between the rows stay here
         component Line: Item {
@@ -136,7 +149,7 @@ Item {
                 Line { required property var modelData; label: modelData.label; hint: modelData.hint || ""; on: win.tabOn(modelData); onClicked: win.openTab(modelData) }
             }
             Repeater {
-                model: tb.open === "mode" ? [["franchise", "FRANCHISE"], ["rosters", "ROSTERS"]] : []
+                model: tb.open === "mode" ? [["franchise", "FRANCHISE"], ["rosters", "ROSTERS"], ["beapro", "BE A PRO"]] : []
                 Line { required property var modelData; label: modelData[1]; on: win.mode === modelData[0]; onClicked: win.setMode(modelData[0]) }
             }
         }

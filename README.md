@@ -1,11 +1,16 @@
 # NHL 27 Franchise Manager
 
-A desktop app for Franchise Mode saves of NHL 27, for people who play the PS5 version on PC with
+A desktop app for Franchise Mode and Be a Pro saves of NHL 27, for people who play the PS5 version on PC with
 [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator.
 
 It opens your save and shows what the game keeps from you: trade values, growth and ceilings, contract demands, cap years,
 line chemistry, morale, the draft board, the owner's goals, the whole league. You can also change things: ratings, potential,
 names and looks, trades, signings, league rules, custom rosters.
+
+**Be a Pro** (click the mode next to the NHL27 name at the top left) shows your career: which trait point helps most, the EXP
+to the next rating, your line score and what moves it, the week's energy, and what every conversation answer does. It only
+reads; it never changes a Be a Pro save. So far it has been tried with forwards. Goalies and defensemen are read by the same
+rules, and the pages say so.
 
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
@@ -42,7 +47,7 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 
 ## Your saves
 
-- Nothing is written until you press **APPLY**.
+- Nothing is written until you press **APPLY**. Be a Pro saves are never written at all.
 - Before every change the app makes a full backup, builds the new save next to it, checks it, and only then swaps the two.
   **SAVES & BACKUPS** puts any backup back.
 - **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu.

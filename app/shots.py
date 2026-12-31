@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QTimer
 
 from nhl27core import ratings as R
 
@@ -520,7 +520,8 @@ class ShotRunner(QObject):
                   ("picker-switch", lambda: b.showPicker()),
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
-                      "draft": draft, "picker": picker, "layout": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None}[script]
+                      "draft": draft, "picker": picker, "layout": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
+                      "beapro": None, "bapclicks": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -535,6 +536,8 @@ class ShotRunner(QObject):
             (lambda: self._home_steps(nav)) if script == "home" else \
             (lambda: self._player_steps(nav)) if script == "player" else \
             (lambda: self._team_steps(nav)) if script == "team" else \
+            (lambda: self._beapro_script(nav)) if script == "beapro" else \
+            (lambda: self._bap_click_steps(nav)) if script == "bapclicks" else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -1085,6 +1088,85 @@ class ShotRunner(QObject):
                 ("picker-real", lambda: b.showPicker()),
                 ("dashboard-after-picker", close)]
 
+    def _bap_click_steps(self, nav):
+        """The Be a Pro home driven with a real mouse: every link, the menu, and the plan it shares with the Energy page."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        w, bp = self.win, self.beapro
+        at, move, click, want = self._mouse()
+
+        def page():
+            return w.property("page")
+
+        def link(text, target):
+            return [(".l", lambda: click(text + "  ›")), (".l", lambda: want(text, page(), target)),
+                    (".l", lambda: click("HOME", ymax=60)), (".l", lambda: want("menu HOME", page(), "bhome"))]
+        return [("bapclicks-home", lambda: want("opens on HOME", page(), "bhome")),
+                *link("SKILL POINTS", "bskill"), *link("LINE & GRADES", "bline"), *link("ALL RATINGS", "bpro"), *link("PLAN", "benergy"),
+                (".c", lambda: click(bp.home["next"][1]["label"], ymin=344)), (".c", lambda: want("a trait card", page(), "bskill")),
+                (".k", lambda: QTest.keyClick(w, Qt.Key.Key_6, Qt.KeyboardModifier.ControlModifier)), (".k", lambda: want("Ctrl+6", page(), "benergy")),
+                *[(".p", lambda: click("+", nth=2))] * 4,                                  # X-Factor training, four uses a week
+                (".p", lambda: want("X-Factor uses planned", [a["n"] for a in bp.energyPlan["alloc"]], [2, 4, 0, 0, 0, 0])),
+                (".k", lambda: QTest.keyClick(w, Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)), (".k", lambda: want("Ctrl+1", page(), "bhome")),
+                ("bapclicks-plan", lambda: want("HOME shows the plan's points", (bp.home["week"]["tp"], bp.home["week"]["xfp"]),
+                                                (bp.energyPlan["res"]["tp"], bp.energyPlan["res"]["xfp"]))),
+                (".h", lambda: move(at("CLOSEST TO +1"))), (".r", lambda: click("REFRESH", ymax=60)), (".r", lambda: want("REFRESH keeps the page", page(), "bhome"))]
+
+    def _beapro_script(self, nav):
+        """Every Be a Pro page and its states, on every BeAPro slot of the save folder."""
+        bp = self.beapro
+
+        def talk(sp, pick):
+            def go():
+                bp.setSpeaker(sp)
+                ts = bp.conv.get("talks", [])
+                if ts:
+                    bp.selectTalk(pick(ts)["block"])
+            return go
+
+        def longest_line(ts):
+            return max(ts, key=lambda t: len(t["line"]))
+
+        def most_answers(ts):
+            return max(ts, key=lambda t: t["answers"])
+
+        steps = [("bap-home", lambda: nav("bhome")),
+                 ("bap-pro", lambda: nav("bpro")),
+                 ("bap-skill", lambda: nav("bskill")),
+                 ("bap-skill-plan-3", lambda: bp.setBudget(3)),
+                 ("bap-skill-plan-40", lambda: bp.setBudget(40)),
+                 (".bap-skill-plan-6", lambda: bp.setBudget(6)),
+                 ("bap-convo", lambda: nav("bconvo")),
+                 ("bap-convo-coach-most", talk("Coach", most_answers)),
+                 ("bap-convo-gm", talk("GM", lambda ts: ts[0])),
+                 ("bap-convo-agent-longest", talk("Agent", longest_line)),
+                 ("bap-convo-media-most", talk("Media", most_answers)),
+                 ("bap-convo-teammate", talk("Teammate", lambda ts: ts[0])),
+                 ("bap-convo-oneoffs", talk("OneOffs", longest_line)),
+                 (".bap-convo-back", talk("Coach", lambda ts: ts[0])),
+                 ("bap-line", lambda: nav("bline")),
+                 ("bap-energy", lambda: nav("benergy")),
+                 ("bap-energy-max", lambda: ([bp.stepAlloc(k, 12) for k in ("skill", "xfactor", "health", "brand",
+                                                                            "management", "teammate")],
+                                             bp.setWeeks(52), bp.stepTrades(3))),
+                 ("bap-energy-zero", lambda: ([bp.stepAlloc(k, -12) for k in ("skill", "xfactor", "health", "brand",
+                                                                             "management", "teammate")],
+                                              bp.setWeeks(1), bp.stepTrades(-3))),
+                 (".bap-energy-reset", lambda: (bp.stepAlloc("skill", 2), bp.setWeeks(4)))]
+
+        def mode(m):
+            return lambda: QMetaObject.invokeMethod(self.win, "setMode", Q_ARG("QVariant", m))
+        steps += [("bap-switch-franchise", mode("franchise")),
+                  ("bap-switch-back", mode("beapro"))]
+        for lb in [s for s in bp.info.get("slots", []) if not s.startswith(bp.info["slot"] + " ")]:      # other stages of a career
+            n = lb.split(" ")[0]
+            steps += [(f"bap-home-{n}", lambda lb=lb: (bp.setSlot(lb), nav("bhome"))),
+                      (f"bap-pro-{n}", lambda: nav("bpro")), (f"bap-skill-{n}", lambda: nav("bskill")), (f"bap-line-{n}", lambda: nav("bline")),
+                      (f"bap-energy-{n}", lambda: nav("benergy")), (f"bap-convo-{n}", lambda: nav("bconvo"))]
+        first = next((s for s in bp.info.get("slots", []) if s.startswith(bp.info["slot"] + " ")), "")
+        steps += [(".bap-first-slot", lambda: bp.setSlot(first))]
+        return steps
+
     def _check(self, name):
         from app import layoutcheck
         w, h = self.win.width(), self.win.height()
@@ -1104,7 +1186,8 @@ class ShotRunner(QObject):
             print(f"layout {name}: {len(probs)} problem(s)", flush=True)
 
     def maybe_start(self):
-        ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready")
+        ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
+            (self.script in ("beapro", "bapclicks") and self.beapro.loaded)
         if self.started or self.b._get_loading()["on"] or not ready:
             return
         self.started = True
@@ -1114,7 +1197,7 @@ class ShotRunner(QObject):
         QTimer.singleShot(self.delay, self.step)
 
     def step(self):
-        if self.b._busy or self.b._get_loading()["on"] or self.b._picker.get("state") == "loading" or \
+        if self.b._busy or self.b._get_loading()["on"] or self.b._picker.get("state") == "loading" or self.beapro._busy or \
                 getattr(getattr(self, "expansion", None), "_state", "") == "loading" or \
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading":

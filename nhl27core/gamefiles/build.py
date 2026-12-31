@@ -9,14 +9,17 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
+import time
 from collections import defaultdict
 from pathlib import Path
 
+from . import beapro
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
-FORMAT = 2                                  # raise it when a builder changes: the app then reads the game again
+FORMAT = 3                                  # raise it when a builder changes: the app then reads the game again
 SHIPPED = Path(__file__).resolve().parents[1] / "data"
 LOC = "@loc:"
 BUILDERS = {}
@@ -325,6 +328,7 @@ def resolve(x, loc):
 
 for _name in ("strategy.json", "settings_strip.json", "rating_labels.json"):
     BUILDERS[_name] = (lambda n: lambda g: resolve(json.loads((SHIPPED / n).read_text(encoding="utf-8")), g.loc))(_name)
+BUILDERS.update(beapro.FILES)
 
 
 def signature(game_folder) -> list:
@@ -339,12 +343,22 @@ def signature(game_folder) -> list:
     return out
 
 
+def _patient(step):
+    """Windows refuses to replace or remove a file another program reads just then (a second start of the app, a virus scanner)."""
+    for _ in range(50):
+        try:
+            return step()
+        except PermissionError:
+            time.sleep(0.2)
+    return step()
+
+
 def build(game_folder, out_folder, progress=None) -> dict:
-    """Write every file into out_folder (created; the marker `built.json` goes last). Returns the marker."""
+    """Write every file into out_folder (created; the marker `built.json` goes last). Returns the marker. The files are worked out
+    first and then written in one go under names of this process, so two starts at the same time do not disturb each other."""
     out = Path(out_folder)
     out.mkdir(parents=True, exist_ok=True)
-    marker = out / "built.json"
-    marker.unlink(missing_ok=True)
+    marker, texts = out / "built.json", {}
     g = Game(game_folder)
     try:
         for i, (name, fn) in enumerate(BUILDERS.items()):
@@ -354,13 +368,15 @@ def build(game_folder, out_folder, progress=None) -> dict:
                 data = fn(g)
             except (KeyError, IndexError, StopIteration, ValueError, AssertionError) as e:
                 raise GameFilesError(f"this version of the game stores its tables differently ({name}: {type(e).__name__})") from e
-            tmp = out / (name + ".tmp")
-            tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-            tmp.replace(out / name)
+            texts[name] = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     finally:
         g.files.close()
     info = {"format": FORMAT, "files": sorted(BUILDERS), "game": str(game_folder), "signature": signature(game_folder)}
-    marker.write_text(json.dumps(info), encoding="utf-8")
+    _patient(lambda: marker.unlink(missing_ok=True))
+    for name, text in [*texts.items(), (marker.name, json.dumps(info))]:
+        tmp = out / f"{name}.{os.getpid()}.tmp"
+        tmp.write_text(text, encoding="utf-8")
+        _patient(lambda: tmp.replace(out / name))
     if progress:
         progress(len(BUILDERS), len(BUILDERS), "")
     return info

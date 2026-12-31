@@ -1,0 +1,5 @@
+{
+ "letters": [["A+", 1, 1.5], ["A", 0.85, 1.45], ["A-", 0.7, 1.4], ["B+", 0.55, 1.35], ["B", 0.4, 1.3], ["B-", 0.25, 1.2], ["C+", 0.1, 1.1], ["C", -0.1, 1], ["C-", -0.25, 0.9], ["D+", -0.4, 0.8], ["D", -0.55, 0.7], ["D-", -0.7, 0.6], ["E/F", -0.85, 0.5]],
+ "targets": {"NHL": [[2, 0, 2], [1, 0, 2], [0, 0, 3], [0, -1, 3]], "AHL": [[2, 0, 1], [1, 0, 1], [0, 0, 2], [0, -1, 2]], "CHL": [[2, -1, 1], [1, -1, 1], [0, -1, 2], [0, -2, 2]]},
+ "weights": {"Shooting": {"Grinder": 0.75, "Playmaker": 0.75, "PowerForward": 0.75}, "Passing": {"Grinder": 0.85, "Sniper": 0.75, "PowerForward": 0.85}, "Deking": {"Grinder": 0.7, "Playmaker": 0.8, "Sniper": 0.8, "PowerForward": 0.8}, "Offense": {"Grinder": 0.75}, "Defense": {"Grinder": 0.85, "Playmaker": 0.75, "Sniper": 0.75, "PowerForward": 0.75}, "TeamPlay": {"Grinder": 0.9, "Playmaker": 0.8, "Sniper": 0.8, "PowerForward": 0.8}, "Checking": {"Playmaker": 0.7, "Sniper": 0.7, "PowerForward": 0.75}, "Fighting": {"Grinder": 0.5, "Playmaker": 0.1, "Sniper": 0.1, "PowerForward": 0.5}, "Physical": {"Grinder": 0.75, "Playmaker": 0.5, "Sniper": 0.5}}
+}

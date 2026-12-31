@@ -43,6 +43,11 @@ class Places(Tmp):
             self.assertEqual(places.saves_in(self.d / sub), self.saves, sub)
         self.assertIsNone(places.saves_in(self.d / "Games"))
 
+    def test_a_folder_with_careers_only_opens_be_a_pro(self):
+        self.assertFalse(places.only_careers(self.saves))
+        self.make("a/BeAPro0/DATA", "a/RosterCustom0/DATA", "b/BeAPro0/DATA", "b/BeAGM3/DATA", "c/RosterCustom0/DATA")
+        self.assertEqual([places.only_careers(self.d / x) for x in ("a", "b", "c", "none")], [True, False, False, False])
+
     def test_game(self):
         for sub in ("Games/NHL", "Games/NHL/Data", "Games", "Faceoff", "Faceoff/_SaveData"):
             self.assertEqual(places.game_in(self.d / sub), self.d / "Games/NHL", sub)
@@ -197,12 +202,70 @@ class GameData(Tmp):
             self.assertTrue(gamedata.ready(self.d / "not plugged in"))
 
 
+    def test_two_first_starts_at_the_same_time(self):
+        """Both build the game's data into the same folder; on Windows a file in use can't be replaced at once."""
+        code = ("import sys; sys.path.insert(0, sys.argv[1])\nfrom nhl27core.gamefiles import build as B\n"
+                "class G:\n    def __init__(self, folder): self.files = self\n    def close(self): pass\n"
+                "B.Game = G\nB.BUILDERS.clear()\n"
+                "B.BUILDERS.update({f'{i}.json': (lambda g, i=i: [i] * 20000) for i in range(12)})\n"
+                "print('ready', flush=True); input()\n"
+                "[B.build('no game', sys.argv[2]) for _ in range(15)]")
+        runs = [subprocess.Popen([sys.executable, "-c", code, str(ROOT), str(self.d)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True) for _ in range(4)]
+        for r in runs:
+            r.stdout.readline()
+        for r in runs:                                       # all four are up: now at the same moment
+            r.stdin.write("\n")
+            r.stdin.flush()
+        for r in runs:
+            err = r.communicate(timeout=120)[1]
+            self.assertEqual(r.returncode, 0, err)
+        self.assertEqual(sorted(p.name for p in self.d.iterdir()), sorted([f"{i}.json" for i in range(12)] + ["built.json"]))
+        self.assertEqual(json.loads((self.d / "7.json").read_text(encoding="utf-8")), [7] * 20000)
+
     def test_the_start_program_loads_nothing_of_the_game(self):
         """It runs before the player's game has been read: anything loaded then would keep its placeholders."""
         code = "import sys, app.main; from nhl27core import gamedata as g; print(sorted(g.unresolved), 'nhl27core.ratings' in sys.modules)"
         out = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r}); {code}"], capture_output=True, text=True,
                              env={**os.environ, "NHL27FM_GAMEDATA": str(self.d)})
         self.assertEqual(out.stdout.strip(), "[] False", out.stderr)
+
+
+class Careers(unittest.TestCase):
+    """The Be a Pro numbers that need no game: a rating's place on its EXP curve, line bands, the names of lineup places."""
+    CURVE = [[i * 800, i * 800 + 799] for i in range(63)] + [[50400, 55000]]
+
+    def test_ratings_from_exp(self):
+        from nhl27core.beapro import xp
+        with mock.patch.object(xp, "load", lambda name: {"curveOf": [[0, 0]], "curves": [self.CURVE]}):
+            for r in (36, 70, 98, 99):
+                lo, hi = xp.exp_range(0, 1, r)
+                self.assertEqual((xp.rating(0, 1, lo), xp.rating(0, 1, hi)), (r, r))
+            self.assertEqual(xp.exp_to_next(0, 1, 800 * 34 + 100), 700)
+            self.assertIsNone(xp.exp_to_next(0, 1, 60000))
+            self.assertEqual(xp.progress(0, 1, 800 * 34 + 400), 50)
+
+    def test_line_from_the_score(self):
+        from nhl27core.beapro import lines
+        table = {"bands": {"G": [[7500, 10000], [5000, 7499], [2500, 4999], [0, 2499]]}, "start": [{"new": 8000}] * 13}
+        pro = {"player": {"pos": "G"}, "line": 0, "store": {"scores": {"primary": 5200}}, "archetype": {"key": 11}, "roster": {"slots": ["g2"]}}
+        with mock.patch.object(lines, "load", lambda name: table):
+            st = lines.line_state(pro)
+            self.assertEqual((st["current"]["name"], st["next"]["gap"], st["below"]["cushion"]), ("BACKUP", 2300, 201))
+            self.assertEqual((st["nhlCut"], st["aboveCut"], st["slots"]), (5000, True, ["GOALIE 2"]))
+            pro["archetype"] = None                          # a type the app does not know
+            self.assertIsNone(lines.line_state(pro)["start"])
+
+    def test_lineup_names(self):
+        from nhl27core.beapro.lines import slot_label
+        self.assertEqual([slot_label(s) for s in ("l2c", "pp_1lw", "pk3_2rd", "ev3_1c", "three_g1", "s4", "x1")],
+                         ["LINE 2 C", "PP UNIT 1 LW", "PK 3-MAN UNIT 2 RD", "3-ON-3 UNIT 1 C", "THREES G1", "SHOOTOUT #4", "EXTRA ATTACKER 1"])
+
+    def test_letters_and_targets(self):
+        from nhl27core.beapro import lines
+        mins = [x["min"] for x in lines.letters()]
+        self.assertEqual(mins, sorted(mins, reverse=True))
+        self.assertEqual([len(lines.targets(x)) for x in ("NHL", "AHL", "CHL", "?")], [4, 4, 4, 0])
 
 
 class Fonts(unittest.TestCase):
@@ -335,6 +398,41 @@ class RealGame(Tmp):
             w, h, px = pictures.read(os.environ["NHL27FM_TEST_GAME"], cat, kind, number)
             self.assertEqual((w, h), size)
             self.assertTrue(0 in px[3::4] and 255 in px[3::4])
+        out = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{self.CAREERS}"], capture_output=True,
+                             text=True, encoding="utf-8", env={**os.environ, "NHL27FM_GAMEDATA": str(self.d), "PYTHONIOENCODING": "utf-8"})
+        self.assertEqual(out.stdout.strip(), "ok", out.stderr)
+
+    CAREERS = """
+from nhl27core.beapro import convo, energy, lines, save, traits, xp
+from nhl27core.beapro.data import ATTRS, GOALIE_ATTRS, load
+import struct
+assert sorted(a["key"] for a in save.archetypes()) == list(range(13))
+for key in range(13):
+    for i in range(1, len(GOALIE_ATTRS if key >= 10 else ATTRS)):
+        for r in range(36, 100):
+            lo, hi = xp.exp_range(key, i, r)
+            assert xp.rating(key, i, lo) == xp.rating(key, i, hi) == r and (r == 36 or lo == last + 1), (key, i, r)
+            last = hi
+for goalie in (False, True):                                # every node can be reached
+    tree, own = traits.tree(goalie), set()
+    while new := {n["node"] for n in traits.frontier(own, goalie)}:
+        own |= new
+    assert own == set(tree), (goalie, len(own), len(tree))
+    names = energy.xfactor_names(goalie)
+    assert len(names) >= 5 and all(names)
+x = load("xfactors")
+assert not {str(i) for i in x["skaterIds"] + x["goalieIds"]} - set(x["names"])
+for kind in "FDG":
+    b = lines.bands(kind)
+    assert b[0][2] == 10000 and b[-1][1] == 0 and all(p[1] > q[1] and p[1] <= q[2] + 1 for p, q in zip(b, b[1:])), (kind, b)      # the game's own bands overlap by a point
+assert len(load("lines")["start"]) == 13 and len(load("convo")["speakers"]) == 6
+kv = struct.pack("<Q", 3) + b"".join(struct.pack("<Ii", *v) for v in ((0xF2, 6), (0xF1, 85), (18, 8000)))
+xf = struct.pack("<QHBB", 1, 0, 7, 2)
+st = save.read_store(struct.pack("<II", 0, len(kv)) + kv + struct.pack("<I", len(xf)) + xf)
+assert (st["energy"], st["health"], st["xfp"], st["scores"]["primary"], st["xfactors"]) == (6, 85, None, 8000, [{"id": 7, "tier": 2}]), st
+assert save.read_store(b"")["energy"] is None and save.read_games(b"") == []
+print("ok")
+"""
 
 
 if __name__ == "__main__":
