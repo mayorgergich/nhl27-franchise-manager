@@ -2,12 +2,12 @@
 
 Energy: starts at 6, at most 12; every Monday +6 (+5 with low Health), added and capped. Health: starts at 85, 1 to 100;
 the Health activity gives +15 for one energy, 25 Health buy one energy, about +2 comes back a day. Training: +25 progress a
-use, a point at 95 + 2 x level. Likeability: +6.5 a step, 1 to 3 energy a step. X-Factors: buying or upgrading costs the
-full price of the new tier. The numbers are the game's own tables; what one training use costs was seen in a played
+use, a point at 95 + 2 x level. Likeability: +6.5 a step, 1 to 3 energy a step. X-Factors: each has its own
+price per tier. The numbers are the game's own tables; what one training use costs was seen in a played
 career (3 energy). The wear of games on Health is not known and not counted."""
 from __future__ import annotations
 
-from .data import load
+from .data import NO_XFACTOR, load
 
 ACTIVITIES = ["skill", "xfactor", "health", "brand", "management", "teammate"]
 LABEL = {"skill": "SKILL TRAINING", "xfactor": "X-FACTOR TRAINING", "health": "HEALTH", "brand": "BRAND",
@@ -140,18 +140,9 @@ def plan_week(alloc: dict, weeks: int = 1, energy: int | None = None, health: fl
             "short": short, "log": log}
 
 
-def xfactor_ladder() -> list[dict]:
-    """Price per tier, the running total, and the training uses that earn it."""
-    out, tot = [], 0
-    for i, (name, c) in enumerate(zip(TIERS, load("xfactors")["cost"])):
-        tot += c
-        uses = 0
-        while training(uses)["points"] < tot:
-            uses += 1
-        out.append({"tier": i + 1, "name": name, "price": c, "total": tot, "uses": uses})
-    return out
-
-
-def xfactor_names(goalie: bool = False) -> list[str]:
+def xfactor_prices(goalie: bool = False) -> list[dict]:
+    """Points each X-Factor asks for its three tiers, one after the other."""
     d = load("xfactors")
-    return [d["names"][str(i)] for i in d["goalieIds" if goalie else "skaterIds"] if d["names"].get(str(i))]
+    out = [{"id": i, "name": d["names"][str(i)], "costs": d["costs"][str(i)], "total": sum(d["costs"][str(i)])}
+           for i in d["goalieIds" if goalie else "skaterIds"] if i not in NO_XFACTOR]
+    return sorted(out, key=lambda x: x["name"])

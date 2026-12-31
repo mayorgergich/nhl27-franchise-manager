@@ -259,7 +259,7 @@ def read_chunks(dec: bytes, verify: bool = True):
 
 
 def build_chunk_store(dec: bytes, chunks, replaced: dict) -> bytes:
-    """Re-assemble a chunk store. `replaced` maps chunk index -> new body (LZ4-compressed like the game);
+    """Re-assemble a chunk store. `replaced` maps chunk index -> new body (stored like the old one);
     every other chunk's stored bytes are copied verbatim. With nothing replaced the result equals `dec`
     whenever the original layout follows the game's rules (raw chunks 4-byte aligned)."""
     store, dirent = bytearray(), []
@@ -268,13 +268,14 @@ def build_chunk_store(dec: bytes, chunks, replaced: dict) -> bytes:
             store += b"\0" * (-len(store) % 4)
         start = len(store)
         if c["index"] in replaced:
-            if c["mode"] != "lz4":
-                raise ValueError("only LZ4 chunks can be replaced")
-            stored = b"\x01" + lz4_compress(replaced[c["index"]])
+            body = replaced[c["index"]]
+            stored = {"lz4": lambda: b"\x01" + lz4_compress(body), "flag0": lambda: b"\0" + body, "raw": lambda: body}[c["mode"]]()
         else:
             stored = dec[c["start"]:c["start"] + c["stored"]]
         store += stored
-        dirent.append(struct.pack("<4I", c["id"], start, len(stored), c["raw"]))
+        dirent.append(struct.pack("<4I", c["id"], start, len(stored),
+                                  len(replaced[c["index"]]) if c["index"] in replaced and c["mode"] != "raw" else c["raw"]))
+    store += b"\0" * (-len(store) % 4)          # the directory too (Be a Pro saves end on a compressed chunk)
     store += b"".join(dirent) + struct.pack("<H", len(chunks))
     return bytes(store)
 

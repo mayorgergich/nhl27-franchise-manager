@@ -168,28 +168,18 @@ Item {
             x: 24; y: 16; spacing: 10
             BHdr { text: "X-FACTORS · 3 SLOTS" }
             Info { anchors.verticalCenter: parent.verticalCenter
-                   tip: "Buying or upgrading costs the FULL price of the new tier (1, then 3, then 6: Elite costs 10 XFP in all). USES = X-Factor Training uses to earn that many XFP from scratch." }
-            Unv { anchors.verticalCenter: parent.verticalCenter }
+                   tip: "X-Factor points for Specialist · All-Star · Elite. Each step is paid on its own, so Elite costs all three. All-Star and Elite also need high ratings." }
         }
-        Repeater {
-            model: ["TIER", "PRICE", "TOTAL", "USES"]
-            Small { required property string modelData; required property int index
-                    x: [24, 190, 280, 370][index]; y: 48; text: modelData; color: pg.acc; font.pixelSize: 13 }
-        }
-        Column {
-            x: 24; y: 68
-            Repeater { model: pg.d.ladder || []
-                Item { required property var modelData
-                    width: 420; height: 30
-                    Txt { text: modelData.tier + ". " + modelData.name; font.pixelSize: 18 }
-                    Txt { x: 166; text: modelData.price + " XFP"; font.pixelSize: 18 }
-                    Txt { x: 256; text: modelData.total; font.pixelSize: 18; font.weight: Font.ExtraBold }
-                    Txt { x: 346; text: modelData.uses; font.pixelSize: 18; color: "#C9C9D0" } } }
-        }
-        Flow {
-            x: 470; y: 48; width: 406; height: parent.height - 56; spacing: 5; clip: true
-            Repeater { model: pg.d.xfNames || []
-                Tag { required property string modelData; text: modelData; tint: "#C9C9D0"; tip: "" } }
+        GridView {
+            x: 24; y: 52; width: 860; height: parent.height - 60; clip: true
+            cellWidth: 286; cellHeight: 25; flow: GridView.FlowTopToBottom; interactive: false
+            model: pg.d.prices || []
+            delegate: Item {
+                required property var modelData
+                width: 270; height: 25
+                Txt { width: 170; elide: Text.ElideRight; text: modelData.name; font.pixelSize: 17 }
+                Txt { x: 174; text: modelData.costs.join(" · "); font.pixelSize: 17; color: "#C9C9D0" }
+            }
         }
     }
 }

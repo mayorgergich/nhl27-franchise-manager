@@ -18,7 +18,7 @@ Window {
     property string page: "dashboard"
     property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves, read only)
     readonly property var rosterPages: ["rlibrary", "rplayers", "rsave"]
-    readonly property var bapPages: ["bhome", "bpro", "bskill", "bconvo", "bline", "benergy", "bsim", "bcareer"]
+    readonly property var bapPages: ["bhome", "bpro", "bedit", "bskill", "bconvo", "bline", "benergy", "bsim", "bcareer"]
     property var history: []
     property string dashMode: "proj"     // Trends page's projections panel: proj = the game's projections, watch = season end
     readonly property real stageH: Math.round(Math.max(1080, Math.min(1440, 1920 * height / Math.max(1, width))))
@@ -30,7 +30,7 @@ Window {
     readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", history: "HISTORY", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
                                         rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE",
-                                        bhome: "HOME", bpro: "RATINGS", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
+                                        bhome: "HOME", bpro: "RATINGS", bedit: "EDIT PRO", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
                                         bsim: "SIM CHECK", bcareer: "CAREER" })
     // The top menu, per mode. A menu's `tabs` are its pages (the drop-down, and the tab row under the bar); `tab` opens
     // the Talks page on that talk, `lt` the League page on that table, `show` hides a page while it has nothing to show.
@@ -58,7 +58,7 @@ Window {
         { key: "tools", label: "TOOLS",
           tabs: [{ page: "review", label: "REVIEW CHANGES", hint: "CTRL+4" }, { page: "rules", label: "LEAGUE RULES", hint: "CTRL+U" },
                  { page: "saves", label: "SAVES & BACKUPS", hint: "CTRL+5" }] }]
-    function single(pages) { return pages.map(p => ({ key: p, label: p === "benergy" ? "ENERGY" : pageNames[p], tabs: [{ page: p, label: pageNames[p] }] })) }
+    function single(pages) { return pages.map(p => ({ key: p, label: ({ benergy: "ENERGY", bedit: "EDIT", bconvo: "TALKS" })[p] || pageNames[p], tabs: [{ page: p, label: pageNames[p] }] })) }
     readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : rosterPages)
     property var groupLast: ({})             // menu key -> the tab index last open in it
     function tabShown(t) { return t.show !== "owner" || !!(Owner.info && Owner.info.ownerOn) || win.page === "owner" }
@@ -131,6 +131,7 @@ Window {
     Shortcut { sequence: "Ctrl+6"; enabled: win.bp; onActivated: win.go("benergy") }
     Shortcut { sequence: "Ctrl+7"; enabled: win.bp; onActivated: win.go("bsim") }
     Shortcut { sequence: "Ctrl+8"; enabled: win.bp; onActivated: win.go("bcareer") }
+    Shortcut { sequence: "Ctrl+E"; enabled: win.bp; onActivated: win.go("bedit") }
     Shortcut { sequence: "Ctrl+Shift+B"; onActivated: win.setMode(win.bp ? "franchise" : "beapro") }
     Shortcut { sequence: "Ctrl+PgDown"; enabled: win.fr; onActivated: win.stepTab(1) }
     Shortcut { sequence: "Ctrl+PgUp"; enabled: win.fr; onActivated: win.stepTab(-1) }
@@ -227,7 +228,7 @@ Window {
             x: win.full ? 0 : -31; y: 0; width: 1920; height: win.stageH      // pages of the rail days start at x 96: centred
             focus: true
             source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", history: "HistoryPage.qml", trends: "DashboardPage.qml",
-                       bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
+                       bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bedit: "beapro/BapEditPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
                        bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml", bsim: "beapro/BapSimPage.qml", bcareer: "beapro/BapCareerPage.qml",
                        rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml",
                        players: "PlayersPage.qml", teams: "TeamsPage.qml", draft: "DraftPage.qml", contracts: "ContractsPage.qml", trades: "TradesPage.qml", freeagents: "FreeAgentsPage.qml", roster: "RosterPage.qml", morale: "MoralePage.qml", lines: "LinesPage.qml", staff: "StaffPage.qml", owner: "OwnerPage.qml", awards: "AwardsPage.qml", league: "LeaguePage.qml", expansion: "ExpansionPage.qml", rules: "RulesPage.qml", calendar: "CalendarPage.qml", talks: "TalksPage.qml", review: "ReviewPage.qml",

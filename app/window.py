@@ -10,6 +10,7 @@ from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
 from nhl27core import gamedata, media, places, store
 from app.backend import Backend
 from app.beapro_page import BeAProBoard
+from app.pro_edit import ProEdit
 from app.contracts import ContractsBoard
 from app.roster_page import RosterBoard
 from app.draft import DraftBoard
@@ -37,7 +38,7 @@ from app.viewmode import ViewMode
 
 
 HERE = Path(__file__).resolve().parent
-BAP_SCRIPTS = ("beapro", "bapclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
+BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
 ROSTER_SCRIPTS = ("rosters", "rosterclicks")   # the same for the Rosters pages
 
 
@@ -106,8 +107,10 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(TalksBoard, "Nhl27", 1, 0, "Talks", talks_board)
     roster_mgr = RosterManagerBoard(backend)          # Roster Manager: custom rosters, the ROSTERS mode
     qmlRegisterSingletonInstance(RosterManagerBoard, "Nhl27", 1, 0, "Rosters", roster_mgr)
-    beapro = BeAProBoard(backend)              # the Be a Pro pages (BeAPro saves, read only)
+    beapro = BeAProBoard(backend)              # the Be a Pro pages
     qmlRegisterSingletonInstance(BeAProBoard, "Nhl27", 1, 0, "BeAPro", beapro)
+    pro_edit = ProEdit(beapro, backend)        # their EDIT page, the one that writes BeAPro saves
+    qmlRegisterSingletonInstance(ProEdit, "Nhl27", 1, 0, "ProEdit", pro_edit)
     updates = UpdateBoard(backend)             # CHECK FOR UPDATES in the NHL27 menu
     qmlRegisterSingletonInstance(UpdateBoard, "Nhl27", 1, 0, "Updates", updates)
     engine = QQmlApplicationEngine()
@@ -153,7 +156,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         runner.team = team_board
         runner.seasons = seasons_board
         runner.view = view
-        runner.beapro = beapro
+        runner.beapro, runner.pro_edit = beapro, pro_edit
         runner.updates = updates
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)

@@ -13,7 +13,7 @@ import math
 from . import energy as EN
 from . import traits, xp
 from .career import PHYSICAL, level_run
-from .data import load
+from .data import load, needs
 
 PER_POINT = 12
 TRAIN_COST = 3                                                  # energy per training use
@@ -99,8 +99,8 @@ def safe_until(energy: int, health: float, date: str) -> str:
 
 
 def _xfp_spent(a: list, b: list) -> int:
-    cost, old = load("xfactors")["cost"], {i: t for i, t in a}
-    return sum(sum(cost[old.get(i, 0):t]) for i, t in b)
+    costs, old = load("xfactors")["costs"], {i: t for i, t in a}
+    return sum(sum(costs[str(i)][old.get(i, 0):t]) for i, t in b)
 
 
 def stretches(days: list[dict], games: list[dict]) -> list[dict]:
@@ -146,13 +146,16 @@ def health(h: float) -> dict:
 
 # ------------------------------------------------------------------ before a sim
 def xfactor_buys(pro: dict) -> list[dict]:
-    """The cheapest thing each X-Factor slot can take: a new one, or the next tier (full price of the target tier)."""
+    """The cheapest thing each X-Factor slot can take: a new one, or the next tier while his ratings allow it."""
     d = load("xfactors")
     names = EN.TIERS
     own = pro["store"]["xfactors"]
-    out = [{"name": "NEW X-FACTOR", "tier": names[0], "cost": d["cost"][0]}] if len(own) < 3 else []
-    return out + [{"name": d["names"].get(str(x["id"]), "?").upper(), "tier": names[x["tier"]], "cost": d["cost"][x["tier"]]}
-                  for x in own if 1 <= x["tier"] < 3]
+    have = {x["id"] for x in own}
+    new = min((x["costs"][0] for x in EN.xfactor_prices(pro["player"]["kind"] == "goalie") if x["id"] not in have), default=0)
+    live = {r["name"]: r["live"] for r in pro["ratings"]}
+    out = [{"name": "NEW X-FACTOR", "tier": names[0], "cost": new}] if len(own) < 3 else []
+    return out + [{"name": d["names"].get(str(x["id"]), "?").upper(), "tier": names[x["tier"]], "cost": d["costs"][str(x["id"])][x["tier"]]}
+                  for x in own if 1 <= x["tier"] < 3 and all(live.get(a, 99) >= n for a, n in needs(x["id"], x["tier"] + 1))]
 
 
 def checklist(pro: dict, g: dict) -> list[dict]:

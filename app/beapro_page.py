@@ -1,4 +1,4 @@
-"""BE A PRO: the pages of a Be a Pro save (BeAPro<n>). Reads the saves, never writes one.
+"""BE A PRO: the pages of a Be a Pro save (BeAPro<n>). It only reads the saves; app/pro_edit.py writes them.
 
 HOME is the property `home`: banner, next trait point, line and form, the week's energy, ratings about to rise. The pages
 behind it have one property each: pro (who he is, his ratings with their EXP), adv (which trait node next, plans), conv
@@ -13,10 +13,11 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 
 from nhl27core import media as MD
-from nhl27core import palette
+from nhl27core import palette, store
 from nhl27core import ratings as R
-from nhl27core.beapro import advisor, career, convo, energy, guide, lines, onice, save, traits
+from nhl27core.beapro import advisor, career, convo, edit, energy, guide, lines, onice, save, traits
 from nhl27core.beapro.data import SHORT, load
+from nhl27core.franchise import FranchiseSave
 
 from . import backdrop
 
@@ -118,6 +119,7 @@ class BeAProBoard(QObject):
         self._error = ""
         self._slots: list[dict] = []
         self._slot = ""
+        self.edit_source = None                                  # {slot, hash, pro (edit.Pro) | None, why} for the EDIT page
         self._pro = None
         self._pal = palette.team_palette(palette.NEUTRAL["primary"], palette.NEUTRAL["secondary"])
         self._bg = ""
@@ -167,8 +169,15 @@ class BeAProBoard(QObject):
             if not want:
                 raise FileNotFoundError(f"NO BE A PRO SAVES IN  {self.save_dir}")
             out["slot"] = want
-            pro = save.read_pro(self.save_dir / want)
+            h = store.slot_hash(self.save_dir / want)
+            fs = FranchiseSave(self.save_dir / want)
+            pro = save.read_pro(self.save_dir / want, fs)
             out["pro"] = pro
+            out["edit"] = {"slot": want, "hash": h, "pro": None, "why": ""}
+            try:
+                out["edit"]["pro"] = edit.open_pro(fs)
+            except (edit.EditError, KeyError) as e:              # KeyError: a player type this app does not know
+                out["edit"]["why"] = str(e) if isinstance(e, edit.EditError) else "this pro's player type is not known"
             career.record(self._home, pro, self._mtime(want))
             out["days"] = career.past(self._home, pro)
             t = pro["teams"]["current"] or pro["teams"]["orgC"]
@@ -211,7 +220,7 @@ class BeAProBoard(QObject):
                 print(out.get("trace", ""), flush=True)
         else:
             self._error = ""
-            self._slot, self._pro = out["slot"], out["pro"]
+            self._slot, self._pro, self.edit_source = out["slot"], out["pro"], out["edit"]
             self._pal = out["pal"]
             self._bg = QUrl.fromLocalFile(out["bg"]).toString() if out["bg"] else ""
             self._sig = out["sig"]
@@ -670,7 +679,7 @@ class BeAProBoard(QObject):
                 "rules": {"start": en["start"], "cap": en["max"], "health": en["startHealth"], "weekly": en["gainY"][-1],
                           "weeklyLow": en["gainY"][0], "trade": en["trade"], "daily": rw["daily"], "healthGain": en["healthGain"]},
                 "healthTiers": tiers, "meterTiers": meter_tiers, "training": tr,
-                "ladder": energy.xfactor_ladder(), "xfNames": energy.xfactor_names(bool(self._pro) and self._pro["player"]["kind"] == "goalie")}
+                "prices": energy.xfactor_prices(bool(self._pro) and self._pro["player"]["kind"] == "goalie")}
 
     # ------------------------------------------------------------------ properties
     def _get_info(self):

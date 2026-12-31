@@ -21,7 +21,7 @@ from . import beapro, rosters
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
-FORMAT = 5                                  # raise it when a builder changes: the app then reads the game again
+FORMAT = 6                                  # raise it when a builder changes: the app then reads the game again
 SHIPPED = Path(__file__).resolve().parents[1] / "data"
 LOC = "@loc:"
 BUILDERS = {}

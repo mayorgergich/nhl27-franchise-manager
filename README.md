@@ -5,7 +5,7 @@ A desktop app for your NHL 27 saves, for people who play the PS5 version on PC w
 name next to NHL27 at the top left to switch:
 
 - [**Franchise**](#franchise-mode): see what the game keeps from you, and change your franchise.
-- [**Be a Pro**](#be-a-pro): get more out of your career. It only reads.
+- [**Be a Pro**](#be-a-pro): see where your career stands, and edit your pro.
 - [**Rosters**](#roster-editor): edit rosters for the game and for new franchises.
 
 **Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
@@ -39,14 +39,17 @@ Save in the game, press **REFRESH** in the app, and see where your career stands
 |---|---|
 | **Home** | The three best trait points to buy next, the ratings closest to going up, your line and form, this week's energy |
 | **Ratings** | Every rating: at the start, now and projected, with its EXP and how much is missing for the next point |
+| **Edit** | Change your pro: ratings, X-Factors and their tiers, trait points, X-Factor points, energy and trait nodes |
 | **Skill Points** | Every node you can buy now, which ratings it raises and how much it helps per point, and a plan for 3 to 40 trait points |
 | **Conversations** | What each tone usually brings, and what every answer does in the talks with your coach, GM, agent, teammates and the media |
 | **Line & Grades** | Your line score, how far the next line or the NHL is, how close you are to moving down, and the EXP for each game grade |
-| **Energy** | A weekly plan: choose how you spend your energy and see the trait points, X-Factor points and health after some weeks |
+| **Energy** | A weekly plan: choose how you spend your energy and see the trait points, X-Factor points and health after some weeks. Also what each X-Factor costs |
 | **Sim Check** | What to settle before you simulate, and how far you can sim before weekly energy is lost |
 | **Career** | Your overall over time, the coach's goals and what your next games must average, season totals and every game with its form |
 
 <!-- pictures -->
+![Edit: every rating with its buttons, the three X-Factors with what they need, points and trait nodes](docs/beapro-edit.jpg)
+
 ![Be a Pro home: the next trait point, your line and form, the week's energy and the ratings closest to going up](docs/beapro-home.jpg)
 
 | | |
@@ -57,7 +60,13 @@ Save in the game, press **REFRESH** in the app, and see where your career stands
 
 <!-- /pictures -->
 
-- It never changes a Be a Pro save.
+- **Editing** changes what develops in a career. Position, build and the ratings your pro started with stay as they are.
+- Close NHL 27 before you save an edit. The app makes a full backup first, and **UNDO LAST SAVE** puts the old save back.
+- All-Star and Elite X-Factors need high ratings. Without them your pro owns the X-Factor, but the game doesn't equip it; the
+  page shows what is missing.
+- Edits were loaded, played on and saved again in the game with two careers, both centres.
+- Not possible yet: editing goalies or Health. Speed, strength and the other ratings that depend on Health can be changed only at
+  100% Health.
 - The game forgets its older saves and last season's games. The app keeps its own small record of every save it opens, so the
   Career page grows as you play.
 - Numbers marked **UNVERIFIED** or **ESTIMATE** were worked out from the game and not yet confirmed in a played career.
@@ -120,12 +129,11 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 
 ## Your saves
 
-- Nothing is written until you press **APPLY** (or, for a roster, **SAVE NEW ROSTER**). Be a Pro saves are never written at
-  all.
+- Nothing is written until you press **APPLY** (for a roster **SAVE NEW ROSTER**, for your pro **SAVE** on the Edit page).
 - Before every change the app makes a full backup, builds the new save next to it, checks it, and only then swaps the two.
-  **SAVES & BACKUPS** puts any backup back.
-- **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster is saved only while
-  it is closed.
+  **SAVES & BACKUPS** puts any franchise backup back.
+- **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster or a pro is saved
+  only while it is closed.
 - The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu. It then asks GitHub for the newest version
   number and offers the download page. It sends nothing about you or your saves, and it installs nothing by itself.
 

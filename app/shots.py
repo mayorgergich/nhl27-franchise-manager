@@ -634,7 +634,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "rosters": None, "rosterclicks": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -653,6 +653,7 @@ class ShotRunner(QObject):
             (lambda: self._history_click_steps(nav)) if script == "histclicks" else \
             (lambda: self._beapro_script(nav)) if script == "beapro" else \
             (lambda: self._bap_click_steps(nav)) if script == "bapclicks" else \
+            (lambda: self._edit_click_steps(nav)) if script == "editclicks" else \
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
@@ -1339,6 +1340,67 @@ class ShotRunner(QObject):
                 *key(Qt.Key.Key_8, "bcareer"), *key(Qt.Key.Key_1, "bhome"),
                 (".h", lambda: move(at("CLOSEST TO +1"))), (".r", lambda: click("REFRESH", ymax=60)), (".r", lambda: want("REFRESH keeps the page", page(), "bhome"))]
 
+    def _edit_click_steps(self, nav):
+        """EDIT PRO driven with a real mouse, saved and undone. WRITES the save folder: give it a copy."""
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        from nhl27core import store
+        from nhl27core.beapro import save
+        w, bp, pe = self.win, self.beapro, self.pro_edit
+        at, move, click, want = self._mouse()
+        had = {}
+
+        def disk():
+            return save.read_pro(bp.save_dir / bp.info["slot"])
+
+        def row(name):
+            return next(r for g in pe.info["groups"] for r in g["rows"] if r["name"] == name)
+
+        def near(name, text):
+            """the button `text` of this rating's row"""
+            p, k = at(name), self.k()
+            x0 = p.x() / k
+            col = 65 + int((x0 - 65) // 390) * 390
+            c = [q for n in range(60) for q in [_at(text, n)] if q and abs(q.y() / k - p.y() / k - 14) < 16 and col <= q.x() / k < col + 370]
+            move(c[0])
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, c[0])
+
+        def _at(text, n):
+            try:
+                return at(text, nth=n)
+            except AssertionError:
+                return None
+
+        def bar(name, share):
+            p, k = at(name), self.k()
+            x = 65 + int((p.x() / k - 65) // 390) * 390 + 20 + 196 * share
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(round(x * k), round((p.y() / k + 21) * k)))
+
+        def start():
+            nav("bedit")
+            had.update(hash=store.slot_hash(bp.save_dir / bp.info["slot"]), pro=disk(), slap=row("SLAP POWER")["now"], pas=row("PASSING")["now"],
+                       tp=pe.info["points"][0]["now"], xf=[x["name"] for x in pe.info["xf"]])
+        return [("editclicks-open", start), (".a", lambda: want("nothing to save yet", pe.info["count"], 0)),
+                *[(".b", lambda: near("SLAP POWER", "+"))] * 3, (".b", lambda: want("slap power +3", row("SLAP POWER")["now"], had["slap"] + 3)),
+                (".b", lambda: near("PASSING", "−")), (".b", lambda: want("passing -1", row("PASSING")["now"], had["pas"] - 1)),
+                (".b", lambda: near("PASSING", "+")), (".b", lambda: want("and back: one change left", pe.info["count"], 1)),
+                (".b", lambda: bar("DEKING", 0.9)), (".b", lambda: want("the bar sets a rating", row("DEKING")["now"] >= 85, True)),
+                (".c", lambda: click("+", nth=0, xmin=1230, ymin=430)), (".c", lambda: want("a trait point", pe.info["points"][0]["now"], had["tp"] + 1)),
+                (".d", lambda: click("ELITE", ymin=200, xmin=1230)), (".d", lambda: want("first X-Factor elite", pe.info["xf"][0]["tier"], 3)),
+                (".d", lambda: pe.pickXFactor(2, "WHEELS")), (".d", lambda: want("a third X-Factor", "WHEELS" in [x["name"] for x in pe.info["xf"]], True)),
+                (".e", lambda: click("ADD", ymin=540)), (".e", lambda: want("a trait node", sum(n["added"] for n in pe.info["nodes"]), 1)),
+                ("editclicks-edited", lambda: want("changes", pe.info["count"], len(had["xf"]) and 6)),
+                (".f", lambda: click("SAVE 6 CHANGES")), ("editclicks-ask", lambda: want("the dialog", pe.info["save"]["state"], "ask")),
+                (".f", lambda: want("still nothing written", store.slot_hash(bp.save_dir / bp.info["slot"]), had["hash"])),
+                (".g", lambda: click("SAVE")), (".g", lambda: None),
+                ("editclicks-saved", lambda: want("saved", pe.info["save"]["state"], "done")),
+                (".h", lambda: want("in the save", [next(r["live"] for r in disk()["ratings"] if r["name"] == "slap shot power"), disk()["logic"]["tp"],
+                                                    len(disk()["store"]["xfactors"]), len(disk()["logic"]["nodes"]) - len(had["pro"]["logic"]["nodes"])],
+                                    [had["slap"] + 3, had["tp"] + 1, min(3, len(had["pro"]["store"]["xfactors"]) + 1), 1])),
+                (".i", lambda: click("DONE")), (".i", lambda: click("UNDO LAST SAVE")), ("editclicks-undo", lambda: click("PUT IT BACK")), (".i", lambda: None),
+                (".i", lambda: want("put back", store.slot_hash(bp.save_dir / bp.info["slot"]), had["hash"])),
+                (".i", lambda: click("DONE")), (".i", lambda: want("no undo left", pe.info["undo"], False))]
+
     def _beapro_script(self, nav):
         """Every Be a Pro page and its states, on every BeAPro slot of the save folder."""
         bp = self.beapro
@@ -1359,6 +1421,7 @@ class ShotRunner(QObject):
 
         steps = [("bap-home", lambda: nav("bhome")),
                  ("bap-pro", lambda: nav("bpro")),
+                 ("bap-edit", lambda: nav("bedit")),
                  ("bap-skill", lambda: nav("bskill")),
                  ("bap-skill-plan-3", lambda: bp.setBudget(3)),
                  ("bap-skill-plan-40", lambda: bp.setBudget(40)),
@@ -1417,7 +1480,7 @@ class ShotRunner(QObject):
 
     def maybe_start(self):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
-            (self.script in ("beapro", "bapclicks") and self.beapro.loaded) or \
+            (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -1429,6 +1492,7 @@ class ShotRunner(QObject):
 
     def step(self):
         if self.b._busy or self.b._get_loading()["on"] or self.b._picker.get("state") == "loading" or self.beapro._busy or \
+                (self.script == "editclicks" and self.pro_edit.info["save"]["state"] == "working") or \
                 getattr(getattr(self, "expansion", None), "_state", "") == "loading" or \
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading":

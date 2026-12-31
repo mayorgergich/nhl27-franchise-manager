@@ -105,7 +105,7 @@ Item {
             Column {
                 id: bcl; x: 64; anchors.verticalCenter: parent.verticalCenter
                 Txt { text: BeAPro.info.day || ""; font.pixelSize: 20; font.weight: Font.DemiBold }
-                Txt { text: "●  READ ONLY" + ((BeAPro.info.slots || []).length > 1 ? "" : "  ·  " + (BeAPro.info.title || "").toUpperCase()); color: "#3DDC7A"; font.pixelSize: 14; font.weight: Font.DemiBold }
+                Txt { text: "●  " + (ProEdit.info.blocked === "NHL 27 is running" ? "NHL 27 RUNNING" : ProEdit.info.blocked ? "READ ONLY" : "READY TO EDIT") + ((BeAPro.info.slots || []).length > 1 ? "" : "  ·  " + (BeAPro.info.title || "").toUpperCase()); color: "#3DDC7A"; font.pixelSize: 14; font.weight: Font.DemiBold }
             }
         }
         Drop { visible: win.bp && (BeAPro.info.slots || []).length > 1; anchors.verticalCenter: parent.verticalCenter      // which Be a Pro save

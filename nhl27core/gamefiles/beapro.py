@@ -3,14 +3,14 @@ X-Factors, line bands, energy and Health, and every conversation with its answer
 
 Tables are addressed by number, as the game stores them: `beaprokernel` 60-67 hold the trait trees, 0-12 the archetypes,
 32-45 the line scores, 14-24 energy, Health and the meters; `enhancedkernel` 112 and 114 the curves; `xfactorskernel`
-11, 12 and 26 the X-Factors; `conversationkernel` 0-170 the conversations, 19 tables a speaker.
+11 to 13 the X-Factors; `conversationkernel` 0-170 the conversations, 19 tables a speaker.
 """
 from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
 
-from ..beapro.data import ATTRS, GOALIE_ATTRS
+from ..beapro.data import ATTRS, GOALIE_ATTRS, NO_XFACTOR
 from .tables import s16
 
 FILES = {}
@@ -86,8 +86,17 @@ def _traits(g):
 
 @file("beapro_xfactors.json")
 def _xfactors(g):
-    ids = lambda t: [r[0][0] for r in _recs(g.raw("xfactorskernel", t), 4)]                         # noqa: E731
-    return {"cost": g.raw("xfactorskernel", 26)[0], "skaterIds": ids(11), "goalieIds": ids(12),
+    """Tables 11 (skaters) and 12 (goalies): id, id, the requirement of each tier, its price. Table 13 holds the requirements in
+    groups of six rows: number, n, used, (107, rating), least value, flag."""
+    lists = {t: _recs(g.rows("xfactorskernel", t), 4) for t in (11, 12)}
+    asks = defaultdict(list)
+    for no, _, used, what, least, _ in _recs(g.rows("xfactorskernel", 13), 6):
+        if used[0] and what[0] == 107 and what[1]:               # a rating: they are counted from 13, one number is left out
+            asks[no[0]].append([ATTRS[what[1] - (13 if what[1] <= 28 else 12)], least[0]])
+    needs = {str(r[0][0]): {"2": asks[r[2][1]], "3": asks[r[2][2]]} for r in lists[11]
+             if r[0][0] not in NO_XFACTOR and asks.get(r[2][1]) and asks.get(r[2][2])}
+    return {"costs": {str(r[0][0]): r[3] for t in lists for r in lists[t]}, "needs": needs,
+            "skaterIds": [r[0][0] for r in lists[11]], "goalieIds": [r[0][0] for r in lists[12]],
             "names": {str(i): g.loc.get(f"TXT_XFACTOR_{i}", "") for i in range(31)},
             "desc": {str(i): g.loc.get(f"TXT_XFACTOR_DESC_{i}", "") for i in range(31)}}
 
