@@ -365,6 +365,30 @@ class PastSeasons(Tmp):
         self.assertEqual(S.trades("", "", fs, []), [])
 
 
+class UpdateCheck(unittest.TestCase):
+    def ask(self, answer, current="0.4.0"):
+        from nhl27core import updates as U
+        kw = {"side_effect": answer} if isinstance(answer, Exception) else {"return_value": answer}
+        with mock.patch.object(U, "fetch", **kw), mock.patch("sys.stderr"):
+            return U.check(current)
+
+    def test_versions(self):
+        rel = lambda *tags: [{"tag_name": t, "prerelease": True} for t in tags]                                             # noqa: E731
+        self.assertEqual(self.ask(rel("v0.4.0", "v0.3.1")), {"state": "current", "version": "0.4.0"})
+        self.assertEqual(self.ask(rel("v0.9.0", "v0.10.0", "nightly")), {"state": "newer", "version": "0.10.0"})
+        self.assertEqual(self.ask(rel("v0.3.1"))["state"], "current")                                                     # a build newer than GitHub's
+        self.assertEqual(self.ask(rel("v0.4.0") + [{"tag_name": "v9.0.0", "draft": True}])["state"], "current")
+
+    def test_no_answer(self):
+        for bad in (OSError("offline"), ValueError("no JSON"), [], {"message": "limit"}, [{"tag_name": "x"}, 5]):
+            self.assertEqual(self.ask(bad), {"state": "failed", "version": ""})
+
+    def test_page_is_our_own(self):
+        from nhl27core import updates as U
+        self.assertEqual(U.page("0.5.0"), "https://github.com/mayorgergich/nhl27-franchise-manager/releases/tag/v0.5.0")
+        self.assertEqual(U.page("../../evil"), U.PAGE)
+
+
 class CareerRecord(unittest.TestCase):
     """The Career and Sim Check pages' rules, on a made-up career."""
     HOME = {"row": 1, "name": "Home", "abbr": "HOM", "league": "AHL", "fullName": "Home Club", "primary": 1, "secondary": 2}

@@ -32,6 +32,7 @@ Item {
         Txt { id: md; x: nm.x + nm.implicitWidth + 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; color: "#A9B0BF"
               text: win.fr ? "FRANCHISE" : win.bp ? "BE A PRO" : "ROSTERS" }
         Chevron { x: md.x + md.implicitWidth + 7; anchors.verticalCenter: parent.verticalCenter }
+        Rectangle { visible: Updates.state === "newer"; x: md.x + md.implicitWidth - 1; y: 17; width: 8; height: 8; radius: 4; color: "#3DDC7A" }      // a newer version was found
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#232936" }
         MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: tb.open = tb.open === "mode" ? "" : "mode" }
@@ -128,19 +129,19 @@ Item {
         x: tb.open === "club" ? Math.min(1920 - width - 10, right.x + club.x) : tb.open === "mode" ? 0 : tb.menuX(tb.open)
         y: 63; radius: 4; color: "#11141B"; border.color: "#394153"
         width: tb.open === "club" ? 470 : tb.open === "mode" ? 236 : 292
-        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? 3 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12)
+        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? 4 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12 + (tb.open === "mode" ? 11 : 0))
         HoverHandler { id: dropHover; onHoveredChanged: if (!hovered) closer.restart() }
         MouseArea { anchors.fill: parent }       // clicks between the rows stay here
         component Line: Item {
             id: ln
-            property string label; property string hint: ""; property bool on: false
+            property string label; property string hint: ""; property bool on: false; property bool stay: false
             signal clicked()
             width: drop.width; height: 42
             Rectangle { anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6; radius: 3; color: lma.containsMouse ? "#28303F" : "transparent" }
             Rectangle { visible: ln.on; x: 6; y: 8; width: 4; height: 26; color: tb.accent }
             Txt { x: 22; anchors.verticalCenter: parent.verticalCenter; text: ln.label; font.pixelSize: 19; font.weight: Font.DemiBold; color: ln.on || lma.containsMouse ? "white" : "#C6CBD6" }
             Txt { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; text: ln.hint; font.pixelSize: 13; color: "#6C7486" }
-            MouseArea { id: lma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ln.clicked(); tb.close() } }      // close last: closing destroys this line
+            MouseArea { id: lma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ln.clicked(); if (!ln.stay) tb.close() } }      // close last: closing destroys this line
         }
         Column {
             y: 6; visible: tb.open !== "club"
@@ -152,6 +153,9 @@ Item {
                 model: tb.open === "mode" ? [["franchise", "FRANCHISE"], ["rosters", "ROSTERS"], ["beapro", "BE A PRO"]] : []
                 Line { required property var modelData; label: modelData[1]; on: win.mode === modelData[0]; onClicked: win.setMode(modelData[0]) }
             }
+            Item { visible: tb.open === "mode"; width: 236; height: 11; Rectangle { x: 22; y: 5; width: 192; height: 1; color: "#394153" } }
+            Line { visible: tb.open === "mode"; width: 236; stay: Updates.state !== "newer"; on: Updates.state === "newer"
+                   label: Updates.label; hint: Updates.state === "newer" ? "›" : Updates.version; onClicked: Updates.press() }
         }
         Column {                                 // the franchise: name, GM, its settings, the game's state
             id: clubCol

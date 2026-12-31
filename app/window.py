@@ -32,6 +32,7 @@ from app.team_page import TeamBoard
 from app.talks_page import TalksBoard
 from app.rosters_page import RosterManagerBoard
 from app.trades_page import TradeBoard
+from app.updates_page import UpdateBoard
 from app.viewmode import ViewMode
 
 
@@ -107,6 +108,8 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(RosterManagerBoard, "Nhl27", 1, 0, "Rosters", roster_mgr)
     beapro = BeAProBoard(backend)              # the Be a Pro pages (BeAPro saves, read only)
     qmlRegisterSingletonInstance(BeAProBoard, "Nhl27", 1, 0, "BeAPro", beapro)
+    updates = UpdateBoard(backend)             # CHECK FOR UPDATES in the NHL27 menu
+    qmlRegisterSingletonInstance(UpdateBoard, "Nhl27", 1, 0, "Updates", updates)
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
@@ -151,6 +154,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         runner.seasons = seasons_board
         runner.view = view
         runner.beapro = beapro
+        runner.updates = updates
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)
         beapro.loadedChanged.connect(runner.maybe_start)

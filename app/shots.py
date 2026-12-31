@@ -1312,7 +1312,20 @@ class ShotRunner(QObject):
 
         def check(label, target):                                                          # a tile of SIM CHECK opens the page that settles it
             return [*key(Qt.Key.Key_7, "bsim"), (".s", lambda: click(label, ymin=200, ymax=330)), (".s", lambda: want("check " + label, page(), target))]
-        return [("bapclicks-home", lambda: want("opens on HOME", page(), "bhome")),
+        from app import updates_page as UP
+        up, opened, answers = self.updates, [], [{"state": "failed", "version": ""}, {"state": "current", "version": self.updates.version}, {"state": "newer", "version": "99.10.12"}]
+
+        def fake():                                                                        # no test goes online or opens a browser
+            UP.updates.check = lambda now: answers.pop(0)
+            UP.QDesktopServices = type("Opened", (), {"openUrl": staticmethod(lambda u: opened.append(u.toString()))})
+
+        def press(name, label, state, after):
+            return [(".u", lambda: click(label)), (name, lambda: want("update check " + state, (up.state, up.label), (state, after)))]
+        update = [(".u", fake), (".u", lambda: click("BE A PRO", ymax=60)), ("bapclicks-update-menu", lambda: want("nothing asked by itself", (up.state, len(answers)), ("", 3))),
+                  *press("bapclicks-update-failed", "CHECK FOR UPDATES", "failed", "TRY AGAIN"), *press("bapclicks-update-current", "TRY AGAIN", "current", "UP TO DATE"),
+                  *press("bapclicks-update-newer", "UP TO DATE", "newer", "GET VERSION 99.10.12"), (".u", lambda: click("GET VERSION 99.10.12")),
+                  (".u", lambda: want("opens the download page", opened, [UP.updates.page("99.10.12")])), (".u", lambda: move(at("CLOSEST TO +1")))]
+        return [("bapclicks-home", lambda: want("opens on HOME", page(), "bhome")), *update,
                 *link("SKILL POINTS", "bskill"), *link("LINE & GRADES", "bline"), *link("ALL RATINGS", "bpro"), *link("PLAN", "benergy"),
                 (".c", lambda: click(bp.home["next"][1]["label"], ymin=344)), (".c", lambda: want("a trait card", page(), "bskill")),
                 *key(Qt.Key.Key_6, "benergy"),

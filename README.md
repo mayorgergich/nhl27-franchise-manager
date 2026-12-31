@@ -126,7 +126,8 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
   **SAVES & BACKUPS** puts any backup back.
 - **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster is saved only while
   it is closed.
-- The app never goes online.
+- The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu. It then asks GitHub for the newest version
+  number and offers the download page. It sends nothing about you or your saves, and it installs nothing by itself.
 
 Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager` (Windows) or
 `~/.local/share/nhl27-franchise-manager` (Linux).
