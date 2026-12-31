@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 640" width="550" height="640" font-family="sans-serif" font-size="11"><rect width="550" height="640" fill="#fff"/>
+<rect x="20" y="20" width="510.0" height="600" fill="#eef4fb" stroke="#345" rx="30"/>
+<line x1="20" x2="530.0" y1="320" y2="320" stroke="#cc2222" stroke-width="2"/><text x="24" y="317" fill="#cc2222">red line</text>
+<line x1="20" x2="530.0" y1="470" y2="470" stroke="#2255cc" stroke-width="2"/><text x="24" y="467" fill="#2255cc">opp blue</text>
+<line x1="20" x2="530.0" y1="170" y2="170" stroke="#2255cc" stroke-width="2"/><text x="24" y="167" fill="#2255cc">own blue</text>
+<line x1="275.0" x2="275.0" y1="20" y2="620" stroke="#9ab" stroke-dasharray="4"/>
+<circle cx="245" cy="368" r="9" fill="#c33" stroke="#c33" stroke-width="2"/>
+<text x="257" y="372" fill="#123">F1 (middle)</text>
+<circle cx="275" cy="308" r="9" fill="none" stroke="#c33" stroke-width="2"/>
+<text x="287" y="312" fill="#123">F2 strong side at the red </text>
+<circle cx="250" cy="302" r="9" fill="#c33" stroke="#c33" stroke-width="2"/>
+<text x="262" y="306" fill="#123">F3 centre red line</text>
+<circle cx="377" cy="164" r="9" fill="#26a" stroke="#26a" stroke-width="2"/>
+<text x="389" y="168" fill="#123">D strong side (red line)</text>
+<circle cx="160" cy="200" r="9" fill="#26a" stroke="#26a" stroke-width="2"/>
+<text x="172" y="204" fill="#123">D weak side (red line)</text>
+<text x="24" y="634">1-2-2 Red  (feet; strong side right)</text></svg>

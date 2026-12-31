@@ -1,0 +1,1158 @@
+"""Test driver: renders the app's screens to pictures, checks their layout and clicks through them (`--shot`)."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QTimer
+
+from nhl27core import ratings as R
+
+
+class ShotRunner(QObject):
+    """Drives the window through the screens and saves window grabs (offscreen tests)."""
+
+    def _menu(self, key):
+        bar = self.win.findChild(QObject, "topBar")
+        bar.setProperty("open", key)
+
+    def _home_steps(self, nav):
+        """The redesigned Home: every tab, another day of scores, the menus."""
+        hb = getattr(self, "homeboard", None)
+        if hb is None:
+            return []
+        return [("home", lambda: nav("dashboard")),
+                ("home-goals-gaa", lambda: (hb.setTab("skaters", "goals"), hb.setTab("goalies", "gaa"), hb.setTab("news", "trades"))),
+                ("home-assists-wins", lambda: (hb.setTab("skaters", "assists"), hb.setTab("goalies", "wins"), hb.setTab("news", "signings"))),
+                ("home-moves-day-before", lambda: (hb.setTab("news", "moves"), hb.stepDay(-1))),
+                ("home-menu-team", lambda: (hb.setTab("skaters", "points"), hb.setTab("goalies", "sv_pct"),
+                                            hb.setTab("news", "injuries"), hb.stepDay(1), self._menu("team"))),
+                ("home-menu-club", lambda: self._menu("club")), ("home-menu-mode", lambda: self._menu("mode")),
+                (".home-menu-closed", lambda: self._menu(""))]
+
+    def _fogged(self, on):
+        """Fog of war on for the next steps, whatever the save's own setting is (display only)."""
+        from nhl27core import fog as FOG
+        vm = self.view
+        if on:
+            self._fog_was = (FOG.status, vm._game)
+            FOG.status = lambda fs: {"on": True, "show": {k: False for k in FOG.SHOW}}
+        vm._save = None
+        if on:
+            vm._ensure()
+            vm.setGame(True)
+        else:
+            FOG.status, vm._game = self._fog_was
+            vm._ensure()
+        vm.changed.emit()
+
+    def _player_steps(self, nav):
+        """The player page: every tab for your best player, then a goalie, a scouted player and the longest name."""
+        pb, b = getattr(self, "player", None), self.b
+        if pb is None:
+            return []
+        s, own = b.save, b.save.controlled_team()
+        mine = sorted((r for r in b.rows.values() if own is not None and r["team"] == own.name), key=lambda r: -r["ovr"])
+        sk = next((r for r in mine if r["kind"] == "skater"), None)
+        gk = next((r for r in b.rows.values() if r["kind"] == "goalie" and r["league"] == "NHL"), None)
+        them = next((r for r in sorted(b.rows.values(), key=lambda r: -r["ovr"])
+                     if r["league"] == "NHL" and (own is None or r["team"] != own.name)), None)
+        longest = max((r for r in b.rows.values() if r["league"] == "NHL"), key=lambda r: (len(r["last"]), len(r["name"])))
+        fogged = self._fogged
+        free = next((r for r in sorted(b.rows.values(), key=lambda r: -r["ovr"]) if not r["league"] and not r["rights"]), None)
+        tabs = ("ratings", "stats", "growth", "contract", "lines", "morale")
+
+        def show(r, tab="overview"):
+            return lambda: (pb.setTab(tab), b.showPlayer(r["rec"]))
+        steps = []
+        if sk:
+            def edit():
+                show(sk, "ratings")()
+                b.setRating(b.cardLayout["blocks"][0]["items"][0]["code"], 70)
+            steps += [("player-edited", edit), ("player-edited-overview", lambda: pb.setTab("overview")),
+                      (".player-reverted", lambda: b.revertPlayer(sk["rec"])), ("player", show(sk))] + [(f"player-{t}", (lambda t: lambda: pb.setTab(t))(t)) for t in tabs]
+        steps += [("player-goalie", show(gk)), ("player-goalie-ratings", lambda: pb.setTab("ratings")),
+                  ("player-goalie-stats", lambda: pb.setTab("stats")), ("player-goalie-lines", lambda: pb.setTab("lines")),
+                  ("player-other-club", show(them)), ("player-other-club-contract", lambda: pb.setTab("contract")),
+                  ("player-other-club-lines", lambda: pb.setTab("lines")),
+                  (".player-game-on", lambda: fogged(True)),
+                  ("player-game-overview", show(them)), ("player-game-ratings", lambda: pb.setTab("ratings")),
+                  ("player-game-growth", lambda: pb.setTab("growth")),
+                  ("player-longest-name", show(longest)), ("player-longest-lines", lambda: pb.setTab("lines")),
+                  ("player-game-stats", lambda: pb.setTab("stats")), ("player-game-contract", lambda: pb.setTab("contract")),
+                  (".player-game-off", lambda: fogged(False))]
+        if free:
+            steps += [("player-free-agent", show(free)), ("player-free-agent-contract", lambda: pb.setTab("contract")),
+                      ("player-free-agent-stats", lambda: pb.setTab("stats")), ("player-free-agent-lines", lambda: pb.setTab("lines"))]
+        return steps + [(".player-reset", lambda: pb.setTab("overview"))]
+
+    def _team_steps(self, nav):
+        """The team page: every tab and unit for the user's club, then the other clubs (each one's widest names)."""
+        tb = getattr(self, "team", None)
+        if tb is None or self.b.save.controlled_team() is None:
+            return []
+        from nhl27core import frontoffice as FO
+        s = self.b.save
+        own = s.controlled_team().row
+        other = next(t.row for t in s.teams[:32] if t.abbr == "NYR")
+        last = max((t for t in s.teams[:32] if t.row != own), key=lambda t: len(t.full_name)).row
+
+        def want(what, got, expected):
+            print(f"TEAM {'ok  ' if got == expected else 'FAIL'} {what}" + ("" if got == expected else f": {got!r}, expected {expected!r}"), flush=True)
+
+        def every():
+            """All clubs through all four tabs, their numbers against the League and Lines boards (a broken list prints
+            `team <name>: ...`)."""
+            n, recs, bad = 0, tb.h._records(), []
+            for t in s.teams[:tb._n()]:
+                tb.select(t.row)
+                r, stats = recs.get(t.row), {x["k"]: x["v"] for x in tb.hero["stats"]}
+                if r and r["gp"] and (stats["GOALS FOR"], stats["AGAINST"], tb.schedule["record"]) != \
+                        (str(r["gf"]), str(r["ga"]), f"{r['w']}-{r['l']}-{r['otl']}"):
+                    bad.append((t.abbr, "record"))
+                self.lines.setClub(t.full_name.upper())
+                chem = {x["line"]: str(x["chem"]) if x["full"] else "–" for x in self.lines._all_rows()}
+                for u in ("F", "D", "PP", "PK", "G"):
+                    tb.setUnit(u)
+                    n += len(tb.lines["rows"])
+                    if u != "G" and {x["line"]: x["chem"] for x in tb.lines["rows"]} != {k: v for k, v in chem.items() if k[:-1] == u}:
+                        bad.append((t.abbr, u))
+                for lg in ("RIGHTS", "AHL", "NHL"):
+                    tb.setLeague(lg)
+                    n += sum(len(tb.roster[k]) for k in ("forwards", "defense", "goalies"))
+                if sum(len(tb.roster[k]) for k in ("forwards", "defense", "goalies")) != sum(p.team_row == t.row for p in s.players):
+                    bad.append((t.abbr, "roster"))
+                if len(tb.hero["rings"]) != 3 or len(tb.hero["facts"]) != 6:
+                    bad.append((t.abbr, "banner"))
+                n += len(tb.scorers["rows"]) + len(tb.last["rows"]) + len(tb.next) + len(tb.prospects) + len(tb.picks)
+            self.lines.mine()
+            want("every club against the League and Lines pages", bad, [])
+            want("no broken list", sorted(k for d in (tb._per_save, tb._cache) for k, v in d.items() if v is None), [])
+            year = str(tb._next_draft())
+            count = sum(len(tb._picks(int(year))) for t in s.teams[:tb._n()] if tb.select(t.row) is None)
+            want("every pick of the next draft has one owner", count, FO.draft_size(s))
+            print(f"team page: {tb._n()} clubs, {n} rows", flush=True)
+            tb.setUnit("F")
+            tb.select(own)
+
+        def scouted():
+            """Fog of war: another club's overalls are the scouts' and its morale is hidden; your own stay exact."""
+            rows = self.b.rows
+            shown = [x for k in ("forwards", "defense", "goalies") for x in tb.roster[k]]
+            want("fog: the scouts' overalls", [x["ovr"] for x in shown], [rows[x["rec"]]["ovrShown"] for x in shown])
+            want("fog: marked as scouted", all(rows[x["rec"]]["gv"] for x in shown), True)
+            want("fog: morale hidden", [x["k"] for x in tb.hero["stats"] if x["k"] == "MORALE"], [])
+            tb.select(own)
+            want("fog: your own morale", [x["k"] for x in tb.hero["stats"] if x["k"] == "MORALE"], ["MORALE"])
+            tb.select(last)
+        return [("team", lambda: (tb.select(own), tb.setTab("overview"), tb.setUnit("F"), nav("team"))),
+                ("team-defense", lambda: tb.setUnit("D")), ("team-power-play", lambda: tb.setUnit("PP")),
+                ("team-penalty-kill", lambda: tb.setUnit("PK")), ("team-goalies", lambda: tb.setUnit("G")),
+                ("team-roster", lambda: (tb.setUnit("F"), tb.setLeague("NHL"), tb.setTab("roster"))),
+                ("team-roster-ahl", lambda: tb.setLeague("AHL")),
+                ("team-schedule", lambda: (tb.setLeague("NHL"), tb.setTab("schedule"))),
+                ("team-prospects", lambda: tb.setTab("prospects")),
+                ("team-rangers", lambda: (tb.select(other), tb.setTab("overview"))),
+                ("team-longest-club", lambda: tb.select(last)),
+                ("team-longest-prospects", lambda: tb.setTab("prospects")),
+                ("team-longest-roster", lambda: tb.setTab("roster")),
+                ("team-longest-schedule", lambda: tb.setTab("schedule")),
+                ("team-scouted", lambda: (tb.setTab("roster"), self._fogged(True))), ("team-scouted-check", scouted),
+                ("team-scouted-lines", lambda: tb.setTab("overview")),
+                ("team-scouted-prospects", lambda: tb.setTab("prospects")), (".team-fog-off", lambda: self._fogged(False)),
+                (".team-every-club", lambda: (tb.setTab("overview"), every()))]
+
+    def _mouse(self):
+        """(at, move, click, want): find a text on screen, point at it, click it with a real mouse, print the check."""
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        w = self.win
+
+        def items(root):
+            for c in root.childItems():
+                if c.isVisible():
+                    yield c
+                    yield from items(c)
+
+        def at(text, nth=0, inside=None, ymin=0, ymax=1e9, xmin=0):
+            """The window point of the nth visible text item that reads `text`, top to bottom."""
+            found = []
+            for it in items(inside or w.contentItem()):
+                if str(it.property("text") or "") == text and it.width() > 0:
+                    c = it.mapToScene(it.boundingRect().center())
+                    if ymin <= c.y() / self.k() <= ymax and c.x() / self.k() >= xmin:
+                        found.append((round(c.y()), round(c.x())))
+            if len(found) <= nth:
+                raise AssertionError(f"no {text!r} on screen (page {w.property('page')})")
+            y, x = sorted(found)[nth]
+            return QPoint(x, y)
+
+        def move(pt):
+            QTest.mouseMove(w, pt - QPoint(3, 0))
+            QTest.mouseMove(w, pt)
+
+        def click(*a, **kw):
+            pt = at(*a, **kw)
+            move(pt)
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pt)
+
+        def want(what, got, expected):
+            ok = got == expected
+            print(f"CLICK {'ok  ' if ok else 'FAIL'} {what}: {got!r}" + ("" if ok else f", expected {expected!r}"), flush=True)
+        return at, move, click, want
+
+    def _click_steps(self, nav):
+        """The menu, Home and the player page driven with a real mouse: every click is checked for where it leads."""
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        w, bar = self.win, self.win.findChild(QObject, "topBar")
+        at, move, click, want = self._mouse()
+
+        def page():
+            return w.property("page")
+        pb, hb, tb, b = self.player, self.homeboard, self.team, self.b
+        keep = {}
+
+        def strip(n, press=True):
+            """The nth club of the team page's strip: point at it, or click it."""
+            h = w.height() / self.k() - 64
+            pt = QPoint(round(27 * self.k()), round((64 + (n + 0.5) * h / len(tb.info["clubs"])) * self.k()))
+            move(pt)
+            if press:
+                QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pt)
+
+        def first(rows):
+            return next(r for r in rows if r.get("rec", -1) >= 0)
+        return [
+            (".home", lambda: nav("dashboard")),
+            (".rest", lambda: QTest.mouseMove(w, QPoint(600, 700))),
+            (".a", lambda: want("nothing open at rest", bar.property("open"), "")),
+            (".b", lambda: move(at("TEAM", ymax=60))), ("clicks-team-open", lambda: want("hover TEAM", bar.property("open"), "team")),
+            (".c", lambda: click("LINES", ymin=64, ymax=700)), (".d", lambda: want("TEAM > LINES", (page(), bar.property("open")), ("lines", ""))),
+            (".e", lambda: click("STAFF", ymax=110, ymin=64)), (".f", lambda: want("tab row STAFF", page(), "staff")),
+            (".g", lambda: click("LEAGUE", ymax=60)), (".h", lambda: want("click LEAGUE", page(), "league")),
+            (".h2", lambda: QTest.mouseMove(w, QPoint(900, 900))), (".h3", lambda: None),
+            (".i", lambda: want("list closes when the mouse leaves", bar.property("open"), "")),
+            (".j", lambda: click("INJURIES", ymax=110, ymin=64)), (".k", lambda: want("tab row INJURIES", self.league.info["tab"], "injuries")),
+            (".l", lambda: click("HOME", ymax=60)), (".m", lambda: want("click HOME", page(), "dashboard")),
+            (".n", lambda: click("GOALS", ymin=140)), (".o", lambda: want("leaders tab GOALS", hb.info["skaters"], "goals")),
+            (".p", lambda: (keep.update(r=first(hb.skaters["rows"])), click(keep["r"]["name"], xmin=40, ymin=140))),
+            ("clicks-player", lambda: want("click a leader", (page(), pb.info["rec"]), ("player", keep["r"]["rec"]))),
+            (".q", lambda: click("RATINGS", ymin=350, ymax=410)), (".r", lambda: want("player tab RATINGS", pb.info["tab"], "ratings")),
+            (".s", lambda: (keep.update(was=pb.info["rec"], n=pb.info["next"]), click("›" if keep["n"] else "‹", ymin=350, ymax=410))),
+            (".t", lambda: want("the arrow goes to another player", pb.info["rec"] != keep["was"], True)),
+            (".u", lambda: click("ALL PLAYERS", ymin=350, ymax=410)), (".v", lambda: want("ALL PLAYERS", page(), "players")),
+            (".w", lambda: click("PLAYER PAGE  ›")), (".x", lambda: want("back to the player page", page(), "player")),
+            (".y", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".z", lambda: want("Esc goes back", page(), "players")),
+            (".za", lambda: (nav("team"), tb.setTab("overview"))), (".zb", lambda: click("GOALIES", ymin=430, ymax=470)),
+            (".zc", lambda: want("line tab GOALIES", next(t["key"] for t in tb.lines["tabs"] if t["on"]), "G")),
+            (".zd", lambda: (keep.update(p=tb.scorers["rows"][0]), click(keep["p"]["name"], xmin=1400, ymin=430))),
+            (".ze", lambda: want("a scorer opens his page", (page(), pb.info["rec"]), ("player", keep["p"]["rec"]))),
+            (".zf", lambda: (keep.update(own=tb._row), tb.select((tb._row + 1) % 32), click(pb.info["team"], ymin=240, ymax=300))),
+            (".zg", lambda: want("his club opens the team page", (page(), tb._row), ("team", pb.info["club"]))),
+            (".zh", lambda: click("ROSTER", ymin=316, ymax=370)), (".zi", lambda: want("team tab ROSTER", tb.info["tab"], "roster")),
+            (".zj0", lambda: strip(2, press=False)), ("clicks-strip-tip", lambda: None), (".zj", lambda: strip(5)), (".zk", lambda: want("the club strip", tb._row, tb.info["clubs"][5]["row"])),
+            (".zl", lambda: click("YOUR CLUB  ›", ymin=316, ymax=370)), ("clicks-team", lambda: want("YOUR CLUB", tb._row, tb.info["own"])),
+            (".zm", lambda: click("STAFF  ›", ymin=316, ymax=370)), (".zn", lambda: want("STAFF from the team page", page(), "staff")),
+            (".zo", lambda: (self.league.setTab("standings"), nav("league"))), (".zp", lambda: None),
+            (".zq", lambda: click("BOSTON BRUINS", ymin=150)), (".zr", lambda: want("a club of the standings", (page(), tb.info["name"]), ("team", "BOSTON BRUINS"))),
+            (".aa", lambda: nav("dashboard")),
+            (".ab", lambda: (keep.update(a=hb.alerts[0]), click(keep["a"]["name"], ymin=500))),
+            (".ac", lambda: want("click an alert", page(), keep["a"]["page"] or "player")),
+            (".ad", lambda: (nav("dashboard"), self._menu("club"))), (".ae", lambda: click("SWITCH FRANCHISE")), (".ae2", lambda: None),
+            (".af", lambda: want("SWITCH FRANCHISE", page(), "picker")),
+            (".ag", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".ah", lambda: want("Esc leaves the picker", page(), "dashboard")),
+            (".ai", lambda: click("FRANCHISE", ymax=60)), (".aj", lambda: want("the mode list opens", bar.property("open"), "mode")),
+            (".ak", lambda: click("ROSTERS", ymin=64, ymax=220)), ("clicks-rosters", lambda: want("ROSTERS mode", (w.property("mode"), page()), ("rosters", "rlibrary"))),
+            (".al", lambda: (click("ROSTERS", ymax=60))), (".am", lambda: click("FRANCHISE", ymin=64, ymax=220)),
+            (".an", lambda: want("back to FRANCHISE", (w.property("mode"), page()), ("franchise", "dashboard")))]
+
+    def k(self):
+        return self.win.width() / 1920
+
+    def _league_steps(self, nav):
+        lb = getattr(self, "league", None)
+        if lb is None:
+            return []
+        return [("league", lambda: (lb.setTab("standings"), nav("league"))),
+                ("league-ahl", lambda: lb.setLeague("ahl")),
+                ("league-leaders", lambda: (lb.setLeague("nhl"), lb.setTab("leaders"))),
+                ("league-transactions", lambda: lb.setTab("transactions")),
+                ("league-trades-only", lambda: lb.setTx("trades")),
+                ("league-injuries", lambda: (lb.setTx("all"), lb.setTab("injuries"))),
+                ("league-injuries-mine", lambda: lb.setInj("mine")),
+                (".league-reset", lambda: (lb.setInj("all"), lb.setTab("standings")))]
+
+    def _awards_steps(self, nav):
+        ab, lb = getattr(self, "awards", None), getattr(self, "league", None)
+        if ab is None:
+            return []
+        return [("awards", lambda: (lb.setTab("awards"), nav("league")) if lb is not None else nav("awards")),
+                ("awards-calder", lambda: ab.setAward("calder")),
+                ("awards-presidents", lambda: ab.setAward("presidents")),
+                ("awards-selke", lambda: ab.setAward("selke")),
+                ("awards-winners", lambda: ab.setTab("winners")),
+                (".awards-reset", lambda: (ab.setTab("races"), ab.setAward("hart")))]
+
+    def _rules_steps(self, nav):
+        rb = getattr(self, "rules", None)
+        if rb is None:
+            return []
+        return [("rules", lambda: nav("rules")),
+                ("rules-preview-floor", lambda: rb.usePreset("MY ORGANISATION: FLOOR AT 70")),
+                ("rules-preview-cap", lambda: rb.usePreset("CAP EVERY PLAYER AT 95")),
+                ("rules-raise-prospects", lambda: rb.usePreset("MY PROSPECTS 22 AND UNDER: +3")),
+                (".rules-reset", lambda: rb.setScope("MY ORGANISATION"))]
+
+    def _event_steps(self, nav):
+        eb = getattr(self, "events", None)
+        if eb is None:
+            return []
+        wait = (".event-wait", lambda: None)
+        return [("event-deadline", lambda: (nav("dashboard"), eb.preview("deadline"))),
+                ("event-freeagency", lambda: eb.preview("freeagency")), wait, wait,
+                ("event-draft", lambda: eb.preview("draft")),
+                (".event-close", lambda: eb.close())]
+
+    def _identity_steps(self, nav):
+        b = self.b
+
+        def preview():
+            self.win.setProperty("identityRec", -1)
+            b.txIdentity({"rec": b._sel, "edit": {"jersey": 98, "born": "1998-08-10"}})
+        return [("identity-editor", lambda: (nav("players"), self.win.setProperty("identityRec", b._sel))),
+                ("identity-preview", preview),
+                (".identity-close", lambda: b.txClose())]
+
+    def _expansion_steps(self, nav):
+        xb = getattr(self, "expansion", None)
+        if xb is None:
+            return []
+        return [("expansion", lambda: nav("expansion")),
+                ("expansion-exposed", lambda: xb.setSide("exposed")),
+                ("expansion-other-club", lambda: (xb.setSide("all"), xb.setClub("SEA"))),
+                (".expansion-reset", lambda: xb.mine())]
+
+    def _owner_steps(self, nav):
+        if getattr(self, "owner", None) is None:
+            return []
+        return [("owner", lambda: nav("owner"))]
+
+    def _staff_steps(self, nav):
+        sb = getattr(self, "staff", None)
+        if sb is None:
+            return []
+        return [("staff", lambda: nav("staff")),
+                ("staff-second-coach", lambda: sb.select(1)),
+                ("staff-affiliate", lambda: sb.setScope("aff")),
+                ("staff-free-agents", lambda: sb.setTab("market")),
+                (".staff-reset", lambda: (sb.setTab("staff"), sb.setScope("club"), sb.select(0)))]
+
+    def _settings_steps(self, nav):
+        """The header settings strip and the page flag with the save at values nobody has proven (display only)."""
+        from nhl27core import gamesettings as GS
+        b = self.b
+        keep = {}
+
+        def unproven():
+            keep["values"] = GS.values
+            real = GS.values(b.save)
+            GS.values = lambda fs: {**real, 220: 2, 78: 0, 80: 85, 432: 2, 433: 0}
+            b._gs_for = None
+            b.headerChanged.emit()
+            nav("trades")
+
+        def reset():
+            GS.values = keep.pop("values", GS.values)
+            b._gs_for = None
+            b.headerChanged.emit()
+            nav("dashboard")
+        return [("settings-unproven-trades", unproven),
+                ("settings-unproven-roster", lambda: nav("roster")),
+                ("settings-unproven-draft", lambda: nav("draft")),
+                (".settings-reset", reset)]
+
+    def __init__(self, app, win, backend, out: Path, script: str, delay: int, check_layout: bool = False, part=""):
+        super().__init__()
+        self.app, self.win, self.b, self.out, self.delay = app, win, backend, out, delay
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.started = False
+        self.script = script
+        self._first_sel = ""
+        self.check_layout = check_layout
+        self.problems = 0
+        if check_layout:
+            (self.out / "layout.txt").write_text("", encoding="utf-8")
+        b = backend
+        nav = backend.navigate.emit
+
+        def edit():
+            # example edit: Suzuki Passing 97 + Poise 93, Dach Speed 94 (on the copy's draft)
+            s = b.save
+            for name, changes in (("Nick Suzuki", {"oRUd": 97, "fRaZ": 93}), ("Kirby Dach", {"bEdA": 94})):
+                p = next((p for p in s.players if p.name == name and p.league == "NHL"), None)
+                if p:
+                    for code, v in changes.items():
+                        b._set_rating(p.rec, code, v)
+            suz = next((p for p in s.players if p.name == "Nick Suzuki" and p.league == "NHL"), None)
+            if suz:
+                b.editPlayer(suz.rec)
+
+        tour = [("dashboard", lambda: nav("dashboard")),
+                ("players", lambda: nav("players")),
+                ("players-edited", edit),
+                ("players-goalies", lambda: b.setFilter("pos", "GOALIES")),
+                ("teams", lambda: (b.setFilter("pos", "SKATERS"), nav("teams"))),
+                ("review", lambda: nav("review")),
+                ("apply-dialog", lambda: b.prepareApply()),
+                ("saves", lambda: (b.closeApply(), nav("saves"))),
+                ("dashboard-edited", lambda: nav("dashboard"))]
+        rail = ["dashboard", "players", "teams", "roster", "morale", "lines", "staff", "owner", "talks", "calendar",
+                "draft", "contracts", "trades", "freeagents", "rules", "league", "expansion", "review", "saves"]
+        pages_script = [(pg, (lambda pg=pg: nav(pg))) for pg in rail]      # one shot per franchise page
+        pages_script += [("talks-players", lambda: (self.talks.setTab("players"), nav("talks"))),
+                         ("talks-coach", lambda: self.talks.setTab("coach")),
+                         (".talks-reset", lambda: self.talks.setTab("tactics")),
+                         ("league-again", lambda: nav("league"))]             # the League page loads in the background
+        apply_script = [("before", edit),
+                        ("review", lambda: nav("review")),
+                        ("dialog", lambda: b.prepareApply()),
+                        ("applying", lambda: b.applyChanges("inplace")),
+                        ("applied", lambda: None),
+                        ("dashboard-after", lambda: (b.closeApply(), nav("dashboard"))),
+                        ("saves-after", lambda: nav("saves"))]
+        def show_locked():
+            mine = b._team.name if b._team else None
+            recs = [r for r, why in b.problem.items() if why and b.rows[r]["team"] == mine] or \
+                   [r for r, why in b.problem.items() if why]
+            if recs:
+                b.editPlayer(max(recs, key=lambda r: b.rows[r]["ovr"]))
+        locked = [("dashboard", lambda: nav("dashboard")), ("players-locked", show_locked)]
+
+        def prog_edit():
+            # testing mode: +5 on the controlled team's rating with the most growth still to come (a copy only)
+            b.setEditMode("progression")
+            s = b.save
+            mine = b._team.name if b._team else None
+            best = None                      # biggest growth still to come (projected - live) on the team
+            for p in s.players:
+                if p.team != mine or not s.split(p, True):
+                    continue
+                live, proj = s.copy_ratings(p, "live", True), s.copy_ratings(p, "proj", True)
+                for c in live:
+                    if live[c] <= 94 and (best is None or proj[c] - live[c] > best[0]):
+                        best = (proj[c] - live[c], p, c, live[c])
+            if best:
+                _, p, code, v = best
+                b._set_rating(p.rec, code, v + 5)
+                b.editPlayer(p.rec)
+        progression = [("players-locked-current-mode", show_locked),
+                       ("players-progression-edit", prog_edit),
+                       ("review", lambda: nav("review")),
+                       ("dialog", lambda: b.prepareApply()),
+                       ("applying", lambda: b.applyChanges("newslot")),
+                       ("applied", lambda: None),
+                       ("saves-after", lambda: (b.closeApply(), nav("saves")))]
+        def proj_edit():
+            # projection editing on a copy: a keep-progress rating edit + a set growth target on the controlled
+            # team's youngest skater with room to grow, and a goalie's potential label + confidence
+            s = b.save
+            mine = b._team.name if b._team else None
+            sk = sorted((p for p in s.players if p.team == mine and p.kind == "skater" and p.ptype in R.PARAMS
+                         and s.projected_overall(p) <= 92), key=lambda p: (p.age(s.date) or 99, p.rec))
+            g = next(p for p in s.players if p.team == mine and p.kind == "goalie")
+            if sk:
+                p = sk[0]
+                live = s.copy_ratings(p, "live", True)
+                code = max((c for c in R.inputs("skater") if live[c] <= 95),
+                           key=lambda c: dict(R.levers(p.kind, p.ptype, live, top=30)).get(c, 0))
+                b._set_rating(p.rec, code, live[code] + 2)
+                b.editPlayer(p.rec)
+                gr = b._card_values.get("growth") or {}
+                b._set_extra(p.rec, "@target", min(99, gr.get("target", 0) + 2))
+            b._set_extra(g.rec, "@tier", (s.extra_value(g, "@tier") + 1) % 10)
+            b._set_extra(g.rec, "@acc", (s.extra_value(g, "@acc") + 1) % 6)
+            if sk:
+                b.editPlayer(sk[0].rec)
+        projection = [("players-projection-edit", proj_edit),
+                      ("review", lambda: nav("review")),
+                      ("dialog", lambda: b.prepareApply()),
+                      ("applying", lambda: b.applyChanges("newslot")),
+                      ("applied", lambda: None),
+                      ("saves-after", lambda: (b.closeApply(), nav("saves")))]
+        # the layout script needs the loaded save: built in maybe_start
+        def dr():
+            return getattr(self, "draft", None)
+        draft = [(".draft-open", lambda: nav("draft")), (".draft-wait", lambda: None),   # the board builds in ~5 s
+                 (".draft-wait2", lambda: None), (".draft-wait3", lambda: None),
+                 ("draft", lambda: None),
+                 ("draft-steals", lambda: dr().setFocus("steals")),
+                 ("draft-next", lambda: dr().setFocus("next")),
+                 ("draft-card", lambda: (dr().setFocus("all"), dr().select(dr()._rows[3]["rec"]) if dr()._rows else None)),
+                 ("draft-goalies", lambda: dr().setGroup("G")),
+                 ("draft-sort-steal", lambda: (dr().setGroup("ALL"), dr().sortBy("steal"))),
+                 ("draft-lottery", lambda: dr().setSide("lottery")),
+                 (".draft-plan", lambda: dr().setSide("plan"))]
+        def free_edit():
+            # +1 Speed on two players of the controlled team the edit mode allows (no lock warnings)
+            mine = b._team.name if b._team else None
+            recs = [r for r, row in b.rows.items() if row["team"] == mine and not b.problem.get(r)][:2]
+            for r in recs:
+                b._set_rating(r, "bEdA", min(99, b.base_r[r]["bEdA"] + 1), quiet=True)
+            b.headerChanged.emit()
+            if recs:
+                b.editPlayer(recs[0])
+
+        def pick_state(state):
+            def go():
+                e = next((x for x in self._picker_entries() if x.get("state") == state), None)
+                if e:
+                    b.selectPick(e["slot"])
+            return go
+        picker = [("picker", lambda: None),
+                  ("picker-next", lambda: b.movePick(1)),
+                  ("picker-reused", pick_state("new")),
+                  ("picker-pool", lambda: (b.togglePickerPool(), b.selectPick(b._picker["pool"][0]["slot"])
+                                           if b._picker.get("pool") else None)),
+                  (".pick", lambda: b.pickFranchise(self._first_sel)),
+                  ("dashboard-after-pick", lambda: None),
+                  ("players-edited", free_edit),
+                  ("picker-switch", lambda: b.showPicker()),
+                  ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
+        self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
+                      "draft": draft, "picker": picker, "layout": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None}[script]
+        self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
+            (lambda: self._settings_steps(nav)) if script == "settings" else \
+            (lambda: self._staff_steps(nav)) if script == "staff" else \
+            (lambda: self._owner_steps(nav)) if script == "owner" else \
+            (lambda: self._awards_steps(nav)) if script == "awards" else \
+            (lambda: self._expansion_steps(nav)) if script == "expansion" else \
+            (lambda: self._event_steps(nav)) if script == "events" else \
+            (lambda: self._rules_steps(nav)) if script == "rules" else \
+            (lambda: self._league_steps(nav)) if script == "league" else \
+            (lambda: self._identity_steps(nav)) if script == "identity" else \
+            (lambda: self._lines_steps(nav)) if script == "lines" else \
+            (lambda: self._home_steps(nav)) if script == "home" else \
+            (lambda: self._player_steps(nav)) if script == "player" else \
+            (lambda: self._team_steps(nav)) if script == "team" else \
+            (lambda: self._click_steps(nav)) if script == "clicks" else None
+        self.i = 0
+        self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
+
+    def _in_part(self, i) -> bool:
+        k, n = self.part
+        size = -(-len(self.steps) // n)
+        return (k - 1) * size <= i < k * size
+
+    def _lines_steps(self, nav):
+        """The Lines page: club, unit groups, best lines, scheme fit, strategy."""
+        steps = []
+        lb = getattr(self, "lines", None)                     # lines & chemistry
+        if lb is not None:
+            def lines_club(word):
+                return lambda: lb.setClub(next(n for n in lb.info["clubs"] if word in n))
+            steps += [("lines", lambda: nav("lines")),
+                      ("lines-chicago", lines_club("CHICAGO")),
+                      ("lines-longest-club", lambda: lb.setClub(max(lb.info["clubs"], key=len))),
+                      ("lines-edmonton", lines_club("EDMONTON")),
+                      (".lines-mine", lambda: lb.mine()),
+                      ("lines-defense", lambda: lb.setGroup("def")),
+                      ("lines-pp", lambda: lb.setGroup("pp")),
+                      ("lines-pk", lambda: lb.setGroup("pk")),
+                      (".lines-fwd", lambda: lb.setGroup("fwd")),
+                      ("lines-best-tiers", lambda: (lb.setOptMode("tiers"), lb.setView("best"), lb.optimizeNow())),
+                      ("lines-best-slots", lambda: (lb.setOptMode("slots"), lb.optimizeNow())),
+                      ("lines-best-open", lambda: (lb.setOptMode("open"), lb.optimizeNow())),
+                      ("lines-best-pp", lambda: lb.setGroup("pp")),
+                      ("lines-best-def", lambda: lb.setGroup("def")),
+                      (".lines-best-fwd", lambda: lb.setGroup("fwd")),
+                      ("lines-best-chicago", lambda: (lines_club("CHICAGO")(), lb.optimizeNow())),
+                      (".lines-best-off", lambda: (lb.mine(), lb.setView("set"), lb.setOptMode("tiers"))),
+                      ("lines-scheme", lambda: lb.setTab("scheme")),
+                      ("lines-scheme-chicago", lines_club("CHICAGO")),
+                      ("lines-scheme-longest-club", lambda: lb.setClub(max(lb.info["clubs"], key=len))),
+                      (".lines-scheme-off", lambda: (lb.mine(), lb.setTab("lines"))),
+                      ("lines-strategy", lambda: lb.setTab("strategy")),
+                      ("lines-strategy-boston", lines_club("BOSTON")),
+                      ("lines-strategy-longest-club", lambda: lb.setClub(max(lb.info["clubs"], key=len))),
+                      (".lines-strategy-off", lambda: (lb.mine(), lb.setTab("lines")))]
+        return steps
+
+    def _layout_script(self, nav, edit, show_locked):
+        """States that stress the layout: longest names, two-digit ranks, every club, long filters, many edits,
+        conflicts, notices, toasts, every apply-dialog state. Steps named with a leading '.' are checked, not shot."""
+        b = self.b
+        s = b.save
+        vw = getattr(self, "view", None)                      # the manager-wide view
+        nhl = [p for p in s.players if p.league == "NHL"]
+        longest = max(nhl, key=lambda p: len(p.name))
+        goalies = [p for p in s.players if p.kind == "goalie"]
+        longest_g = max(goalies, key=lambda p: len(p.name))
+        approx = next((p for p in s.players if p.kind == "skater" and p.ptype == 3 and not b.problem.get(p.rec)),
+                      next((p for p in s.players if p.kind == "skater" and p.ptype == 3), None))
+        teams = sorted(s.teams, key=lambda t: -len(t.name))
+
+        def every_team(league):
+            def go():
+                b.setTeamsLeague(league)
+                nav("teams")
+            out = [(f"teams-{league.lower()}", go)]
+            for t in [t for t in s.teams if t.league == league]:
+                out.append((f".team-{t.abbr or t.row}", lambda t=t: b.selectTeam(t.row)))
+            return out
+
+        def many_edits():
+            mine = b._team.name if b._team else None
+            done = 0
+            for p in sorted((p for p in s.players if p.team == mine), key=lambda p: -len(p.name)):
+                if b.problem.get(p.rec):
+                    continue
+                cur = s.get_ratings(p)
+                for code in list(cur)[:9 if done == 0 else 3]:
+                    b._set_rating(p.rec, code, max(1, min(99, cur[code] + (3 if cur[code] < 90 else -3))), quiet=True)
+                done += 1
+                if done >= 9:
+                    break
+            nav("review")
+
+        def conflicts():
+            rec = next(r for r, c in b.draft.changes.items() if c.get("ratings"))
+            c = b.draft.changes[rec]
+            code = next(iter(c["ratings"]))
+            name = max((p.name for p in nhl), key=len)
+            b.conflicts = [{"rec": rec, "name": name, "code": code, "label": "Defensive Awareness", "from": 88,
+                            "to": 93, "game": 90, "kind": "changed"},
+                           {"rec": rec, "name": name, "code": None, "kind": "missing"}] * 3
+            b.reviewChanged.emit()
+
+        def clear_conflicts():
+            b.conflicts = []
+            b.reviewChanged.emit()
+
+        def long_team_filter():
+            b.setFilter("league", teams[0].league)
+            b.setFilter("team", teams[0].name)
+            b.setFilter("type", max(b._get_filters()["options"]["type"], key=len))
+            b.setFilter("age", max(b._get_filters()["options"]["age"], key=len))
+            nav("players")
+
+        def search():
+            b.clearFilters()
+            b.setFilter("search", longest.last[:4])
+
+        def notices():
+            b._notices = ["the game saved this franchise while the manager was open: reloaded, your 12 pending "
+                          "changes were kept and checked again",
+                          "a half-finished apply from 2026-11-12 14:03 was completed (journal recovered)"]
+            b.savesChanged.emit()
+            nav("saves")
+
+        def toasts():
+            for k in ("ok", "warn", "error"):
+                b.toast.emit("applied 27 changes to Franchise Mode 9 (BeAGM8): backup verified, new file read back "
+                             "and verified, every record consistent", k)
+
+        from nhl27core import emulator as E
+        real_lock = b.folder.lock
+        long_cwd = Path.home() / "Games/a rather long folder name for a test/another long one/PPSA34063-copy"
+
+        def fake_lock(blocked):
+            def go():
+                emus = [E.Emulator(400000 + i, Path.home() / "Games/Faceoff/builds/test/kyty_emulator",
+                                   long_cwd) for i in range(2)]
+                st = E.LockState(True, emus[0], emus[1:], []) if blocked else E.LockState(False, None, emus, [])
+                b.folder.lock = lambda: st
+                b._poll()
+                b.headerChanged.emit()
+                b.reviewChanged.emit()
+                nav("review")
+            return go
+
+        def real_lock_back():
+            b.folder.lock = real_lock
+            b._poll()
+            b.headerChanged.emit()
+            b.reviewChanged.emit()
+
+        steps = [("dashboard", lambda: nav("dashboard")),
+                 ("players", lambda: nav("players")),
+                 ("players-longest-name", lambda: b.editPlayer(longest.rec)),
+                 ("players-goalie-longest", lambda: (b.setFilter("pos", "GOALIES"), b.editPlayer(longest_g.rec))),
+                 ("players-locked", lambda: (b.clearFilters(), show_locked())),
+                 ("players-edited", edit),
+                 ("players-by-trade-value", lambda: b.sortBy("tv")),
+                 ("players-smart-hot", lambda: b.setFilter("smart", "HOT")),
+                 ("players-smart-block", lambda: b.setFilter("smart", "ON AN AI BLOCK")),
+                 ("players-smart-callup", lambda: b.setFilter("smart", "READY FOR CALL-UP")),
+                 ("players-fit-poor-cold", lambda: (b.clearFilters(), b.setFilter("smart", "COLD"), b.setFilter("fit", "POOR"))),
+                 ("players-fit-good-by-fit", lambda: (b.clearFilters(), b.setFilter("league", "NHL"), b.setFilter("fit", "GOOD"),
+                                                      b.sortBy("fit"))),
+                 ("players-smart-cleared", lambda: b.clearFilters())]
+        if approx:
+            steps.append(("players-approx-type-edited", lambda: (b._set_rating(approx.rec, next(iter(s.get_ratings(approx))),
+                          min(99, s.get_ratings(approx)[next(iter(s.get_ratings(approx)))] + 1)), b.editPlayer(approx.rec))))
+        steps += [("players-long-filters", long_team_filter),
+                  ("players-search", search),
+                  # the list's column views (OVERVIEW is the default every other state uses)
+                  ("players-view-ratings", lambda: (b.clearFilters(), nav("players"), b.setFilter("preset", "ratings"))),
+                  ("players-view-ratings-goalies", lambda: b.setFilter("pos", "GOALIES")),
+                  ("players-view-contract", lambda: (b.setFilter("pos", "SKATERS"), b.setFilter("preset", "contract"))),
+                  ("players-view-development", lambda: b.setFilter("preset", "development")),
+                  ("players-view-overview", lambda: b.setFilter("preset", "overview"))]
+        other = next((t for t in s.teams if t.league == "NHL" and (b._team is None or t.row != b._team.row)), None)
+        if vw is not None and other is not None:     # another club as the scouts see it, then true
+            steps += [("players-game-other-club", lambda: (vw.setGame(True), b.clearFilters(), b.setFilter("league", "NHL"),
+                                                           b.setFilter("team", other.name), nav("players"))),
+                      ("players-game-ratings", lambda: b.setFilter("preset", "ratings")),
+                      ("players-game-goalies", lambda: b.setFilter("pos", "GOALIES")),
+                      ("players-game-development", lambda: (b.setFilter("pos", "SKATERS"), b.setFilter("preset", "development"))),
+                      ("players-game-by-value", lambda: (b.setFilter("preset", "overview"), b.sortBy("tv"))),
+                      ("teams-game-other-club", lambda: (b.setTeamsLeague("NHL"), b.selectTeam(other.row), nav("teams"))),
+                      ("players-true-other-club", lambda: (vw.setGame(False), nav("players"))),
+                      (".players-game-again", lambda: (vw.setGame(True), b.clearFilters()))]
+
+        def rights(page):
+            """An unsigned rights player (RFA first) on his club: Players filtered to it, or its Teams roster."""
+            def go():
+                rs = sorted((r for r in b.rows.values() if r.get("rights")), key=lambda r: (r["rights"] != "RFA", -r["ovr"]))
+                if not rs:
+                    return
+                club = next(t for t in s.teams if t.name == rs[0]["rightsTeam"])
+                if page == "players":
+                    b.clearFilters()
+                    b.setFilter("league", club.league)
+                    b.setFilter("team", club.name)
+                    nav("players")
+                    b.editPlayer(rs[0]["rec"])
+                else:
+                    b.setTeamsLeague(club.league)
+                    b.selectTeam(club.row)
+                    nav("teams")
+            return go
+        steps += [("players-rights-on-club", rights("players")), ("teams-rights-section", rights("teams"))]
+
+        def growth(goalie=False):
+            """Projection editing: a set growth target (+3 over what the edits give) and both labels changed."""
+            def go():
+                b.clearFilters()
+                pool = [p for p in s.players if p.league == "NHL" and (p.kind == "goalie") == goalie
+                        and (p.kind == "goalie" or p.ptype in R.PARAMS)]
+                p = max(pool, key=lambda p: len(p.name))
+                b.editPlayer(p.rec)
+                g = b._card_values.get("growth") or {}
+                if g.get("available"):
+                    b._set_extra(p.rec, "@target", min(99, g["target"] + 3))
+                b._set_extra(p.rec, "@tier", (s.extra_value(p, "@tier") + 1) % 10)
+                b._set_extra(p.rec, "@acc", (s.extra_value(p, "@acc") + 1) % 6)
+            return go
+        steps += [("players-growth-target", growth()),
+                  ("players-growth-goalie", growth(goalie=True))]
+        steps += every_team("NHL") + every_team("AHL")
+        steps += [("dashboard-edited", lambda: (b.clearFilters(), nav("dashboard"))),
+                  ("review-many", many_edits),
+                  ("review-conflicts", conflicts),
+                  ("review-progression", lambda: (clear_conflicts(), b.setEditMode("progression"))),
+                  ("review-lock-others", fake_lock(False)),
+                  ("review-game-running", fake_lock(True)),
+                  ("apply-dialog-running", lambda: b.prepareApply()),  # APPLY TO SAVE: NHL 27 at its main menu
+                  ("apply-dialog-running-confirmed", lambda: b.confirmMainMenu(True)),
+                  (".apply-dialog-running-off", lambda: b.closeApply()),
+                  ("saves-game-running", lambda: nav("saves")),
+                  ("apply-dialog-progression", lambda: (real_lock_back(), nav("review"), b.prepareApply())),
+                  ("apply-dialog-current", lambda: (b.closeApply(), b.setEditMode("current"), b.prepareApply())),
+                  ("apply-failed", lambda: (setattr(b, "_apply", {"state": "failed", "lines": [
+                      "verify failed: record 1234 (Maximilian Kiesewetter-Albrechtsen) changed outside the edited bytes",
+                      "nothing in the save folder was changed"], "changed": False}), b.applyChanged.emit())),
+                  ("saves", lambda: (b.closeApply(), notices())),
+                  ("toasts", toasts),
+                  ("dashboard-toasts", lambda: nav("dashboard"))]
+        steps += self._picker_stress(nav)
+        d = getattr(self, "draft", None)                    # the Draft board, set by main()
+        if d is not None:
+            # draft_* names: the lambdas above read `longest` etc. when they run, so this block must not rebind them
+            def draft_sel(pred):
+                return lambda: d.select(next((r["rec"] for r in d._rows if pred(r)), -1))
+
+            def draft_longest():
+                if d._rows:
+                    d.select(max(d._rows, key=lambda r: len(r["name"]))["rec"])
+            draft_wait = (".draft-wait", lambda: None)      # the board rebuilds in a worker thread (~2 s)
+            steps += [(".draft-open", lambda: (vw.setGame(True) if vw else None, nav("draft"))), draft_wait, draft_wait,
+                      ("draft-next", lambda: None),                       # default view: as in game
+                      ("draft-unlocked", lambda: d.toggleView()),
+                      ("draft-goalie", draft_sel(lambda r: r["group"] == "G")),
+                      ("draft-longest-name", draft_longest),
+                      ("draft-last-pick", lambda: d.bumpPick(300)),
+                      ("draft-d-by-curve", lambda: (d.setGroup("D"), d.sortBy("curve"))),
+                      ("draft-menu-open", lambda: self._menu("office")),      # an open menu sits above every page
+                      (".draft-menu-closed", lambda: self._menu("")),
+                      (".draft-year", lambda: (d.setGroup("ALL"), d.setYear(2027))), draft_wait, draft_wait,
+                      ("draft-done", lambda: None),
+                      ("draft-done-longest-name", draft_longest),
+                      ("draft-done-by-gap", lambda: d.sortBy("gap")),
+                      ("draft-done-by-csr", lambda: d.sortBy("csr")),
+                      ("draft-done-game", lambda: d.toggleView()),
+                      ("draft-done-game-longest-name", draft_longest),
+                      (".draft-year2", lambda: d.setYear(2028)), draft_wait, draft_wait,
+                      ("draft-game-next", lambda: None),
+                      ("draft-game-scouted", draft_sel(lambda r: bool(r.get("report")))),
+                      ("draft-game-by-spot", lambda: d.sortBy("spot")),
+                      ("draft-game-character", draft_sel(lambda r: bool((r.get("report") or {}).get("trait"))
+                                                         and bool((r.get("report") or {}).get("skills")))),
+                      ("draft-game-by-style", lambda: d.sortBy("style")),
+                      ("draft-game-by-fit", lambda: d.sortBy("fit")),
+                      ("draft-game-last-pick", lambda: d.bumpPick(-300)),
+                      ("draft-unlocked-again", lambda: d.toggleView()),
+                      ("draft-unlocked-by-fit", lambda: d.sortBy("fit")),
+                      ("draft-lottery", lambda: d.setSide("lottery")),
+                      ("draft-card-again", lambda: d.setSide("card"))]
+        rb = getattr(self, "roster", None)                    # roster alerts + injuries
+        if rb is not None:
+            steps += [("roster", lambda: nav("roster")),
+                      ("roster-league-injuries", lambda: rb.setScope("league")),
+                      (".roster-own-injuries", lambda: rb.setScope("org")),
+                      ("dashboard-roster-alerts", lambda: nav("dashboard"))]
+        cb = getattr(self, "contracts", None)                 # contracts & cap
+        if cb is not None:
+            steps += [("contracts", lambda: nav("contracts")),
+                      ("contracts-by-years", lambda: cb.sortBy("years")),
+                      ("contracts-chicago", lambda: cb.setClub(next(n for n in cb.info["clubs"] if "CHICAGO" in n))),
+                      ("contracts-longest-club", lambda: cb.setClub(max(cb.info["clubs"], key=len))),
+                      (".contracts-mine", lambda: cb.setClub(next(n for n in cb.info["clubs"] if "MONTREAL" in n))),
+                      ("contracts-buyout-longest", lambda: (cb.select(max(cb.rows, key=lambda r: r["years"])["rec"]),
+                                                            cb.setTool("buyout"))),
+                      ("contracts-retain", lambda: (cb.setTool("retain"), cb.setRetain(25))),
+                      ("contracts-tool-no-player", lambda: (cb.select(-1), cb.setTool("buyout"))),
+                      ("contracts-summary-again", lambda: cb.setTool("summary"))]
+        tb = getattr(self, "trades", None)                    # trade builder
+        if tb is not None:
+            def tb_pick(rows, n):
+                return lambda: [tb.toggle(r["rec"]) for r in rows()[:n]]
+            steps += [("trades", lambda: (vw.setGame(False) if vw else None, nav("trades"))),
+                      ("trades-chicago", lambda: tb.setPartner(next(n for n in tb.info["clubs"] if "CHICAGO" in n))),
+                      ("trades-send-two", tb_pick(lambda: tb.mineRows[10:], 2)),
+                      ("trades-get-block", lambda: tb.toggle(next(r["rec"] for r in tb.partnerRows if r["block"]))),
+                      ("trades-five-a-side", lambda: ([tb.toggle(r["rec"]) for r in tb.mineRows[:3]],
+                                                      [tb.toggle(r["rec"]) for r in tb.partnerRows[:4]])),
+                      # trade builder: picks both sides, salary kept, buyouts, multi-season cap
+                      ("trades-picks-mine", lambda: (tb.clear(), tb.setSideMode("mine", "picks"))),
+                      ("trades-pick-two", lambda: [tb.click(r["rec"], False) for r in tb.mineRows[:2]]),
+                      ("trades-partner-picks", lambda: (tb.setSideMode("partner", "picks"),
+                                                        [tb.click(r["rec"], True) for r in tb.partnerRows[:2]])),
+                      ("trades-picks-and-players", lambda: (tb.setSideMode("mine", "players"), tb.setSideMode("partner", "players"),
+                                                            [tb.toggle(r["rec"]) for r in tb.mineRows[:2]],
+                                                            tb.toggle(tb.partnerRows[0]["rec"]))),
+                      ("trades-retain", lambda: [tb.setRetain(x["rec"], 50) for x in tb.result["send"][:2]]),
+                      ("trades-buyout-list", lambda: tb.setSideMode("mine", "buyout")),
+                      ("trades-buyout", lambda: tb.click(tb.mineRows[0]["rec"], False)),
+                      ("trades-over-cap", lambda: (tb.clear(), tb.setSideMode("mine", "players"),
+                                                   [tb.toggle(r["rec"]) for r in tb.partnerRows[:5]])),
+                      (".trades-reset", lambda: (tb.clear(), tb.setSideMode("mine", "players"), tb.setSideMode("partner", "players"))),
+                      ("trades-longest-club", lambda: tb.setPartner(max(tb.info["clubs"], key=len))),
+                      ("trades-cleared", lambda: tb.clear()),
+                      ("trades-offers", lambda: tb.setMode("offers")),
+                      ("trades-offer-in-builder", lambda: tb.openOfferInBuilder()),
+                      ("trades-offers-again", lambda: tb.setMode("offers")),
+                      ("trades-offers-game", lambda: vw.setGame(True) if vw else None),       # as the scouts see it
+                      ("trades-game-five-a-side", lambda: (tb.setMode("build"), tb.clear(),
+                                                           tb.setPartner(next(n for n in tb.info["clubs"] if "CHICAGO" in n)),
+                                                           [tb.toggle(r["rec"]) for r in tb.mineRows[:3]],
+                                                           [tb.toggle(r["rec"]) for r in tb.partnerRows[:4]])),
+                      (".trades-true", lambda: (tb.clear(), vw.setGame(False) if vw else None)),
+                      ("trades-cpu-pair", lambda: (tb.setMode("build"), tb.clear(),
+                                                   tb.setLeft(next(n for n in tb.info["leftClubs"] if "CALGARY" in n)),
+                                                   tb.setPartner(next(n for n in tb.info["clubs"] if "PHILADELPHIA" in n)),
+                                                   tb.toggle(next((r["rec"] for r in tb.mineRows if r["name"] == "ZACH WHITECLOUD"),
+                                                                  tb.mineRows[0]["rec"])),
+                                                   tb.toggle(next((r["rec"] for r in tb.partnerRows if r["name"] == "NICK SEELER"),
+                                                                  tb.partnerRows[0]["rec"])))),
+                      ("trades-cpu-apply", lambda: tb.applyNewSlot()),
+                      (".trades-cpu-apply-close", lambda: self.b.txClose()),
+                      ("trades-own-again", lambda: (tb.clear(), tb.setLeft(next(n for n in tb.info["leftClubs"]
+                                                                                  if n == self.b.save.controlled_team().full_name.upper())),
+                                                    tb.toggle(tb.mineRows[0]["rec"]), tb.toggle(tb.partnerRows[0]["rec"]))),
+                      (".trades-own-cleared", lambda: tb.clear())]
+        mb = getattr(self, "morale", None)                    # morale & chemistry
+        if mb is not None:
+            def morale_pick(scope, key):
+                def f():
+                    mb.setScope(scope)
+                    if mb.players:
+                        mb.select(key(mb.players)["rec"])
+                return f
+            steps += [("morale", lambda: nav("morale")),
+                      ("morale-longest-name", morale_pick("club", lambda ps: max(ps, key=lambda r: len(r["short"])))),
+                      ("morale-happiest", morale_pick("club", lambda ps: ps[-1])),
+                      ("morale-levers", lambda: mb.setSide("levers")),
+                      ("morale-affiliate", morale_pick("aff", lambda ps: ps[0])),
+                      (".morale-reset", lambda: (mb.setSide("lines"), morale_pick("club", lambda ps: ps[0])()))]
+        steps += self._lines_steps(nav)
+        steps += self._staff_steps(nav)                        # staff & coaches
+        steps += self._owner_steps(nav)                        # owner mode & finances
+        steps += self._awards_steps(nav)                       # awards & races
+        steps += self._league_steps(nav)                       # watch the league
+        steps += self._identity_steps(nav)                     # identity editor
+        steps += self._expansion_steps(nav)                    # expansion draft planner
+        steps += self._event_steps(nav)                        # event cards
+        steps += self._rules_steps(nav)                        # league rules
+        steps += [("trends", lambda: nav("trends")),
+                  ("trends-season-end", lambda: self.win.setProperty("dashMode", "watch")),   # breakout watch
+                  ("players-development-watch", lambda: (self.win.setProperty("dashMode", "proj"), b.clearFilters(),
+                                                         b.setFilter("preset", "watch"), b.sortBy("watch"),
+                                                         nav("players"))),
+                  ("players-development-by-gain", lambda: b.sortBy("fc")),
+                  ("players-retire", lambda: (b.clearFilters(), b.setFilter("pos", "SKATERS"),                 # 23
+                                              b.setFilter("preset", "retire"),
+                                              b.sortBy("retire"))),
+                  (".players-development-off", lambda: (b.setFilter("preset", "overview"), b.sortBy("ovr")))]
+        steps += [("talks", lambda: nav("talks"))]           # tactics talks
+        tk = getattr(self, "talks", None)                     # player + coach talks
+        if tk is not None:
+            def talks_pick(key):
+                def go():
+                    tk.setTab("players")
+                    ps = tk.players
+                    if ps:
+                        tk.select(key(ps)["rec"])
+                return go
+
+            def busiest(ps):
+                def n(r):
+                    tk.select(r["rec"])
+                    d = tk.player
+                    return sum(len(d.get(k, [])) for k in ("onice", "styles", "positions", "clause", "injury",
+                                                               "offseason"))
+                return max(ps, key=n)
+            steps += [("talks-players", talks_pick(lambda ps: ps[0])),
+                      ("talks-players-busiest", talks_pick(busiest)),
+                      ("talks-players-goalie", talks_pick(lambda ps: next((r for r in ps if r["pos"] == "G"), ps[-1]))),
+                      ("talks-players-hurt", talks_pick(lambda ps: next((r for r in ps if r["hurt"]), ps[0]))),
+                      ("talks-coach", lambda: tk.setTab("coach")),
+                      (".talks-reset", lambda: tk.setTab("tactics"))]
+        steps += self._home_steps(nav)
+        steps += self._player_steps(nav)
+        steps += self._team_steps(nav)
+        steps += self._settings_steps(nav)                     # settings strip at unproven values
+        cal = getattr(self, "calendar", None)                 # Calendar
+        if cal is not None:
+            steps += [("calendar", lambda: nav("calendar")),
+                      ("calendar-all-games", lambda: cal.setScope("all")),
+                      ("calendar-chicago", lambda: cal.setClub(next(n for n in cal.info["clubs"] if "CHICAGO" in n))),
+                      ("calendar-day-back", lambda: [cal.stepDay(-1) for _ in range(3)]),
+                      (".calendar-mine", lambda: (cal.mine(), cal.setScope("remaining"), cal.stepDay(0)))]
+        rm = getattr(self, "rosters", None)                   # Roster Manager: the ROSTERS mode
+        if rm is not None:
+            def rm_mode(m, page):
+                return lambda: ((rm.refresh() if m == "rosters" else None), self.win.setProperty("mode", m), nav(page))
+
+            def rm_pick(group, key):
+                def f():
+                    rm.setGroup(group)
+                    if rm.rows:
+                        rm.select(key(rm.rows)["pid"])
+                return f
+            steps += [("rosters", rm_mode("rosters", "rlibrary")),
+                      ("rosters-players", lambda: nav("rplayers")),
+                      ("rosters-edited", lambda: (rm.setGroup("ALL"), rm.selectName("Leo Carlsson"), rm.setRating("oRUd", 70),
+                                                  rm.setTier(1), rm.setConf(5))),
+                      ("rosters-goalie", rm_pick("G", lambda rs: rs[0])),
+                      ("rosters-longest-name", rm_pick("ALL", lambda rs: max(rs, key=lambda r: len(r["name"])))),
+                      ("rosters-overall-up", lambda: (rm.selectName("Leo Carlsson"), rm.bumpOverall(3))),
+                      ("rosters-overall-cant", lambda: (rm.select(min(rm.rows, key=lambda r: r["ovr"])["pid"]), rm.setOverall(99))),
+                      ("rosters-growth-target", lambda: (rm.selectName("Ivan Demidov"), rm.bumpGrowth(1))),
+                      ("rosters-growth-far", lambda: rm.bumpGrowth(9)),
+                      ("rosters-growth-none", lambda: rm.selectName("Connor McDavid")),
+                      ("rosters-org", lambda: (rm.setTeam("MONTREAL CANADIENS"), rm.setView("org"))),
+                      ("rosters-org-pick", lambda: rm.select(rm.org["cols"][2]["players"][0]["pid"]) if rm.org.get("ready") and
+                       rm.org["cols"][2]["players"] else None),
+                      ("rosters-org-most-rights", lambda: rm.setTeam(max(
+                          (t for t in rm.info["teams"] if t != "ALL TEAMS"),
+                          key=lambda t: (rm.setTeam(t), len(rm.org["cols"][2]["players"]) if rm.org.get("ready") else -1)[1]))),
+                      ("rosters-org-list", lambda: rm.setView("list")),
+                      (".rosters-org-off", lambda: (rm.setView("org"), rm.setTeam("ALL TEAMS"))),
+                      ("rosters-team-tab", lambda: (rm.setGroup("ALL"), rm.selectName("Connor Hellebuyck"), rm.setTab("team"),
+                                                    rm.setDst("NEW JERSEY DEVILS · NHL"),
+                                                    rm.setSwap(next(s for s in rm.card["swapOpts"] if "JAKE ALLEN" in s)))),
+                      ("rosters-team-added", lambda: rm.addMove()),
+                      ("rosters-new-tab", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Test"),
+                                                   rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))),
+                      ("rosters-new-clear-xf", lambda: rm.setNew("clearXf", "1")),
+                      ("rosters-new-added", lambda: rm.addNew()),
+                      ("rosters-league", lambda: (rm.setTab("ratings"), rm.setLeague("SHL (SWEDEN)"))),
+                      ("rosters-fields", lambda: (rm.setLeague("ALL LEAGUES"), rm.selectName("Connor McDavid"),
+                                                  rm.setTab("fields"))),
+                      ("rosters-fields-find", lambda: rm.setFieldFilter("contract")),
+                      ("rosters-fields-edited", lambda: (rm.setFieldFilter(""), rm.setField(
+                          next(f["key"] for f in rm.card["fields"] if f["name"] == "CUPSWON"), "3"))),
+                      ("rosters-euro-move", lambda: (rm.selectName("Jake Allen"), rm.setTab("team"), rm.setDst(
+                          next(o for o in rm.card["teamOpts"] if o.startswith("VÄXJÖ LAKERS"))))),
+                      ("rosters-euro-added", lambda: rm.addMove()),
+                      ("rosters-save", lambda: (rm.setTab("ratings"), nav("rsave"))),
+                      (".rosters-off", lambda: (rm.discard(), rm.setGroup("ALL"), rm_mode("franchise", "dashboard")()))]
+        fb = getattr(self, "freeagents", None)                # free agents
+        if fb is not None:
+            steps += [("freeagents", lambda: (vw.setGame(False) if vw else None, nav("freeagents"))),
+                      ("freeagents-first", lambda: fb.select(fb.rows[0]["rec"]) if fb.rows else None),
+                      ("freeagents-by-upgrade-d", lambda: (fb.setGroup("D"), fb.sortBy("up"))),
+                      ("freeagents-by-ask", lambda: (fb.setGroup("ALL"), fb.sortBy("ask"),
+                                                     fb.select(fb.rows[0]["rec"]) if fb.rows else None)),
+                      ("freeagents-most-bids", lambda: (fb.setGroup("ALL"), fb.sortBy("bids") if fb.info.get("sort") != "bids" else None,
+                                                        fb.select(fb.rows[0]["rec"]) if fb.rows else None)),
+                      ("freeagents-resign", lambda: (fb.setMode("resign"), fb.select(fb.rows[0]["rec"]) if fb.rows else None)),
+                      ("freeagents-resign-by-lowest", lambda: (fb.sortBy("low"), fb.select(fb.rows[-1]["rec"]) if fb.rows else None)),
+                      ("freeagents-resign-longest-name", lambda: fb.select(max(fb.rows, key=lambda r: len(r["name"]))["rec"])
+                                                                if fb.rows else None),
+                      ("freeagents-resign-by-fit", lambda: fb.sortBy("fit")),
+                      ("freeagents-ufa-good-fit", lambda: (fb.setMode("ufa"), fb.setFit("GOOD"), fb.sortBy("fit"),
+                                                           fb.select(fb.rows[0]["rec"]) if fb.rows else None)),
+                      ("freeagents-ufa-fit-cleared", lambda: fb.setFit("ALL")),
+                      ("freeagents-sign-dialog", lambda: (fb.setMode("ufa"), fb.select(fb.rows[0]["rec"]) if fb.rows else None,
+                                                          self.b.txSign(fb.card["rec"], fb.card.get("signYears", 1),
+                                                                        fb.card.get("signCap", 0)) if fb.rows else None)),
+                      ("freeagents-sign-dialog-longer", lambda: self.b.txTerms(8, (self.b.txInfo.get("cap") or 0) + 50_000)),
+                      ("freeagents-sign-refused", lambda: (self.b.txClose(),
+                                                           self.b.txSign(next((p.rec for p in self.b.save.players
+                                                                               if p.team_row is not None), -1), 2, 1_000_000))),
+                      (".freeagents-sign-close", lambda: self.b.txClose()),
+                      ("freeagents-rfa", lambda: (fb.setGroup("ALL"), fb.setMode("rfa"))),
+                      ("freeagents-rfa-first", lambda: fb.select(fb.rows[0]["rec"]) if fb.rows else None),
+                      ("freeagents-longest-name", lambda: (fb.setMode("ufa"),
+                                                           fb.select(max(fb.rows, key=lambda r: len(r["name"]))["rec"])
+                                                           if fb.rows else None)),
+                      ("freeagents-game", lambda: (vw.setGame(True) if vw else None, fb.setGroup("ALL"), fb.sortBy("ovr"),
+                                                   fb.select(fb.rows[0]["rec"]) if fb.rows else None)),
+                      ("freeagents-game-by-value", lambda: fb.sortBy("tv")),
+                      ("freeagents-game-rfa", lambda: (fb.setMode("rfa"), fb.select(fb.rows[0]["rec"]) if fb.rows else None)),
+                      ("freeagents-game-longest-name", lambda: (fb.setMode("ufa"),
+                                                                fb.select(max(fb.rows, key=lambda r: len(r["name"]))["rec"])
+                                                                if fb.rows else None))]
+        return steps
+
+    def _picker_entries(self):
+        p = self.b._picker
+        return [e for g in p.get("groups", []) for e in [g["lead"], *g["older"]]] + p.get("pool", [])
+
+    def _picker_stress(self, nav):
+        """Franchise picker states: 12 slots with the longest team names, titles and GM, one team + GM with 4
+        checkpoints, the restored-copy flag, long histories and pending notes,
+        the backup pool open; then the real picker of this save folder."""
+        from nhl27core import palette
+        b = self.b
+        teams = sorted((t for t in palette.fallback_teams() if t.get("league") == "NHL"), key=lambda t: -len(t["name"]))
+        gm = "MAXIMILIAN-ALEXANDER"
+        flags = [("", "", "", ""),
+                 ("RESTORED COPY", "RESTORED", "info", "BeAGM2 HOLDS COLUMBUS BLUE JACKETS · " + gm + " · SEPT 30, 2027 "
+                  "AGAIN: ITS OWN HISTORY COMES BACK."),
+                 ("", "", "", ""), ("", "", "", "")]
+
+        def entry(n, team, title, i, group="franchise"):
+            pal = palette.team_palette(team["primary"], team["secondary"])
+            f = flags[i % len(flags)]
+            return {"slot": f"BeAGM{n}", "group": group, "title": title, "team": team["name"].upper(),
+                    "teamName": team["name"], "gm": gm, "abbr": team["abbr"], "fill": pal["badge"],
+                    "ring": pal["badgeRing"], "accent": pal["accent"], "date": "SEPT 30, 2027",
+                    "dateIso": f"2027-09-{30 - i:02d}", "mtime": 1_800_000_000 - n, "time": "SEPT 30  23:59",
+                    "open": n == 8, "state": ["new", "restored", "same", "same"][i % 4],
+                    "history": "128 SNAPSHOTS · 64 BACKUPS",
+                    "pending": "188 PENDING EDITS OF AN EARLIER FRANCHISE: PARKED WHEN OPENED · 240 PARKED EDITS "
+                               "COME BACK WHEN OPENED",
+                    "flag": f[0], "flagShort": f[1], "flagKind": f[2], "detail": f[3]}
+        long_title = "TEST PROJECTION · POTENTIAL MARKER COPY OF FRANCHISE MODE 9 (BEAGM8) FOR THE IN-GAME CHECK"
+        entries = [entry(n, teams[0], long_title if n == 0 else f"FRANCHISE MODE {n + 1}", n) for n in range(4)]
+        entries += [entry(n, teams[n - 3], long_title if n == 11 else f"FRANCHISE MODE {n + 1}", n) for n in range(4, 12)]
+        pool = [entry(n, teams[n - 11], f"(FRANCHISE MODE 12 BACKUP) FRANCHISE MODE {n + 1}", n, "backup-pool")
+                for n in range(12, 15)]
+
+        def fake(sel, pool_open=False):
+            def go():
+                p = b._build_picker(entries, pool, sel, pool_open)
+                p.update({"state": "ready", "open": True, "count": len(entries),
+                          "pending": "YOUR 188 PENDING CHANGES FOR " + long_title + " (BeAGM11) STAY SAVED AS A DRAFT",
+                          "current": "BeAGM11", "currentTitle": long_title})
+                b._picker = p
+                b.pickerChanged.emit()
+                nav("picker")
+            return go
+
+        def close():
+            b.closePicker()
+            nav("dashboard")
+        return [("picker-stress-reused", fake("BeAGM0")),
+                ("picker-stress-restored", fake("BeAGM1")),
+                ("picker-stress-older", fake("BeAGM3")),
+                ("picker-stress-last", fake("BeAGM11")),
+                ("picker-stress-pool", fake("BeAGM14", True)),
+                ("picker-real", lambda: b.showPicker()),
+                ("dashboard-after-picker", close)]
+
+    def _check(self, name):
+        from app import layoutcheck
+        w, h = self.win.width(), self.win.height()
+        sh = float(self.win.property("stageH") or 1080)
+        k = min(w / 1920, h / sh)
+        try:
+            probs = layoutcheck.check(self.win, k, ((w - 1920 * k) / 2, (h - sh * k) / 2), (1920, sh))
+        except Exception:                                        # noqa: BLE001
+            import traceback
+            probs = ["CHECK FAILED: " + traceback.format_exc().replace("\n", "\n    ")]
+        self.problems += len(probs)
+        with open(self.out / "layout.txt", "a", encoding="utf-8") as fh:
+            fh.write(f"## {name}: {len(probs)} problem{'s' if len(probs) != 1 else ''}\n")
+            for p in probs:
+                fh.write("  " + p + "\n")
+        if probs:
+            print(f"layout {name}: {len(probs)} problem(s)", flush=True)
+
+    def maybe_start(self):
+        ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready")
+        if self.started or self.b._get_loading()["on"] or not ready:
+            return
+        self.started = True
+        self._first_sel = self.b._picker.get("sel", "")
+        if self._late:
+            self.steps = self._late()
+        QTimer.singleShot(self.delay, self.step)
+
+    def step(self):
+        if self.b._busy or self.b._get_loading()["on"] or self.b._picker.get("state") == "loading" or \
+                getattr(getattr(self, "expansion", None), "_state", "") == "loading" or \
+                getattr(getattr(self, "rules", None), "_state", "") == "working" or \
+                getattr(getattr(self, "league", None), "_state", "") == "loading":
+            self._waited = True
+            QTimer.singleShot(500, self.step)
+            return
+        if getattr(self, "_waited", False):                  # let the page settle after a load before checking it
+            self._waited = False
+            QTimer.singleShot(self.delay, self.step)
+            return
+        shown = self.i > 0 and self._in_part(self.i - 1)
+        if shown:
+            name = self.steps[self.i - 1][0]
+            if self.check_layout:
+                self._check(name)
+        if shown and not name.startswith("."):
+            img = self.win.grabWindow()
+            path = self.out / f"{self.i:02d}-{name}.png"
+            img.save(str(path))
+            scr = self.win.screen()
+            print(f"shot {path} {img.width()}x{img.height()} dpr={self.win.devicePixelRatio():.2f} "
+                  f"window={self.win.width()}x{self.win.height()} screen={scr.name() if scr else '?'} "
+                  f"{scr.geometry().width() if scr else 0}x{scr.geometry().height() if scr else 0} "
+                  f"platform={self.app.platformName()}", flush=True)
+        if self.i >= len(self.steps) or (shown and not self._in_part(self.i)):
+            if self.check_layout:
+                print(f"layout check: {self.problems} problem(s) in {len(self.steps)} states "
+                      f"(window {self.win.width()}x{self.win.height()}) -> {self.out / 'layout.txt'}", flush=True)
+            QTimer.singleShot(200, self.app.quit)
+            return
+        try:
+            self.steps[self.i][1]()
+        except Exception:                                        # noqa: BLE001
+            import traceback
+            msg = f"STEP {self.steps[self.i][0]} FAILED: " + traceback.format_exc()
+            print(msg, file=sys.stderr, flush=True)
+            with open(self.out / "steps-failed.txt", "a", encoding="utf-8") as fh:
+                fh.write(msg + "\n")
+        self.i += 1
+        nxt = self.steps[self.i - 1][0]
+        QTimer.singleShot(30 if not self._in_part(self.i - 1) else 250 if nxt.startswith(".") else self.delay, self.step)

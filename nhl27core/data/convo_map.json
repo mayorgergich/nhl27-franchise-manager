@@ -1,0 +1,5168 @@
+{
+ "Players": {
+  "nodes": {
+   "26": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Injury@",
+     "offer_gate_group": 327,
+     "offer_gate": "offered if (NOT(engine context == 6) & S267.59 == 1 & NOT(flag: strategy talk done 223 == 1) & NOT(S418.0 == 20226))",
+     "reply_group": 6,
+     "next_npc_line": 500,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.87"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_37@",
+     "offer_gate_group": 9,
+     "offer_gate": "offered if (flag 62 == 1)",
+     "reply_group": 0,
+     "next_npc_line": 126,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_OFFSEASON@",
+     "offer_gate_group": 62,
+     "offer_gate": "offered if (engine context >= 4 & S228.513 == 1 & NOT(S418.0 == 20217)) OR (engine context >= 4 & NOT(S228.513 == 1) & S228.515 == 1 & NOT(S418.0 == 20217))",
+     "reply_group": 0,
+     "next_npc_line": 351,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_37@",
+     "offer_gate_group": 4,
+     "offer_gate": "offered if (engine context == 0 & NOT(S418.0 == 20205))",
+     "reply_group": 8,
+     "next_npc_line": 126,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S362.186",
+      "dice",
+      "morale-like",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_43@",
+     "offer_gate_group": 291,
+     "offer_gate": "offered if (NOT(engine context == 6) & S189.0 == 20211 c8 >= 75 & NOT(injured? == 1)) OR (NOT(engine context == 6) & NOT(S189.0 == 20211 c8 >= 75) & S189.0 == 20212 c8 >= 75 & NOT(injured? == 1)) OR (NOT(engine context == 6) & NOT(S189.0 == 20211 c8 >= 75) & NOT(S189.0 == 20212 c8 >= 75) & S189.0 == 20218 c8 >= 75 & NOT(injured? == 1)) OR (NOT(engine context == 6) & NOT(S189.0 == 20211 c8 >= 75) & NOT(S189.0 == 20212 c8 >= 75) & NOT(S189.0 == 20218 c8 >= 75) & S418.0 == 20211 & S418.0 == 20212 & NOT(S418.0 == 20218) & NOT(injured? == 1)) OR (NOT(engine context == 6) & NOT(S189.0 == 20211 c8 >= 75) & NOT(S189.0 == 20212 c8 >= 75) & NOT(S189.0 == 20218 c8 >= 75) & S418.0 == 20211 & NOT(S418.0 == 20212) & NOT(injured? == 1)) OR (NOT(engine context == 6) & NOT(S189.0 == 20211 c8 >= 75) & NOT(S189.0 == 20212 c8 >= 75) & NOT(S189.0 == 20218 c8 >= 75) & NOT(S418.0 == 20211) & NOT(injured? == 1))",
+     "reply_group": 0,
+     "next_npc_line": 75,
+     "impact_set_on_completion": 299,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_OFFSEASON@",
+     "offer_gate_group": 62,
+     "offer_gate": "offered if (engine context >= 4 & S228.513 == 1 & NOT(S418.0 == 20217)) OR (engine context >= 4 & NOT(S228.513 == 1) & S228.515 == 1 & NOT(S418.0 == 20217))",
+     "reply_group": 0,
+     "next_npc_line": 351,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_168@",
+     "offer_gate_group": 145,
+     "offer_gate": "offered if (S262.184 >= 1 & S189.0 == 20210 c8 >= 30) OR (S262.184 >= 1 & NOT(S189.0 == 20210 c8 >= 30) & NOT(S418.0 == 20210))",
+     "reply_group": 11,
+     "next_npc_line": 178,
+     "impact_set_on_completion": 333,
+     "odds_inputs": [
+      "S267.87"
+     ],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_142@",
+     "offer_gate_group": 145,
+     "offer_gate": "offered if (S262.184 >= 1 & S189.0 == 20210 c8 >= 30) OR (S262.184 >= 1 & NOT(S189.0 == 20210 c8 >= 30) & NOT(S418.0 == 20210))",
+     "reply_group": 9,
+     "next_npc_line": 1526,
+     "impact_set_on_completion": 261,
+     "odds_inputs": [
+      "S362.184",
+      "S362.186",
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "2": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_44@",
+     "offer_gate_group": 302,
+     "offer_gate": "offered if (S267.64 == 0 & S189.0 == 20218 c8 >= 30) OR (S267.64 == 0 & NOT(S189.0 == 20218 c8 >= 30) & NOT(S418.0 == 20218))",
+     "reply_group": 65,
+     "next_npc_line": 76,
+     "impact_set_on_completion": 301,
+     "odds_inputs": [
+      "change-in-progress",
+      "dice",
+      "engine",
+      "recent",
+      "second"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_PLAYSTYLE@",
+     "offer_gate_group": 221,
+     "offer_gate": "offered if (S267.64 == 0 & S189.0 == 20211 c8 >= 75) OR (S267.64 == 0 & NOT(S189.0 == 20211 c8 >= 75) & NOT(S418.0 == 20211))",
+     "reply_group": 2,
+     "next_npc_line": 77,
+     "impact_set_on_completion": 263,
+     "odds_inputs": [
+      "dice",
+      "player",
+      "recent"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_PLAYSTYLE@",
+     "offer_gate_group": 222,
+     "offer_gate": "offered if (S267.64 == 1 & S189.0 == 20211 c8 >= 75) OR (S267.64 == 1 & NOT(S189.0 == 20211 c8 >= 75) & NOT(S418.0 == 20211))",
+     "reply_group": 2,
+     "next_npc_line": 78,
+     "impact_set_on_completion": 263,
+     "odds_inputs": [
+      "dice",
+      "player",
+      "recent"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:Position@",
+     "offer_gate_group": 223,
+     "offer_gate": "offered if (S267.64 == 0 & S189.0 == 20212 c8 >= 75) OR (S267.64 == 0 & NOT(S189.0 == 20212 c8 >= 75) & NOT(S418.0 == 20212))",
+     "reply_group": 23,
+     "next_npc_line": 300,
+     "impact_set_on_completion": 265,
+     "odds_inputs": [
+      "S267.171",
+      "dice",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "22": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_ARCHETYPE_3@",
+     "offer_gate_group": 67,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.69 == 4))",
+     "reply_group": 20,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.170",
+      "dice",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:Scorer@",
+     "offer_gate_group": 65,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.69 == 2))",
+     "reply_group": 19,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.168",
+      "dice",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:Playmaker@",
+     "offer_gate_group": 64,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.69 == 1))",
+     "reply_group": 18,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.166",
+      "dice",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:PowerForward@",
+     "offer_gate_group": 66,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.69 == 3))",
+     "reply_group": 21,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "dice",
+      "physical",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:Grinder@",
+     "offer_gate_group": 63,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.69 == 0))",
+     "reply_group": 3,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "dice",
+      "physical",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 2,
+     "next_npc_line": 125,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "dice",
+      "player",
+      "recent"
+     ],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_ARCHETYPE_3@",
+     "offer_gate_group": 70,
+     "offer_gate": "offered if (flag 63 == 1 & NOT(S267.69 == 9))",
+     "reply_group": 23,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.171",
+      "dice",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:Offensive@",
+     "offer_gate_group": 69,
+     "offer_gate": "offered if (flag 63 == 1 & NOT(S267.69 == 7))",
+     "reply_group": 24,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.167",
+      "dice",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 100,
+     "label": "@loc:Defensive@",
+     "offer_gate_group": 68,
+     "offer_gate": "offered if (flag 63 == 1 & NOT(S267.69 == 6))",
+     "reply_group": 25,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.170",
+      "dice",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 9,
+     "chance_used_pct": 100,
+     "label": "@loc:Hybrid@",
+     "offer_gate_group": 72,
+     "offer_gate": "offered if (S267.64 == 1 & NOT(S267.69 == 11))",
+     "reply_group": 34,
+     "next_npc_line": 255,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S362.215",
+      "S362.216",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 10,
+     "chance_used_pct": 100,
+     "label": "@loc:Butterfly@",
+     "offer_gate_group": 73,
+     "offer_gate": "offered if (S267.64 == 1 & NOT(S267.69 == 12))",
+     "reply_group": 35,
+     "next_npc_line": 259,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S362.173",
+      "S362.180",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 11,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_PLAYSTYLE@",
+     "offer_gate_group": 71,
+     "offer_gate": "offered if (S267.64 == 1 & NOT(S267.69 == 10))",
+     "reply_group": 36,
+     "next_npc_line": null,
+     "impact_set_on_completion": 87,
+     "odds_inputs": [
+      "S362.180",
+      "S418.0",
+      "dice",
+      "promise"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 155,
+       "op": 23,
+       "value": [
+        10,
+        100000
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 100000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 12,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "3": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 58,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.24",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 101,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "4": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 100,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 102,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "5": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 103,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 104,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "6": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 105,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 106,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "7": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 107,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 108,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_1@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 28,
+     "impact_set_on_completion": 7,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        10,
+        80000
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 80000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "8": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 110,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 111,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "9": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 109,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 110,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "10": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 111,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 112,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_29@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 55,
+     "impact_set_on_completion": 12,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "11": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 116,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 117,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_22@",
+     "offer_gate_group": 0,
+     "offer_gate": "offered if (S267.78 == 0 & S267.79 == 1)",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": 9,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 114,
+       "op": 12,
+       "value": [
+        -3,
+        -1
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": 32,
+       "size": "between -3 and -1, position chosen by T372 tree 32",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 113,
+       "id": 27,
+       "op": 13,
+       "value": [
+        4,
+        80000
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "4 (second number 80000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        10,
+        80000
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 80000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "14": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 117,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 118,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "30": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 9,
+     "next_npc_line": 127,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S362.184",
+      "S362.186",
+      "dice",
+      "morale-like"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 10,
+     "next_npc_line": 128,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "dice",
+      "morale-like"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": 14,
+     "offer_gate": "offered if (S267.69 == 1)",
+     "reply_group": 0,
+     "next_npc_line": 137,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": 14,
+     "offer_gate": "offered if (S267.69 == 1)",
+     "reply_group": 0,
+     "next_npc_line": 138,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": 16,
+     "offer_gate": "offered if (S267.69 == 3)",
+     "reply_group": 0,
+     "next_npc_line": 139,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": 16,
+     "offer_gate": "offered if (S267.69 == 3)",
+     "reply_group": 0,
+     "next_npc_line": 140,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": 17,
+     "offer_gate": "offered if (S267.69 == 4)",
+     "reply_group": 0,
+     "next_npc_line": 141,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": 17,
+     "offer_gate": "offered if (S267.69 == 4)",
+     "reply_group": 0,
+     "next_npc_line": 142,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": 39,
+     "offer_gate": "offered if (S267.69 == 0 c7 == 5)",
+     "reply_group": 0,
+     "next_npc_line": 135,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 9,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": 39,
+     "offer_gate": "offered if (S267.69 == 0 c7 == 5)",
+     "reply_group": 0,
+     "next_npc_line": 136,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 10,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 125,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "260": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_189@",
+     "offer_gate_group": 203,
+     "offer_gate": "offered if (S267.70 == 0)",
+     "reply_group": 50,
+     "next_npc_line": 306,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.24",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_189@",
+     "offer_gate_group": 204,
+     "offer_gate": "offered if (S267.70 == 1)",
+     "reply_group": 51,
+     "next_npc_line": 306,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_189@",
+     "offer_gate_group": 205,
+     "offer_gate": "offered if (S267.70 == 2)",
+     "reply_group": 51,
+     "next_npc_line": 306,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_189@",
+     "offer_gate_group": 206,
+     "offer_gate": "offered if (S267.227 == 3)",
+     "reply_group": 52,
+     "next_npc_line": 307,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_189@",
+     "offer_gate_group": 207,
+     "offer_gate": "offered if (S267.227 == 4)",
+     "reply_group": 52,
+     "next_npc_line": 307,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:LeftWing@",
+     "offer_gate_group": 214,
+     "offer_gate": "offered if (S267.70 == 0 & NOT(S267.172 == 1))",
+     "reply_group": 53,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:RightWing@",
+     "offer_gate_group": 215,
+     "offer_gate": "offered if (S267.70 == 0 & NOT(S267.172 == 2))",
+     "reply_group": 54,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:CENTER@",
+     "offer_gate_group": 216,
+     "offer_gate": "offered if (S267.70 == 1 & NOT(S267.172 == 0))",
+     "reply_group": 55,
+     "next_npc_line": 309,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.24",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 100,
+     "label": "@loc:RightWing@",
+     "offer_gate_group": 217,
+     "offer_gate": "offered if (S267.70 == 1 & NOT(S267.172 == 2))",
+     "reply_group": 54,
+     "next_npc_line": 309,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 9,
+     "chance_used_pct": 100,
+     "label": "@loc:CENTER@",
+     "offer_gate_group": 218,
+     "offer_gate": "offered if (S267.70 == 2 & NOT(S267.172 == 0))",
+     "reply_group": 55,
+     "next_npc_line": 310,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.24",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 10,
+     "chance_used_pct": 100,
+     "label": "@loc:LeftWing@",
+     "offer_gate_group": 219,
+     "offer_gate": "offered if (S267.70 == 2 & NOT(S267.172 == 1))",
+     "reply_group": 53,
+     "next_npc_line": 311,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 11,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_121@",
+     "offer_gate_group": 207,
+     "offer_gate": "offered if (S267.227 == 4)",
+     "reply_group": 56,
+     "next_npc_line": 312,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 12,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_122@",
+     "offer_gate_group": 206,
+     "offer_gate": "offered if (S267.227 == 3)",
+     "reply_group": 57,
+     "next_npc_line": 312,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 13,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 137,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "261": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:CENTER@",
+     "offer_gate_group": 209,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.70 == 0))",
+     "reply_group": 58,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.24",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:LeftWing@",
+     "offer_gate_group": 210,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.70 == 1))",
+     "reply_group": 59,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:RightWing@",
+     "offer_gate_group": 211,
+     "offer_gate": "offered if (flag 62 == 1 & NOT(S267.70 == 2))",
+     "reply_group": 60,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_121@",
+     "offer_gate_group": 212,
+     "offer_gate": "offered if (flag 63 == 1 & NOT(S267.227 == 3))",
+     "reply_group": 61,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_122@",
+     "offer_gate_group": 213,
+     "offer_gate": "offered if (flag 63 == 1 & NOT(S267.227 == 4))",
+     "reply_group": 62,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_121@",
+     "offer_gate_group": 9,
+     "offer_gate": "offered if (flag 62 == 1)",
+     "reply_group": 61,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_122@",
+     "offer_gate_group": 9,
+     "offer_gate": "offered if (flag 62 == 1)",
+     "reply_group": 62,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.19",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:LeftWing@",
+     "offer_gate_group": 10,
+     "offer_gate": "offered if (flag 63 == 1)",
+     "reply_group": 59,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 100,
+     "label": "@loc:RightWing@",
+     "offer_gate_group": 10,
+     "offer_gate": "offered if (flag 63 == 1)",
+     "reply_group": 60,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.33",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 9,
+     "chance_used_pct": 100,
+     "label": "@loc:CENTER@",
+     "offer_gate_group": 10,
+     "offer_gate": "offered if (flag 63 == 1)",
+     "reply_group": 58,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S222.24",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 10,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 137,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "262": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 119,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 120,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "263": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 121,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 122,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "264": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 123,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 124,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "265": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 125,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 126,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "266": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 127,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 128,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "267": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 129,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 130,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "268": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 131,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 132,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "269": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 133,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 134,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "270": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 135,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 136,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "271": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_38@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 137,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_39@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 138,
+     "next_npc_line": 154,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "90": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Play@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 174,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_53@",
+     "offer_gate_group": 330,
+     "offer_gate": "offered if (S267.65 == 1) [+1 paths with sub-tree codes [6]]",
+     "reply_group": 70,
+     "next_npc_line": 512,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [
+      "S267.80",
+      "dice",
+      "engine"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "91": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Play@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 7,
+     "next_npc_line": 508,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.61",
+      "S267.80",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_53@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 70,
+     "next_npc_line": 509,
+     "impact_set_on_completion": 74,
+     "odds_inputs": [
+      "S267.80",
+      "dice",
+      "engine"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 205,
+       "op": -1,
+       "value": [
+        30,
+        60
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "30 (second number 60 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        60
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 60 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_55@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 174,
+     "next_npc_line": null,
+     "impact_set_on_completion": 330,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        10,
+        92000
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 92000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "92": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_55@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 174,
+     "next_npc_line": null,
+     "impact_set_on_completion": 330,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        10,
+        92000
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 92000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_53@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 70,
+     "next_npc_line": 509,
+     "impact_set_on_completion": 74,
+     "odds_inputs": [
+      "S267.80",
+      "dice",
+      "engine"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 205,
+       "op": -1,
+       "value": [
+        30,
+        60
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "30 (second number 60 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        60
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 60 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_55@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": 7,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        10,
+        80000
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 80000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "93": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Play@",
+     "offer_gate_group": 311,
+     "offer_gate": "offered if (S267.59 == 1 & S267.61 <= 20)",
+     "reply_group": 7,
+     "next_npc_line": 508,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S267.61",
+      "S267.80",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_55@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 174,
+     "next_npc_line": null,
+     "impact_set_on_completion": 330,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        10,
+        92000
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 92000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_53@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 70,
+     "next_npc_line": 509,
+     "impact_set_on_completion": 74,
+     "odds_inputs": [
+      "S267.80",
+      "dice",
+      "engine"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 205,
+       "op": -1,
+       "value": [
+        30,
+        60
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "30 (second number 60 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        60
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 60 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "166": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_142@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 8,
+     "next_npc_line": 1530,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S362.186",
+      "dice",
+      "morale-like",
+      "player"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "167": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": 164,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        28
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 28 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "168": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": 260,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "169": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_142@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 9,
+     "next_npc_line": 1526,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [
+      "S362.184",
+      "S362.186",
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_168@",
+     "offer_gate_group": 145,
+     "offer_gate": "offered if (S262.184 >= 1 & S189.0 == 20210 c8 >= 30) OR (S262.184 >= 1 & NOT(S189.0 == 20210 c8 >= 30) & NOT(S418.0 == 20210))",
+     "reply_group": 11,
+     "next_npc_line": 178,
+     "impact_set_on_completion": 333,
+     "odds_inputs": [
+      "S267.87"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "170": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_10@",
+     "offer_gate_group": 328,
+     "offer_gate": "offered if (S262.184 >= 1 and <= 2 & S189.0 == 20232 c8 >= 30) OR (S262.184 >= 1 and <= 2 & NOT(S189.0 == 20232 c8 >= 30) & NOT(S418.0 == 20232))",
+     "reply_group": 33,
+     "next_npc_line": null,
+     "impact_set_on_completion": 331,
+     "odds_inputs": [
+      "dice",
+      "engine",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:Team@",
+     "offer_gate_group": 329,
+     "offer_gate": "offered if (S262.184 >= 1 and <= 2 & S189.0 == 20233 c8 >= 30) OR (S262.184 >= 1 and <= 2 & NOT(S189.0 == 20233 c8 >= 30) & NOT(S418.0 == 20233))",
+     "reply_group": 30,
+     "next_npc_line": null,
+     "impact_set_on_completion": 332,
+     "odds_inputs": [
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:Team@",
+     "offer_gate_group": 329,
+     "offer_gate": "offered if (S262.184 >= 1 and <= 2 & S189.0 == 20233 c8 >= 30) OR (S262.184 >= 1 and <= 2 & NOT(S189.0 == 20233 c8 >= 30) & NOT(S418.0 == 20233))",
+     "reply_group": 31,
+     "next_npc_line": null,
+     "impact_set_on_completion": 332,
+     "odds_inputs": [
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:Team@",
+     "offer_gate_group": 329,
+     "offer_gate": "offered if (S262.184 >= 1 and <= 2 & S189.0 == 20233 c8 >= 30) OR (S262.184 >= 1 and <= 2 & NOT(S189.0 == 20233 c8 >= 30) & NOT(S418.0 == 20233))",
+     "reply_group": 32,
+     "next_npc_line": null,
+     "impact_set_on_completion": 332,
+     "odds_inputs": [
+      "S362.186",
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_142@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 9,
+     "next_npc_line": 1526,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [
+      "S362.184",
+      "S362.186",
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_10@",
+     "offer_gate_group": 142,
+     "offer_gate": "offered if (S362.184 >= 1 and <= 2 & S267.165 >= 3)",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": 170,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 74,
+       "op": 12,
+       "value": [
+        10,
+        80000
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 80000 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "171": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Team@",
+     "offer_gate_group": 331,
+     "offer_gate": "offered if (S262.184 >= 3 and <= 4 & S189.0 == 20233 c8 >= 30) OR (S262.184 >= 3 and <= 4 & NOT(S189.0 == 20233 c8 >= 30) & NOT(S418.0 == 20233))",
+     "reply_group": 10,
+     "next_npc_line": null,
+     "impact_set_on_completion": 332,
+     "odds_inputs": [
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:Team@",
+     "offer_gate_group": 331,
+     "offer_gate": "offered if (S262.184 >= 3 and <= 4 & S189.0 == 20233 c8 >= 30) OR (S262.184 >= 3 and <= 4 & NOT(S189.0 == 20233 c8 >= 30) & NOT(S418.0 == 20233))",
+     "reply_group": 28,
+     "next_npc_line": null,
+     "impact_set_on_completion": 332,
+     "odds_inputs": [
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:Team@",
+     "offer_gate_group": 331,
+     "offer_gate": "offered if (S262.184 >= 3 and <= 4 & S189.0 == 20233 c8 >= 30) OR (S262.184 >= 3 and <= 4 & NOT(S189.0 == 20233 c8 >= 30) & NOT(S418.0 == 20233))",
+     "reply_group": 29,
+     "next_npc_line": null,
+     "impact_set_on_completion": 332,
+     "odds_inputs": [
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_142@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 9,
+     "next_npc_line": 1526,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [
+      "S362.184",
+      "S362.186",
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "172": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_168@",
+     "offer_gate_group": 145,
+     "offer_gate": "offered if (S262.184 >= 1 & S189.0 == 20210 c8 >= 30) OR (S262.184 >= 1 & NOT(S189.0 == 20210 c8 >= 30) & NOT(S418.0 == 20210))",
+     "reply_group": 11,
+     "next_npc_line": 178,
+     "impact_set_on_completion": 333,
+     "odds_inputs": [
+      "S267.87"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_142@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 9,
+     "next_npc_line": 1526,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [
+      "S362.184",
+      "S362.186",
+      "dice",
+      "morale-like"
+     ],
+     "effects": [
+      {
+       "kind": 222,
+       "id": 154,
+       "op": 12,
+       "value": [
+        -10,
+        20
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 20 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "282": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Offensive@",
+     "offer_gate_group": 5,
+     "offer_gate": "offered if (S267.64 == 0)",
+     "reply_group": 137,
+     "next_npc_line": 352,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:Defensive@",
+     "offer_gate_group": 5,
+     "offer_gate": "offered if (S267.64 == 0)",
+     "reply_group": 137,
+     "next_npc_line": 353,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:Reflexes@",
+     "offer_gate_group": 11,
+     "offer_gate": "offered if (S267.64 == 1)",
+     "reply_group": 139,
+     "next_npc_line": 364,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:PuckControl@",
+     "offer_gate_group": 11,
+     "offer_gate": "offered if (S267.64 == 1)",
+     "reply_group": 140,
+     "next_npc_line": 365,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:Athleticism@",
+     "offer_gate_group": 11,
+     "offer_gate": "offered if (S267.64 == 1)",
+     "reply_group": 141,
+     "next_npc_line": 366,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_50@",
+     "offer_gate_group": 203,
+     "offer_gate": "offered if (S267.70 == 0)",
+     "reply_group": 142,
+     "next_npc_line": 367,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_188@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 143,
+     "next_npc_line": 368,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 137,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "283": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Skating@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 144,
+     "next_npc_line": 354,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:Shooting@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 145,
+     "next_npc_line": 355,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_190@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 146,
+     "next_npc_line": 362,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_191@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 147,
+     "next_npc_line": 363,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_75@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 148,
+     "next_npc_line": 356,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_184@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 149,
+     "next_npc_line": 357,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 137,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "284": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Defensive@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 150,
+     "next_npc_line": 358,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_86@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 151,
+     "next_npc_line": 359,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_ARCHETYPE_3@",
+     "offer_gate_group": 9,
+     "offer_gate": "offered if (flag 62 == 1)",
+     "reply_group": 152,
+     "next_npc_line": 360,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:Defense@",
+     "offer_gate_group": 10,
+     "offer_gate": "offered if (flag 63 == 1)",
+     "reply_group": 153,
+     "next_npc_line": 361,
+     "impact_set_on_completion": 300,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 137,
+     "next_npc_line": 177,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ]
+  },
+  "promises": {
+   "0": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_0@",
+   "1": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_1@",
+   "2": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_2@",
+   "3": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_3@",
+   "4": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_4@",
+   "5": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_5@",
+   "6": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_6@",
+   "7": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_7@",
+   "8": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_8@",
+   "9": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_9@",
+   "10": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_10@",
+   "11": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_11@",
+   "12": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_12@",
+   "13": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_13@",
+   "14": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_14@",
+   "15": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_15@",
+   "16": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_16@",
+   "17": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_17@",
+   "18": null,
+   "19": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_19@",
+   "20": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_20@",
+   "21": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_21@",
+   "22": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_22@",
+   "23": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_23@",
+   "24": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_24@",
+   "25": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_25@",
+   "26": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_26@",
+   "27": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_27@",
+   "28": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_28@",
+   "29": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_29@",
+   "30": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_30@",
+   "31": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_31@",
+   "32": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_32@",
+   "33": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_33@",
+   "34": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_34@",
+   "35": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_35@",
+   "36": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_36@",
+   "37": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_37@",
+   "38": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_38@",
+   "39": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_39@",
+   "40": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_40@",
+   "41": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_41@",
+   "42": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_42@",
+   "43": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_43@",
+   "44": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_44@",
+   "45": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_45@",
+   "46": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_46@",
+   "47": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_47@",
+   "48": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_48@",
+   "49": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_49@",
+   "50": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_50@",
+   "51": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_51@",
+   "52": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_52@",
+   "53": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_53@",
+   "54": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_54@",
+   "55": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_55@",
+   "56": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_56@",
+   "57": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_57@",
+   "58": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_58@",
+   "59": null,
+   "60": null,
+   "61": null,
+   "62": null,
+   "63": null,
+   "64": null,
+   "65": null,
+   "66": null,
+   "67": null,
+   "68": null,
+   "69": null,
+   "70": null,
+   "71": null,
+   "72": null,
+   "73": null,
+   "74": null,
+   "75": null,
+   "76": null,
+   "77": null,
+   "78": null,
+   "79": null,
+   "80": null,
+   "81": null,
+   "82": null,
+   "83": null,
+   "84": null,
+   "85": null,
+   "86": null,
+   "87": null,
+   "88": null,
+   "89": null,
+   "90": null,
+   "91": null,
+   "92": null,
+   "93": null,
+   "94": null,
+   "95": null,
+   "96": null,
+   "97": null,
+   "98": null,
+   "99": null,
+   "100": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_100@",
+   "101": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_101@",
+   "102": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_102@",
+   "103": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_103@",
+   "104": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_104@",
+   "105": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_105@",
+   "106": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_106@",
+   "107": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_107@",
+   "108": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_108@",
+   "109": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_109@",
+   "110": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_110@",
+   "111": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_111@",
+   "112": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_112@",
+   "113": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_113@",
+   "114": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_114@",
+   "115": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_115@",
+   "116": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_116@",
+   "117": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_117@",
+   "118": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_118@",
+   "119": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_119@",
+   "120": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_120@",
+   "121": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_121@",
+   "122": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_122@",
+   "123": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_123@",
+   "124": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_124@",
+   "125": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_125@",
+   "126": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_126@",
+   "127": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_127@",
+   "128": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_128@",
+   "129": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_129@",
+   "130": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_130@",
+   "131": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_131@",
+   "132": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_132@",
+   "133": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_133@",
+   "134": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_134@",
+   "135": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_135@",
+   "136": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_136@",
+   "137": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_137@",
+   "138": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_138@",
+   "139": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_139@",
+   "140": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_140@",
+   "141": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_141@",
+   "142": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_142@",
+   "143": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_143@",
+   "144": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_144@",
+   "145": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_145@",
+   "146": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_146@",
+   "147": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_147@",
+   "148": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_148@",
+   "149": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_149@",
+   "150": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_150@",
+   "151": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_151@",
+   "152": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_152@",
+   "153": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_152@",
+   "154": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_154@",
+   "155": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_155@",
+   "156": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_156@",
+   "157": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_157@",
+   "158": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_158@",
+   "159": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_159@",
+   "160": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_160@",
+   "161": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_161@",
+   "162": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_162@",
+   "163": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_163@",
+   "164": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_164@",
+   "165": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_165@",
+   "166": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_166@",
+   "167": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_167@",
+   "168": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_168@",
+   "169": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_169@",
+   "170": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_170@",
+   "171": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_171@",
+   "172": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_172@",
+   "173": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_173@",
+   "174": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_174@",
+   "175": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_175@",
+   "176": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_176@",
+   "177": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_177@",
+   "178": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_178@",
+   "179": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_179@",
+   "180": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_180@",
+   "181": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_181@",
+   "182": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_182@",
+   "183": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_183@",
+   "184": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_184@",
+   "185": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_185@",
+   "186": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_186@",
+   "187": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_187@",
+   "188": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_188@",
+   "189": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_189@",
+   "190": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_190@",
+   "191": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_191@",
+   "192": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_192@",
+   "193": "@loc:TXT_BEGM_PLAYERS_PROMISE_DESC_193@"
+  }
+ },
+ "Coach": {
+  "nodes": {
+   "1": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_0@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 5,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_68@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 11,
+     "next_npc_line": 11,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_WEAKNESSES@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 3,
+     "impact_set_on_completion": 2,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 74,
+       "op": 12,
+       "value": [
+        -2,
+        80
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-2 (second number 80 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 77,
+       "op": 12,
+       "value": [
+        1,
+        92
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "1 (second number 92 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 78,
+       "op": 12,
+       "value": [
+        3,
+        92
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 92 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 200,
+       "op": 23,
+       "value": [
+        120,
+        159
+       ],
+       "row4": [
+        1,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "random between 120 and 159",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "2": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_0@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 11,
+     "next_npc_line": 5,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_67@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 14,
+     "next_npc_line": 11,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_72@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 10,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 198,
+       "op": 12,
+       "value": [
+        -10,
+        80
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 80 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_33@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "3": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_0@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 11,
+     "next_npc_line": 5,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_67@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 14,
+     "next_npc_line": 11,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_72@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 10,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 198,
+       "op": 12,
+       "value": [
+        -10,
+        80
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 80 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 0,
+     "label": "@loc:roster@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 1625,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "4": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_0@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 14,
+     "next_npc_line": 5,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_66@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 15,
+     "next_npc_line": 7,
+     "impact_set_on_completion": 9,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 198,
+       "op": 12,
+       "value": [
+        10,
+        80
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "10 (second number 80 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_84@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 7,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_85@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 8,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_72@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 10,
+     "impact_set_on_completion": 8,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 198,
+       "op": 12,
+       "value": [
+        -10,
+        80
+       ],
+       "row4": [
+        0,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "-10 (second number 80 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "5": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_56@",
+     "offer_gate_group": 70,
+     "offer_gate": "offered if (NOT(S102.9 == 1) & NOT(S418.0 == 20203))",
+     "reply_group": 0,
+     "next_npc_line": 50,
+     "impact_set_on_completion": 159,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": 161,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 200,
+       "op": -1,
+       "value": [
+        160,
+        200
+       ],
+       "row4": [
+        1,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "random between 160 and 200",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "6": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_6@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 9,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_68@",
+     "offer_gate_group": 15,
+     "offer_gate": "offered if (S228.11 < 2)",
+     "reply_group": 11,
+     "next_npc_line": 11,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_68@",
+     "offer_gate_group": 13,
+     "offer_gate": "offered if (S228.11 == 2 & NOT(S418.0 == 20205))",
+     "reply_group": 11,
+     "next_npc_line": 5,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_67@",
+     "offer_gate_group": 14,
+     "offer_gate": "offered if (S228.11 == 3 & NOT(S418.0 == 20205))",
+     "reply_group": 14,
+     "next_npc_line": 5,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "8": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_73@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 1,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S228.11",
+      "S228.41",
+      "S348.143",
+      "S377.10",
+      "S377.15",
+      "S377.30",
+      "S377.50"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_74@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 2,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S327.1",
+      "S327.16",
+      "S327.49",
+      "dice",
+      "engine"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_75@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 3,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S100.0"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_76@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 4,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.11"
+     ],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:Powerplay@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 5,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:PenaltyKill@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 6,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_79@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 7,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_80@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 8,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_81@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 9,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.258",
+      "S327.30",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 9,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_82@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 10,
+     "next_npc_line": 51,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    }
+   ],
+   "38": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_56@",
+     "offer_gate_group": 69,
+     "offer_gate": "offered if (S275.0 == 0 & S326.1 < 1 & NOT(S102.9 == 1) & NOT(S418.0 == 20203))",
+     "reply_group": 0,
+     "next_npc_line": 50,
+     "impact_set_on_completion": 159,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:Playoffs@",
+     "offer_gate_group": 18,
+     "offer_gate": "offered if (S275.0 == 4 & S228.49 == 1 & NOT(S228.515 == 1) & S228.512 == 0 & NOT(S418.0 == 20209) & S275.284 == 1) OR (NOT(S275.0 == 4) & S275.0 == 5 & S228.49 == 1 & NOT(S228.515 == 1) & S228.512 == 0 & NOT(S418.0 == 20209) & S275.284 == 1)",
+     "reply_group": 2,
+     "next_npc_line": 500,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S327.1",
+      "S327.16",
+      "S327.49",
+      "dice",
+      "engine"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:Playoffs@",
+     "offer_gate_group": 19,
+     "offer_gate": "offered if (S189.0 == 20209 c8 >= 5 & S275.0 == 4 & S328.11 > 0 & S227.494 == 1 & S228.511 == 0 & S275.284 == 1) OR (S189.0 == 20209 c8 >= 5 & S275.0 == 4 & S328.11 > 0 & NOT(S227.494 == 1) & S227.495 == 1 & S228.511 == 0 & S275.284 == 1) OR (S189.0 == 20209 c8 >= 5 & S275.0 == 4 & S328.11 > 0 & NOT(S227.494 == 1) & NOT(S227.495 == 1) & S227.496 == 1 & S228.511 == 0 & S275.284 == 1) OR (S189.0 == 20209 c8 >= 5 & S275.0 == 4 & S328.11 > 0 & NOT(S227.494 == 1) & NOT(S227.495 == 1) & NOT(S227.496 == 1) & S227.497 == 1 & S228.511 == 0 & S275.284 == 1) OR (S189.0 == 20209 c8 >= 5 & S275.0 == 4 & S328.11 > 0 & NOT(S227.494 == 1) & NOT(S227.495 == 1) & NOT(S227.496 == 1) & NOT(S227.497 == 1) & S227.498 == 1 & S228.511 == 0 & S275.284 == 1) OR (S189.0 == 20209 c8 >= 5 & S275.0 == 4 & S328.11 > 0 & NOT(S227.494 == 1) & NOT(S227.495 == 1) & NOT(S227.496 == 1) & NOT(S227.497 == 1) & NOT(S227.498 == 1) & S227.499 == 1 & S228.511 == 0 & S275.284 == 1)",
+     "reply_group": 2,
+     "next_npc_line": 500,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S327.1",
+      "S327.16",
+      "S327.49",
+      "dice",
+      "engine"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_OFFSEASON@",
+     "offer_gate_group": 21,
+     "offer_gate": "offered if (S275.0 == 6)",
+     "reply_group": 0,
+     "next_npc_line": 100,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_59@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 225,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 0,
+     "label": "@loc:Continue@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 1650,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": null,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_81@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 233,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 0,
+     "label": "@loc:Continue@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 1650,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "40": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_87@",
+     "offer_gate_group": 5,
+     "offer_gate": "offered if (S189.0 == 20208 c8 >= 30 & engine context > 0 and <= 5) OR (NOT(S189.0 == 20208 c8 >= 30) & NOT(S418.0 == 20208) & NOT(S418.0 == 20202) & engine context > 0 and <= 5) [+2 paths with sub-tree codes [6]]",
+     "reply_group": 10,
+     "next_npc_line": 975,
+     "impact_set_on_completion": 167,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_87@",
+     "offer_gate_group": 4,
+     "offer_gate": "offered if (S418.0 == 20202 & engine context > 0 and <= 5)",
+     "reply_group": 0,
+     "next_npc_line": 976,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_101@",
+     "offer_gate_group": 88,
+     "offer_gate": "offered if (S189.0 == 20220 c8 >= 30 & engine context > 0 and <= 5) OR (NOT(S189.0 == 20220 c8 >= 30) & NOT(S418.0 == 20220) & NOT(S418.0 == 20219) & engine context > 0 and <= 5) [+2 paths with sub-tree codes [6]]",
+     "reply_group": 11,
+     "next_npc_line": 227,
+     "impact_set_on_completion": 203,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_101@",
+     "offer_gate_group": 89,
+     "offer_gate": "offered if (S418.0 == 20219 & engine context > 0 and <= 5)",
+     "reply_group": 11,
+     "next_npc_line": 227,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_44@",
+     "offer_gate_group": 90,
+     "offer_gate": "offered if (S189.0 == 20222 c8 >= 30) OR (NOT(S189.0 == 20222 c8 >= 30) & NOT(S418.0 == 20222) & NOT(S418.0 == 20221))",
+     "reply_group": 12,
+     "next_npc_line": 340,
+     "impact_set_on_completion": 209,
+     "odds_inputs": [
+      "S327.1",
+      "S327.16",
+      "S327.49",
+      "dice",
+      "engine"
+     ],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_97@",
+     "offer_gate_group": 71,
+     "offer_gate": "offered if (S189.0 == 20216 c8 >= 30) OR (NOT(S189.0 == 20216 c8 >= 30) & NOT(S418.0 == 20216) & NOT(S418.0 == 20206))",
+     "reply_group": 2,
+     "next_npc_line": 265,
+     "impact_set_on_completion": 184,
+     "odds_inputs": [
+      "S327.1",
+      "S327.16",
+      "S327.49",
+      "dice",
+      "engine"
+     ],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 201,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "41": [
+    {
+     "index": 0,
+     "chance_used_pct": 0,
+     "label": "@loc:Player@",
+     "offer_gate_group": 78,
+     "offer_gate": "offered if (S275.284 == 1)",
+     "reply_group": 0,
+     "next_npc_line": 232,
+     "impact_set_on_completion": 212,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 0,
+     "label": "@loc:Player@",
+     "offer_gate_group": 78,
+     "offer_gate": "offered if (S275.284 == 1)",
+     "reply_group": 0,
+     "next_npc_line": 233,
+     "impact_set_on_completion": 213,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 0,
+     "label": "@loc:Player@",
+     "offer_gate_group": 78,
+     "offer_gate": "offered if (S275.284 == 1)",
+     "reply_group": 0,
+     "next_npc_line": 234,
+     "impact_set_on_completion": 214,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_63@",
+     "offer_gate_group": 78,
+     "offer_gate": "offered if (S275.284 == 1)",
+     "reply_group": 0,
+     "next_npc_line": 235,
+     "impact_set_on_completion": 215,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_62@",
+     "offer_gate_group": 79,
+     "offer_gate": "offered if (S275.284 == 0)",
+     "reply_group": 0,
+     "next_npc_line": 236,
+     "impact_set_on_completion": 216,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 201,
+     "impact_set_on_completion": 208,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "43": [
+    {
+     "index": 0,
+     "chance_used_pct": 0,
+     "label": "@loc:Offensive@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 201,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:Offensive@",
+     "offer_gate_group": 9,
+     "offer_gate": "offered if (NOT(S275.247 == 2) & NOT(S102.9 == 1))",
+     "reply_group": 5,
+     "next_npc_line": 307,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:Defensive@",
+     "offer_gate_group": 8,
+     "offer_gate": "offered if (NOT(S275.247 == 1) & NOT(S102.9 == 1))",
+     "reply_group": 6,
+     "next_npc_line": 306,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 0,
+     "label": "@loc:Defensive@",
+     "offer_gate_group": 9,
+     "offer_gate": "offered if (NOT(S275.247 == 2) & NOT(S102.9 == 1))",
+     "reply_group": 0,
+     "next_npc_line": 375,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_BALANCED@",
+     "offer_gate_group": 7,
+     "offer_gate": "offered if (NOT(S275.247 == 0) & NOT(S102.9 == 1))",
+     "reply_group": 7,
+     "next_npc_line": 305,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_TEACHER@",
+     "offer_gate_group": 6,
+     "offer_gate": "offered if (NOT(S275.247 == 4) & NOT(S102.9 == 1))",
+     "reply_group": 9,
+     "next_npc_line": 309,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.258",
+      "S327.30",
+      "dice"
+     ],
+     "effects": []
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_PHYSICAL@",
+     "offer_gate_group": 10,
+     "offer_gate": "offered if (NOT(S275.247 == 3) & NOT(S102.9 == 1))",
+     "reply_group": 8,
+     "next_npc_line": 308,
+     "impact_set_on_completion": null,
+     "odds_inputs": [
+      "S275.247",
+      "S275.254",
+      "S275.255",
+      "dice"
+     ],
+     "effects": []
+    }
+   ],
+   "44": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_197@",
+     "offer_gate_group": 91,
+     "offer_gate": "offered if (S275.446 == 3 & NOT(S275.449 == 1)) OR (NOT(S275.446 == 3))",
+     "reply_group": 13,
+     "next_npc_line": 237,
+     "impact_set_on_completion": 217,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 201,
+       "op": 23,
+       "value": [
+        3,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_102@",
+     "offer_gate_group": 82,
+     "offer_gate": "offered if (S275.446 == 2 & NOT(S275.449 == 1)) OR (NOT(S275.446 == 2))",
+     "reply_group": 12,
+     "next_npc_line": 237,
+     "impact_set_on_completion": 197,
+     "odds_inputs": [
+      "S327.1",
+      "S327.16",
+      "S327.49",
+      "dice",
+      "engine"
+     ],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 201,
+       "op": 23,
+       "value": [
+        2,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "2 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_103@",
+     "offer_gate_group": 81,
+     "offer_gate": "offered if (S275.446 == 1 & NOT(S275.449 == 1)) OR (NOT(S275.446 == 1))",
+     "reply_group": 11,
+     "next_npc_line": 237,
+     "impact_set_on_completion": 196,
+     "odds_inputs": [
+      "S275.237",
+      "dice"
+     ],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 201,
+       "op": 23,
+       "value": [
+        1,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "1 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_104@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 13,
+     "next_npc_line": 231,
+     "impact_set_on_completion": 195,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 201,
+       "op": 23,
+       "value": [
+        -1,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "-1 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "45": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_197@",
+     "offer_gate_group": 92,
+     "offer_gate": "offered if (S275.447 == 3 & NOT(S275.450 == 1)) OR (NOT(S275.447 == 3))",
+     "reply_group": 16,
+     "next_npc_line": 238,
+     "impact_set_on_completion": 218,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 202,
+       "op": 23,
+       "value": [
+        3,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_198@",
+     "offer_gate_group": 86,
+     "offer_gate": "offered if (S275.447 == 2 & NOT(S275.450 == 1)) OR (NOT(S275.447 == 2))",
+     "reply_group": 14,
+     "next_npc_line": 238,
+     "impact_set_on_completion": 200,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 202,
+       "op": 23,
+       "value": [
+        2,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "2 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_199@",
+     "offer_gate_group": 85,
+     "offer_gate": "offered if (S275.447 == 1 & NOT(S275.450 == 1)) OR (NOT(S275.447 == 1))",
+     "reply_group": 15,
+     "next_npc_line": 238,
+     "impact_set_on_completion": 199,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 202,
+       "op": 23,
+       "value": [
+        1,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "1 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_104@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 13,
+     "next_npc_line": 247,
+     "impact_set_on_completion": 198,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 202,
+       "op": 23,
+       "value": [
+        -1,
+        39
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "-1 (second number 39 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "80": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_84@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 512,
+     "impact_set_on_completion": 170,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": 10,
+       "size": "between -2 and -1, position chosen by T372 tree 10",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_85@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 513,
+     "impact_set_on_completion": 171,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 12,
+       "size": "between -2 and -1, position chosen by T372 tree 12",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:Powerplay@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 514,
+     "impact_set_on_completion": 172,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 212,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 213,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": 14,
+       "size": "between -2 and -1, position chosen by T372 tree 14",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:PenaltyKill@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 515,
+     "impact_set_on_completion": 173,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 212,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 16,
+       "size": "between -2 and -1, position chosen by T372 tree 16",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 213,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 0,
+     "label": "@loc:TXT_CONVO_TACT_15@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 515,
+     "impact_set_on_completion": 173,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 212,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 16,
+       "size": "between -2 and -1, position chosen by T372 tree 16",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 213,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "81": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_84@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 512,
+     "impact_set_on_completion": 170,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": 10,
+       "size": "between -2 and -1, position chosen by T372 tree 10",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_85@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 513,
+     "impact_set_on_completion": 171,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 12,
+       "size": "between -2 and -1, position chosen by T372 tree 12",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "82": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Discipline@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 516,
+     "impact_set_on_completion": 187,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:PenaltyKill@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 515,
+     "impact_set_on_completion": 173,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 212,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 16,
+       "size": "between -2 and -1, position chosen by T372 tree 16",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 213,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "83": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:Powerplay@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 514,
+     "impact_set_on_completion": 172,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 212,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 213,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": 14,
+       "size": "between -2 and -1, position chosen by T372 tree 14",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:PenaltyKill@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 515,
+     "impact_set_on_completion": 173,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 212,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 16,
+       "size": "between -2 and -1, position chosen by T372 tree 16",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 213,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "84": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_84@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 512,
+     "impact_set_on_completion": 170,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": 10,
+       "size": "between -2 and -1, position chosen by T372 tree 10",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_85@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 513,
+     "impact_set_on_completion": 171,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 12,
+       "size": "between -2 and -1, position chosen by T372 tree 12",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    }
+   ],
+   "85": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_84@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 512,
+     "impact_set_on_completion": 170,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": 10,
+       "size": "between -2 and -1, position chosen by T372 tree 10",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_85@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 513,
+     "impact_set_on_completion": 171,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 210,
+       "op": 23,
+       "value": [
+        -2,
+        -1
+       ],
+       "row4": [
+        0,
+        1
+       ],
+       "placement_tree_T372": 12,
+       "size": "between -2 and -1, position chosen by T372 tree 12",
+       "when": "on completion (f8[0])"
+      },
+      {
+       "kind": 217,
+       "id": 211,
+       "op": 23,
+       "value": [
+        3,
+        4
+       ],
+       "row4": [
+        0,
+        null
+       ],
+       "placement_tree_T372": -1,
+       "size": "3 (second number 4 is not a magnitude)",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_86@",
+     "offer_gate_group": 72,
+     "offer_gate": "offered if (S275.247 == 3)",
+     "reply_group": 0,
+     "next_npc_line": 517,
+     "impact_set_on_completion": 188,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_86@",
+     "offer_gate_group": 73,
+     "offer_gate": "offered if (NOT(S275.247 == 3))",
+     "reply_group": 0,
+     "next_npc_line": 517,
+     "impact_set_on_completion": 193,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ],
+   "145": [
+    {
+     "index": 0,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_16@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 1650,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 1,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_97@",
+     "offer_gate_group": 45,
+     "offer_gate": "offered if (S275.247 != 0)",
+     "reply_group": 0,
+     "next_npc_line": 1653,
+     "impact_set_on_completion": 137,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 200,
+       "op": 23,
+       "value": [
+        0,
+        39
+       ],
+       "row4": [
+        1,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "random between 0 and 39",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 2,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_97@",
+     "offer_gate_group": 46,
+     "offer_gate": "offered if (S275.247 != 1)",
+     "reply_group": 0,
+     "next_npc_line": 1653,
+     "impact_set_on_completion": 138,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 200,
+       "op": 23,
+       "value": [
+        80,
+        119
+       ],
+       "row4": [
+        1,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "random between 80 and 119",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 3,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_97@",
+     "offer_gate_group": 47,
+     "offer_gate": "offered if (S275.247 != 2)",
+     "reply_group": 0,
+     "next_npc_line": 1653,
+     "impact_set_on_completion": 139,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 200,
+       "op": 23,
+       "value": [
+        40,
+        79
+       ],
+       "row4": [
+        1,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "random between 40 and 79",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 4,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_97@",
+     "offer_gate_group": 48,
+     "offer_gate": "offered if (S275.247 != 3)",
+     "reply_group": 0,
+     "next_npc_line": 1653,
+     "impact_set_on_completion": 140,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 200,
+       "op": 23,
+       "value": [
+        120,
+        159
+       ],
+       "row4": [
+        1,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "random between 120 and 159",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 5,
+     "chance_used_pct": 100,
+     "label": "@loc:TXT_CONVO_TACT_97@",
+     "offer_gate_group": 49,
+     "offer_gate": "offered if (S275.247 != 4)",
+     "reply_group": 0,
+     "next_npc_line": 1653,
+     "impact_set_on_completion": 141,
+     "odds_inputs": [],
+     "effects": [
+      {
+       "kind": 217,
+       "id": 200,
+       "op": 23,
+       "value": [
+        160,
+        200
+       ],
+       "row4": [
+        1,
+        0
+       ],
+       "placement_tree_T372": -1,
+       "size": "random between 160 and 200",
+       "when": "on completion (f8[0])"
+      }
+     ]
+    },
+    {
+     "index": 6,
+     "chance_used_pct": 100,
+     "label": "@loc:Defensive@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 1654,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 7,
+     "chance_used_pct": 100,
+     "label": "@loc:Offensive@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 1655,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    },
+    {
+     "index": 8,
+     "chance_used_pct": 100,
+     "label": "@loc:Offensive@",
+     "offer_gate_group": -1,
+     "offer_gate": "",
+     "reply_group": 0,
+     "next_npc_line": 1656,
+     "impact_set_on_completion": null,
+     "odds_inputs": [],
+     "effects": []
+    }
+   ]
+  },
+  "promises": {
+   "0": null,
+   "1": "@loc:TXT_BEGM_COACH_PROMISE_DESC_1@",
+   "2": "@loc:TXT_BEGM_COACH_PROMISE_DESC_2@",
+   "3": "@loc:TXT_BEGM_COACH_PROMISE_DESC_3@",
+   "4": "@loc:TXT_BEGM_COACH_PROMISE_DESC_4@",
+   "5": "@loc:TXT_BEGM_COACH_PROMISE_DESC_5@",
+   "6": "@loc:TXT_BEGM_COACH_PROMISE_DESC_6@",
+   "7": "@loc:TXT_BEGM_COACH_PROMISE_DESC_7@",
+   "8": "@loc:TXT_BEGM_COACH_PROMISE_DESC_8@",
+   "9": "@loc:TXT_BEGM_COACH_PROMISE_DESC_9@",
+   "10": "@loc:TXT_BEGM_COACH_PROMISE_DESC_10@",
+   "11": "@loc:TXT_BEGM_COACH_PROMISE_DESC_11@",
+   "12": "@loc:TXT_BEGM_COACH_PROMISE_DESC_12@",
+   "13": "@loc:TXT_BEGM_COACH_PROMISE_DESC_13@",
+   "14": "@loc:TXT_BEGM_COACH_PROMISE_DESC_14@",
+   "15": "@loc:TXT_BEGM_COACH_PROMISE_DESC_15@",
+   "16": null,
+   "17": null,
+   "18": null
+  }
+ }
+}

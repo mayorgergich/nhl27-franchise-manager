@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="435" height="426" font-family="sans-serif" font-size="10"><rect width="100%" height="100%" fill="#fff"/><text x="4" y="11" font-size="11">PK 2-1 (3-man active triangle) (feet from our blue line; strong = puck side right; red F, blue D, purple any)</text>
+<g transform="translate(3,16)"><rect x="0" y="0" width="425.0" height="400" fill="#eef4fb" stroke="#345"/>
+<line x1="0" x2="425.0" y1="0" y2="0" stroke="#2255cc"/>
+<line x1="0" x2="425.0" y1="320" y2="320" stroke="#cc2222"/>
+<line x1="0" x2="425.0" y1="375" y2="375" stroke="#445"/>
+<line x1="212.5" x2="212.5" y1="0" y2="400" stroke="#9ab" stroke-dasharray="3"/>
+<text x="3" y="396" font-size="9" fill="#123"></text>
+<circle cx="212" cy="180" r="6" fill="#939"/>
+<text x="190" y="183" fill="#123" font-size="8">high man A</text>
+<circle cx="212" cy="180" r="6" fill="#939"/>
+<text x="190" y="183" fill="#123" font-size="8">high man B</text>
+<circle cx="212" cy="240" r="6" fill="#939"/>
+<text x="190" y="243" fill="#123" font-size="8">low man</text>
+</g>
+</svg>

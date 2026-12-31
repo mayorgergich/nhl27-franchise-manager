@@ -1,0 +1,566 @@
+{
+ "items": [
+  {
+   "id": 220,
+   "short": "TRADE",
+   "name": "TRADE_DIFFICULTY",
+   "display": "@loc:TXT_TRADE_DIFFICULTY@",
+   "labels": {
+    "0": "@loc:TXT_EASY@",
+    "1": "@loc:Medium@",
+    "2": "@loc:TXT_HARD@"
+   },
+   "short_values": {
+    "0": "@loc:TXT_EASY_TILE@",
+    "1": "MED",
+    "2": "HARD"
+   },
+   "default": 1,
+   "proven": [
+    1
+   ],
+   "pages": [
+    "trades"
+   ],
+   "partial": {
+    "what": "TRADE ANSWERS AND THE TRADE FINDER",
+    "proven": [
+     0,
+     1,
+     2
+    ],
+    "rest": "PLAYER VALUE (CONTRACT TERM)"
+   },
+   "effect": "gt 8.15"
+  },
+  {
+   "id": 78,
+   "short": "CPU TRADES",
+   "name": "DYNASTY_CPU_TRADES",
+   "display": "@loc:TXT_DYNASTY_CPU_TRADES@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "short_values": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "default": 1,
+   "proven": [
+    1
+   ],
+   "pages": [
+    "trades"
+   ],
+   "partial": null,
+   "effect": "gt 8.16"
+  },
+  {
+   "id": 390,
+   "short": "FOG",
+   "name": "DYNASTY_SCOUTING_FOG_OF_WAR",
+   "display": "@loc:TXT_DYNASTY_SCOUTING_FOG_OF_WAR@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "short_values": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "default": 1,
+   "proven": [
+    0,
+    1
+   ],
+   "pages": [],
+   "partial": null,
+   "effect": "gt 13.2-13.4"
+  },
+  {
+   "id": 278,
+   "short": "OWNER",
+   "name": "DYNASTY_OWNER_MODE",
+   "display": "@loc:OwnerMode@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "short_values": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "default": 1,
+   "proven": [
+    0,
+    1
+   ],
+   "pages": [],
+   "partial": null,
+   "effect": "gt 16, 16.1"
+  },
+  {
+   "id": 280,
+   "short": "FIRING",
+   "name": "DYNASTY_OWNER_EVALUATION",
+   "display": "@loc:OwnerFiring@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "short_values": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "default": 1,
+   "proven": [
+    0,
+    1
+   ],
+   "pages": [],
+   "partial": null,
+   "effect": "gt 16.1-16.2 (job security)"
+  },
+  {
+   "id": 14,
+   "short": "INJURIES",
+   "name": "INJURIES",
+   "display": "@loc:Injuries@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "short_values": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "default": 1,
+   "proven": [
+    1
+   ],
+   "pages": [
+    "roster"
+   ],
+   "partial": null,
+   "effect": "gt 15 (injuries)"
+  },
+  {
+   "id": 80,
+   "short": "INJ RATE",
+   "name": "INJURIES_GAMEPLAY_HUMAN",
+   "display": "@loc:INJURY_OCCURENCE@",
+   "labels": {},
+   "short_values": {},
+   "default": 2,
+   "proven": [
+    50
+   ],
+   "pages": [
+    "roster"
+   ],
+   "partial": null,
+   "effect": "effect not decoded"
+  },
+  {
+   "id": 150,
+   "short": "CPU INJ RATE",
+   "name": "INJURIES_GAMEPLAY_CPU",
+   "display": "@loc:INJURY_OCCURENCE@",
+   "labels": {},
+   "short_values": {},
+   "default": 2,
+   "proven": [
+    50
+   ],
+   "pages": [
+    "roster"
+   ],
+   "partial": null,
+   "effect": "effect not decoded"
+  },
+  {
+   "id": 432,
+   "short": "DRAFT CLASS",
+   "name": "SIM_ROOKIE_CLASS_QUALITY",
+   "display": "@loc:TXT_SIM_ROOKIE_CLASS_QUALITY@",
+   "labels": {
+    "0": "LOW",
+    "1": "@loc:Medium@",
+    "2": "@loc:High@"
+   },
+   "short_values": {
+    "0": "LOW",
+    "1": "MED",
+    "2": "@loc:TXT_HIGH@"
+   },
+   "default": 1,
+   "proven": [
+    1
+   ],
+   "pages": [
+    "draft"
+   ],
+   "partial": null,
+   "effect": "gt 15, 10"
+  },
+  {
+   "id": 433,
+   "short": "PROSPECTS",
+   "name": "SIM_ROOKIE_QUALITY",
+   "display": "@loc:TXT_SIM_ROOKIE_QUALITY@",
+   "labels": {
+    "0": "LOW",
+    "1": "@loc:Medium@",
+    "2": "@loc:High@"
+   },
+   "short_values": {
+    "0": "LOW",
+    "1": "MED",
+    "2": "@loc:TXT_HIGH@"
+   },
+   "default": 1,
+   "proven": [
+    1
+   ],
+   "pages": [
+    "draft"
+   ],
+   "partial": null,
+   "effect": "gt 15, 10"
+  }
+ ],
+ "audited": [
+  {
+   "id": 16,
+   "display": "@loc:AssistantCoachEditLines@",
+   "labels": {
+    "0": "YES",
+    "1": "MINIMAL",
+    "2": "NO"
+   },
+   "proven": [
+    0,
+    2
+   ]
+  },
+  {
+   "id": 75,
+   "display": "@loc:TXT_TRADE_POPUPS@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON",
+    "2": "@loc:TXT_STARS_ONLY@"
+   },
+   "proven": [
+    1
+   ]
+  },
+  {
+   "id": 154,
+   "display": "@loc:TXT_WAIVERS@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    1
+   ]
+  },
+  {
+   "id": 216,
+   "display": "@loc:TXT_AUTO_SIGN_FA@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 218,
+   "display": "@loc:TXT_BAP_PENALIZE_SIMMING@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 247,
+   "display": "@loc:TXT_BAP_OFF_ICE_TRAINING_POP_UP@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 279,
+   "display": "@loc:FinancialAdvisor@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": 349,
+   "display": "@loc:TXT_DYNASTY_AUTO_ACCEPT_RELOCATION@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 371,
+   "display": "@loc:TXT_PLAYER_MORAL@",
+   "labels": {
+    "0": "@loc:TXT_CONT_OT@",
+    "1": "@loc:Shootout@",
+    "2": "@loc:OT3ThenShootout@",
+    "3": "@loc:5MinThenShootout@"
+   },
+   "proven": [
+    1
+   ]
+  },
+  {
+   "id": 372,
+   "display": "Dynasty Expansion Draft Flow",
+   "labels": {
+    "0": "@loc:Classic@",
+    "1": "DO_REAL_EXPANSION",
+    "2": "DO_CUSTOM_EXPANSION"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 373,
+   "display": "Dynasty Expansion Custom Team Type",
+   "labels": {
+    "0": "IMPORT_CREATED",
+    "1": "NEW_CREATED"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 383,
+   "display": "Sub Mode",
+   "labels": {
+    "0": "FRANCHISE_CLASSIC",
+    "1": "FRANCHISE_DEFAULT_TEAMS",
+    "2": "FRANCHISE_EXPANSION",
+    "3": "FRANCHISE_CUSTOM_LEAGUES"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 391,
+   "display": "@loc:TXT_DYNASTY_SCOUTING_FOW_SHOW_OVERALL@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 392,
+   "display": "@loc:TXT_DYNASTY_SCOUTING_FOW_SHOW_INDIVIDUAL_RATINGS@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 393,
+   "display": "@loc:TXT_DYNASTY_SCOUTING_FOW_SHOW_POTENTIAL@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 394,
+   "display": "@loc:TXT_DYNASTY_SCOUTING_FOW_SHOW_PLAYER_ROLE@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 395,
+   "display": "@loc:TXT_DYNASTY_SCOUTING_FOW_SHOW_PLAYER_STYLE@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    0
+   ]
+  },
+  {
+   "id": 422,
+   "display": "@loc:TXT_SIM_SHOOTING_PERCENTAGE@",
+   "labels": {
+    "0": "LOW",
+    "1": "@loc:Medium@",
+    "2": "@loc:High@"
+   },
+   "proven": [
+    1
+   ]
+  },
+  {
+   "id": 434,
+   "display": "@loc:TXT_SIM_SHOT_FREQUENCY@",
+   "labels": {
+    "0": "LOW",
+    "1": "@loc:Medium@",
+    "2": "@loc:High@"
+   },
+   "proven": [
+    2
+   ]
+  },
+  {
+   "id": 444,
+   "display": "@loc:TXT_DYNASTY_EXCEPTION_SETTING@",
+   "labels": {
+    "0": "OFF",
+    "1": "ON"
+   },
+   "proven": [
+    1
+   ]
+  },
+  {
+   "id": 452,
+   "display": "@loc:NumberOfTeams@",
+   "labels": {
+    "0": "AUTHENTIC",
+    "3": "3",
+    "4": "4",
+    "5": "5",
+    "6": "6",
+    "7": "7",
+    "8": "8",
+    "9": "9",
+    "10": "10",
+    "11": "11",
+    "12": "12",
+    "13": "13",
+    "14": "14",
+    "15": "15",
+    "16": "16",
+    "17": "17",
+    "18": "18",
+    "19": "19",
+    "20": "20",
+    "21": "21",
+    "22": "22",
+    "23": "23",
+    "24": "24",
+    "25": "25",
+    "26": "26_TEAMS",
+    "27": "27_TEAMS",
+    "28": "28_TEAMS",
+    "29": "29_TEAMS",
+    "30": "30_TEAMS",
+    "31": "31_TEAMS",
+    "32": "32_TEAMS",
+    "33": "33_TEAMS",
+    "34": "34_TEAMS",
+    "35": "35_TEAMS",
+    "36": "36_TEAMS",
+    "37": "37_TEAMS",
+    "38": "38_TEAMS",
+    "39": "39_TEAMS",
+    "40": "40_TEAMS",
+    "41": "41_TEAMS",
+    "42": "42_TEAMS",
+    "43": "43_TEAMS",
+    "44": "44_TEAMS",
+    "45": "45_TEAMS",
+    "46": "46_TEAMS",
+    "47": "47_TEAMS",
+    "48": "48_TEAMS"
+   },
+   "proven": [
+    32
+   ]
+  }
+ ],
+ "wrgi": {
+  "75": 137,
+  "76": 138,
+  "78": 86,
+  "154": 126,
+  "124": 83,
+  "16": 142,
+  "215": 144,
+  "120": 63,
+  "185": 118,
+  "216": 145,
+  "220": 146,
+  "218": 155,
+  "281": 60,
+  "247": 158,
+  "248": 159,
+  "249": 160,
+  "416": 161,
+  "266": 162,
+  "278": 163,
+  "280": 164,
+  "279": 165,
+  "420": 191,
+  "348": 166,
+  "349": 167,
+  "371": 173,
+  "372": 174,
+  "373": 175,
+  "378": 176,
+  "386": 143,
+  "387": 139,
+  "388": 140,
+  "389": 141,
+  "390": 182,
+  "391": 183,
+  "392": 184,
+  "393": 185,
+  "394": 186,
+  "395": 187,
+  "396": 188,
+  "415": 189,
+  "419": 190,
+  "444": 194
+ }
+}

@@ -1,0 +1,928 @@
+"""Roster Manager backend (WRITES new RosterCustom slots, never overwrites one).
+
+The ROSTERS side of the app: the library of custom rosters in the save
+folder plus the read-only default-roster base in the manager's home, which roster the game loads at every boot (and
+new franchises copy), one open roster with pending edits (ratings with overall recalculated, potential tier and
+confidence), and "save as a new custom roster" under a name of the player's choosing. Writing follows the franchise
+side's safety layer: refused while the emulator runs or holds the save folder, staged and re-read in the manager's
+home first, then moved into the free slot (the swap never replaces an existing folder). nhl27core.rosters has the
+format notes. Registered in QML as the singleton `Rosters` (module Nhl27)."""
+from __future__ import annotations
+
+import os
+import time
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from nhl27core import chemistry as CH
+from nhl27core import potential as PT
+from nhl27core import projection as PJ
+from nhl27core import rostergrowth as RG
+from nhl27core import ratings as R
+from nhl27core import rostermoves as RM
+from nhl27core import rosters as RS
+from nhl27core import store
+
+GROUPS = ("ALL", "F", "D", "G")
+SORTS = ("ovr", "name", "team", "tier")
+MAX_ROWS = 600                           # list rows shown (search narrows it)
+BASE_KEY = "base"
+
+
+class RosterManagerBoard(QObject):
+    changed = Signal()
+    cardChanged = Signal()
+
+    def __init__(self, backend):
+        super().__init__()
+        self.b = backend
+        self._r: RS.Roster | None = None
+        self._key = ""
+        self._edits: dict[int, dict] = {}
+        self._ops: list[dict] = []           # team moves and new players, in order
+        self._teams: list[dict] = []         # NHL + AHL teams of the open roster (rostermoves.teams)
+        self._tab = "ratings"                # card: ratings | team | new
+        self._dst = -1                       # TEAM tab: destination team number
+        self._swap = None                    # TEAM tab: swap partner pid (None = a spare / call-up fills his spots)
+        self._new = {"first": "", "last": "", "team": None, "clearXf": False}
+        self._op_msg = ""
+        self._op_ok = True
+        self._search = ""
+        self._league = "ALL LEAGUES"
+        self._ffilter = ""                   # ALL FIELDS tab: search text
+        self._team = "ALL TEAMS"
+        self._group = "ALL"
+        self._sort = "ovr"
+        self._sel = -1
+        self._name = ""
+        self._msg = ""
+        self._msg_ok = True
+        self._lib: list[dict] = []
+        self._active: dict = {}
+        self._error = ""
+        self._rows_cache = None
+        self._view = "org"                   # list panel: org (an NHL team picked) | list
+        self._ovr_msg = ""                   # card: the overall edit's 'can't reach' note
+        self._gt: dict[int, int] = {}        # card: next-season targets the player set (pid -> overall)
+        self._org_cache = None
+
+    # ------------------------------------------------------------------ library
+    def _home(self):
+        return self.b.home
+
+    def _dir(self):
+        return self.b.save_dir
+
+    @Slot()
+    def refresh(self):
+        lib = []
+        base = RS.base_dir(self._home().root)
+        if base.is_dir():
+            lib.append({"key": BASE_KEY, "slot": "", "title": "DEFAULT ROSTER (DISC)", "path": str(base), "game": "",
+                        "when": "READ-ONLY BASE IN THE MANAGER'S FOLDER", "base": True})
+        names = RS.manager_names(self._home().root)
+        for s in store.list_slots(self._dir()):
+            if s["group"] != "roster":
+                continue
+            title = s["title"] or s["slot"]
+            mine = names.get(s["slot"])
+            if mine:                                          # the name the player gave it here (keyed by slot + hash)
+                try:
+                    same = RS.db_hash(self._dir() / s["slot"]) == mine["hash"]
+                except (OSError, ValueError):
+                    same = False
+                title = mine["name"] + ("" if same else " (CHANGED IN THE GAME SINCE)")
+            lib.append({"key": s["slot"], "slot": s["slot"], "title": title.upper(),
+                        "game": RS.game_label(s["slot"]).upper(),
+                        "path": str(self._dir() / s["slot"]), "base": False,
+                        "when": time.strftime("SAVED %b %d %H:%M", time.localtime(s["mtime"])).upper()})
+        self._lib = lib
+        self._active = RS.active_roster(self._dir())
+        if not self._r and lib:
+            self.openRoster(lib[0]["key"])
+            return
+        self.changed.emit()
+
+    @Slot(str)
+    def openRoster(self, key):
+        e = next((x for x in self._lib if x["key"] == key), None)
+        if e is None:
+            return
+        try:
+            from pathlib import Path
+            self._r = RS.Roster(Path(e["path"]))
+            self._key = key
+            self._edits = {}
+            self._ops = []
+            self._teams = RM.movable_teams(self._r.sd.dec)     # every real club (316), not only NHL / AHL
+            self._op_msg = ""
+            self._sel = -1
+            self._rows_cache = None
+            self._org_cache = None
+            self._gt = {}
+            self._error = ""
+            self._name = ""
+            self._msg = ""
+            rows = self._rows()
+            self._sel = rows[0]["pid"] if rows else -1
+        except (OSError, ValueError) as ex:
+            self._r, self._key, self._error = None, "", f"{type(ex).__name__}: {ex}"
+        self.changed.emit()
+        self.cardChanged.emit()
+
+    # ------------------------------------------------------------------ helpers
+    def _player(self, pid):
+        return self._r.by_pid.get(pid) if self._r else None
+
+    def _ratings(self, p) -> dict:
+        return {**self._r.ratings(p), **{k: v for k, v in self._edits.get(p.pid, {}).items() if k not in (RS.TIER, RS.CONF)}}
+
+    def _ovr(self, p) -> int:
+        ed = self._edits.get(p.pid)
+        if not ed or not any(k not in (RS.TIER, RS.CONF) for k in ed):
+            return self._r.overall(p)
+        return R.compute(p.kind, p.ptype, self._ratings(p))["FLFh"]
+
+    def _pot(self, p):
+        base = self._r.potential(p)
+        if base is None:
+            return None
+        ed = self._edits.get(p.pid, {})
+        return ed.get(RS.TIER, base[0]), ed.get(RS.CONF, base[1])
+
+    def _pot_view(self, p) -> dict:
+        """The stored potential in the game's words, confidence first ('MED TOP 9 F', as Edit Players shows it), whether
+        those names were seen on the game's screens, and for 26+ what a new franchise shows instead
+        (nhl27core.potential.roster_view: band of his overall, EXACT from 27; 'potFr' only when it differs, with
+        'MAY DROP' from 30 and 'BAND EDGE' where the two candidate band tables disagree)."""
+        pot = self._pot(p)
+        if pot is None:
+            return {"pot": "–", "potSeen": True, "potFr": "", "potFrNote": ""}
+        t, c = pot
+        stored = f"{RS.conf_label(c)} {RS.tier_label(t, p.group)}"
+        v = PT.roster_view(self._r.age(p), self._ovr(p), t - 1, c - 1, p.group)
+        differs = v["byBand"] and v["text"] != stored
+        note = " · ".join(x for x, on in (("MAY DROP", v["mayDrop"]), ("BAND EDGE", v["unsure"])) if on)
+        return {"pot": stored, "potSeen": RS.tier_seen(t, p.group) and RS.conf_seen(c),
+                "potFr": v["text"] if differs else "", "potFrNote": note if differs else ""}
+
+    def _rows(self) -> list[dict]:
+        if self._rows_cache is not None:
+            return self._rows_cache
+        if not self._r:
+            return []
+        q = self._search.casefold().strip()
+        out = []
+        for p in self._r.players:
+            if self._group != "ALL" and p.group != self._group:
+                continue
+            if self._league != "ALL LEAGUES" and p.extra.get("leagueName", "").upper() != self._league:
+                continue
+            if self._team != "ALL TEAMS" and p.team.upper() != self._team:
+                continue
+            if q and q not in p.name.casefold() and q not in p.team.casefold():
+                continue
+            if p.first.startswith("SDB_CLASS"):                # create-a-player class templates, not players
+                continue
+            pot = self._pot(p)
+            mv = self._move_of(p.pid)
+            out.append({"pid": p.pid, "name": p.name.upper(),
+                        "team": ("→ " + self._team_name(mv["dst"])) if mv else p.team.upper(), "league": p.league,
+                        "pos": p.pos, "ovr": self._ovr(p), "tier": pot[0] if pot else 99,
+                        "edited": p.pid in self._edits or bool(mv),
+                        "type": R.type_name(p.kind, p.ptype).upper(), **self._pot_view(p)})
+        key = {"ovr": lambda r: (-r["ovr"], r["name"]), "name": lambda r: r["name"],
+               "team": lambda r: (r["team"] == "", r["team"], -r["ovr"]), "tier": lambda r: (r["tier"], -r["ovr"])}
+        out.sort(key=key[self._sort])
+        self._rows_cache = out
+        return out
+
+    def _team_name(self, row) -> str:
+        if row is None:
+            return "FREE AGENT"
+        return next((x["fullName"].upper() for x in self._teams if x["row"] == row), f"TEAM {row}")
+
+    def _team_label(self, x) -> str:
+        lg = x["league"] if x["league"] in ("NHL", "AHL") else x["leagueName"].upper()
+        return f"{x['fullName'].upper()} · {lg}"
+
+    def _primary(self, pid):
+        p = self._player(pid)
+        return next((m["team"] for m in self._r.memberships(p) if m["primary"]), None) if p else None
+
+    def _move_of(self, pid):
+        return next((o for o in self._ops if o["op"] == "move" and o["pid"] == pid), None)
+
+    def _try_ops(self, ops) -> str:
+        """'' when the edits + these operations build a consistent roster, else the reason."""
+        try:
+            self._r.build_db(self._edits, [dict(o) for o in ops])
+            return ""
+        except (ValueError, KeyError) as e:
+            return str(e)
+
+    def _dirty(self):
+        self._rows_cache = None
+        self._org_cache = None
+        self.changed.emit()
+        self.cardChanged.emit()
+
+    # ------------------------------------------------------------------ properties
+    def _get_info(self):
+        a = self._active
+        r = self._r
+        lock = self.b.folder.lock()
+        nxt = RS.next_free(self._dir())
+        n_fields = sum(len(v) for v in self._edits.values()) + len(self._ops)
+        cur = next((x for x in self._lib if x["key"] == self._key), None)
+        # creating a franchise asks Default or Custom; Custom copies the active custom roster
+        if a.get("ok") and a.get("name"):
+            here = (self._dir() / a["name"]).is_dir()
+            act = (f"{RS.game_label(a['name']).upper()} ({a['name']}"
+                   + (f": {a['title'].upper()})" if here and a["title"] else ")" if here else ", NOT IN THE SAVE FOLDER)"))
+            act_warn = f"NEW FRANCHISE → CUSTOM = {RS.game_label(a['name']).upper()}"
+        elif a.get("ok"):
+            act, act_warn = "DEFAULT ROSTER (NO CUSTOM ROSTER ACTIVE)", "NEW FRANCHISE → CUSTOM = NONE ACTIVE"
+        else:
+            act, act_warn = "UNKNOWN", f"COULD NOT READ PROFILE0: {a.get('error', '')}".upper()
+        return {
+            "ready": r is not None, "error": self._error, "key": self._key,
+            "title": cur["title"] if cur else "", "isBase": bool(cur and cur["base"]),
+            "players": len(r.players) if r else 0, "shown": min(len(self._rows()), MAX_ROWS), "matches": len(self._rows()),
+            "active": act, "activeWarn": act_warn, "activeSlot": a.get("name", ""),
+            "baseMissing": not RS.base_dir(self._home().root).is_dir(),
+            "search": self._search, "team": self._team, "group": self._group, "sort": self._sort,
+            "teams": ["ALL TEAMS"] + sorted({p.team.upper() for p in r.players if p.team and (
+                self._league == "ALL LEAGUES" or p.extra.get("leagueName", "").upper() == self._league)}) if r else ["ALL TEAMS"],
+            "league": self._league, "fieldFilter": self._ffilter,
+            "leagues": ["ALL LEAGUES"] + sorted({p.extra.get("leagueName", "").upper() for p in r.players
+                                                 if p.extra.get("leagueName")}) if r else ["ALL LEAGUES"],
+            "editedPlayers": len(set(self._edits) | {o["pid"] for o in self._ops if o["op"] == "move"})
+                             + sum(1 for o in self._ops if o["op"] == "create"), "editedFields": n_fields,
+            "tab": self._tab, "opMsg": self._op_msg, "opOk": self._op_ok,
+            "orgAvail": self._org_team() is not None, "view": self._view,
+            "locked": lock.blocked, "lockText": lock.text.upper() if lock.blocked else "",
+            "target": nxt[0] if nxt else "", "targetGame": nxt[1].upper() if nxt else "",
+            "defaultName": nxt[1] if nxt else "", "name": self._name, "game": cur["game"] if cur else "",
+            "canSave": bool(r and (self._edits or self._ops) and nxt and not lock.blocked),
+            "msg": self._msg, "msgOk": self._msg_ok, "saveDir": str(self._dir()),
+        }
+
+    info = Property("QVariantMap", _get_info, notify=changed)
+
+    def _get_library(self):
+        a = self._active.get("name", "")
+        return [{**x, "active": bool(a) and x["slot"] == a, "open": x["key"] == self._key} for x in self._lib]
+
+    library = Property("QVariantList", _get_library, notify=changed)
+
+    def _get_rows(self):
+        return [{**r, "sel": r["pid"] == self._sel} for r in self._rows()[:MAX_ROWS]]
+
+    rows = Property("QVariantList", _get_rows, notify=changed)
+
+    def _get_card(self):
+        p = self._player(self._sel)
+        if p is None:
+            return {}
+        r = self._r
+        base = r.ratings(p)
+        cur = self._ratings(p)
+        calc = R.compute(p.kind, p.ptype, cur)
+        pot0 = r.potential(p)
+        pot = self._pot(p)
+        groups = []
+        for cat, codes in R.CARD[p.kind]:
+            groups.append({"label": R.label(p.kind, cat).upper(), "value": calc[cat],
+                           "rows": [{"code": c, "label": R.label(p.kind, c).upper(), "value": cur[c],
+                                     "d": cur[c] - base[c]} for c in codes]})
+        g = p.group
+        sh = PT.shown(r.age(p))
+        ok = self._overall_ok(p)
+        lev = R.levers(p.kind, p.ptype, cur) if ok and (R.type_exact(p.kind, p.ptype) or p.ptype in R.PARAMS) else []
+        return {
+            "pid": p.pid, "name": p.name.upper(), "team": (p.team or "NO TEAM").upper(), "pos": p.pos,
+            "age": r.age(p) if r.age(p) is not None else "", "ovrOk": ok, "ovrMsg": self._ovr_msg,
+            "levers": [{"label": R.label(p.kind, k).upper(), "gain": f"+{v:.2f}"} for k, v in lev],
+            "tierShown": sh["tier"], "confShown": sh["acc"], **{k: v for k, v in self._pot_view(p).items()},
+            "growth": self._growth_view(p),
+            "type": R.type_name(p.kind, p.ptype).upper(), "kind": p.kind,
+            "ovr": calc["FLFh"], "ovr0": r.overall(p), "groups": groups,
+            "hasPot": pot is not None,
+            "tier": pot[0] if pot else 0, "tier0": pot0[0] if pot0 else 0,
+            "conf": pot[1] if pot else 0, "conf0": pot0[1] if pot0 else 0,
+            "tierLabel": RS.tier_label(pot[0], g) if pot else "", "confLabel": RS.conf_label(pot[1]) if pot else "",
+            "tierText": self._tier_opt(pot[0], g) if pot else "", "confText": self._conf_opt(pot[1]) if pot else "",
+            "tierText0": self._tier_opt(pot0[0], g) if pot0 else "", "confText0": self._conf_opt(pot0[1]) if pot0 else "",
+            "tiers": [self._tier_opt(t, g) for t in RS.TIERS],
+            "confs": [self._conf_opt(c) for c in RS.CONFS],
+            "edited": p.pid in self._edits,
+            "teamsLine": self._teams_line(p),
+            "fields": self._field_rows(p) if self._tab == "fields" else [],
+            "nowTeam": (p.team or "NO TEAM").upper(), "moved": self._move_of(p.pid) is not None,
+            "moveText": self._move_text(self._move_of(p.pid)) if self._move_of(p.pid) else "",
+            "teamOpts": [self._team_label(x) for x in self._teams if x["name"].upper() != (p.team or "").upper()],
+            "dst": self._team_label(next(x for x in self._teams if x["row"] == self._dst)) if self._dst >= 0 else "",
+            "newXf": "  ·  ".join(f"{CH.XF_NAMES.get(x, f'X-FACTOR {x}')} (TIER {tier})" for x, tier in RS.xfactors(self._r, p))
+                     or "NONE", "clearXf": self._new["clearXf"],
+            "swapOpts": self._swap_opts(p), "swap": self._swap_label(),
+            "newFirst": self._new["first"], "newLast": self._new["last"],
+            "newTeam": self._team_name(self._new["team"]) if self._new["team"] is not None else "FREE AGENT",
+            "newTeamOpts": ["FREE AGENT"] + [self._team_label(x) for x in self._teams],
+        }
+
+    card = Property("QVariantMap", _get_card, notify=cardChanged)
+
+    # potential choices in the game's words: the tier names are unique per group; the game shows one word for
+    # confidence 2-4 (MED) and 5-6 (LOW), so the step within it is added. * = name not yet seen on a player in-game
+    @staticmethod
+    def _tier_opt(t, g):
+        return RS.tier_label(t, g) + ("" if RS.tier_seen(t, g) else " *")
+
+    @staticmethod
+    def _conf_opt(c):
+        word = RS.conf_label(c)
+        same = [x for x in RS.CONFS if RS.conf_label(x) == word]
+        return word + (f" {same.index(c) + 1}/{len(same)}" if len(same) > 1 else "")
+
+    def _overall_ok(self, p) -> bool:
+        """An overall can be solved into ratings (projection.solve_target) for goalies and the skater types whose
+        formula is known."""
+        return p.kind == "goalie" or p.ptype in R.PARAMS
+
+    # ------------------------------------------------------------------ next season (rolled at franchise creation)
+    def _curve(self, p) -> int:
+        v = self._edits.get(p.pid, {}).get(f"{self._r.table(p).name}.EsZw")
+        return self._r.curve(p) if v is None else v
+
+    def _growth_state(self, p):
+        pot = self._pot(p)
+        if pot is None:
+            return None
+        rnd, yr = self._r.draft(p)
+        return {"age": self._r.age(p), "ovr": self._ovr(p), "tier": pot[0] - 1, "conf": pot[1] - 1,
+                "curve": self._curve(p), "pool": RG.is_pool(rnd, yr)}
+
+    def _growth_change(self, p, st, x) -> str:
+        _, _, _, t, c, v = x
+        parts = []
+        if t != st["tier"]:
+            parts.append(f"POT. {RS.tier_label(t + 1, p.group)}")
+        if c != st["conf"]:
+            parts.append(f"CONF. {self._conf_opt(c + 1)}")
+        if v != st["curve"]:
+            parts.append(f"CURVE {RG.CURVES[v]}")
+        return " · ".join(parts) or "NO CHANGE"
+
+    def _growth_view(self, p) -> dict:
+        """Next season's overall as a new franchise rolls it (nhl27core.rostergrowth): the odds now, and for a target
+        the player sets the cheapest hidden change (curve, confidence inside the shown word) and the cheapest shown one
+        (HIGH / tier), each with its chance. The write stays locked until the in-game proof (RG.PROVEN)."""
+        st = self._growth_state(p)
+        if st is None:
+            return {"ok": False, "why": "NO POTENTIAL FIELDS"}
+        curve_ok = 0 <= st["curve"] <= 4
+        why = RG.why_not(st["age"], st["pool"]) or ("" if curve_ok else "NO CURVE: THE GAME ROLLS ONE")
+        base = {"curve": RG.CURVES[st["curve"]] if curve_ok else "ROLLED", "locked": not RG.PROVEN,
+                "lockText": "LOCKED UNTIL THE IN-GAME PROOF"}
+        if why:
+            fixed = None
+            if st["pool"] and st["age"] is not None and 17 <= st["age"] < 27:
+                fixed = RG.summary(RG.odds(st["age"], st["ovr"], st["tier"], st["conf"], max(0, st["curve"]),
+                                           True))["likely"]
+            return {**base, "ok": False, "why": why + (f" · {fixed}" if fixed is not None else "")}
+        now = RG.summary(RG.odds(st["age"], st["ovr"], st["tier"], st["conf"], st["curve"]))
+        tgt = self._gt.get(p.pid)
+        out = {**base, "ok": True, "why": "", "now": now, "target": now["likely"] if tgt is None else tgt,
+               "explicit": tgt is not None, "picks": [], "reach": True,
+               "cap": RG.YEAR_CAP.get(st["age"], 0)}
+        if tgt is not None and tgt != now["likely"]:
+            sol = RG.solve(st["age"], st["ovr"], st["tier"], st["conf"], st["curve"], tgt)
+            out["reach"] = bool(sol)
+            for i, x in enumerate(sol):
+                if (x[0] <= 1 and not out["picks"]) or (x[0] >= 2 and all(q["cost"] < 2 for q in out["picks"])):
+                    out["picks"].append({"i": i, "cost": x[0], "p": x[1], "text": self._growth_change(p, st, x),
+                                         "shown": x[0] >= 2})
+                if len(out["picks"]) == 2:
+                    break
+        return out
+
+    # ------------------------------------------------------------------ organisation panel (an NHL team picked)
+    def _org_team(self):
+        if not self._r or self._team == "ALL TEAMS":
+            return None
+        return next((int(k) for k, v in RS._world()["teams"].items()
+                     if v["leagueName"] == "NHL" and v["category"] == "pro" and v["name"].upper() == self._team), None)
+
+    @staticmethod
+    def _short(league: str) -> str:
+        return league.split(" (")[0].upper()
+
+    def _get_org(self):
+        o = self._org_team()
+        if o is None:
+            return {"ready": False}
+        if self._org_cache is None or self._org_cache[0] != (self._key, o):
+            try:
+                self._org_cache = ((self._key, o), self._r.organization(o))
+            except ValueError:
+                return {"ready": False}
+        d = self._org_cache[1]
+
+        def ent(e):
+            p = self._player(e["pid"])
+            mv = self._move_of(e["pid"])
+            return {"pid": e["pid"], "pos": e["pos"], "group": e["group"], "name": e["name"].upper(),
+                    "ovr": self._ovr(p), "age": e["age"] if e["age"] is not None else "", "signed": e["signed"],
+                    "sel": e["pid"] == self._sel, "edited": e["pid"] in self._edits or bool(mv),
+                    "moved": self._team_name(mv["dst"]) if mv else "", "pot": self._pot_view(p)["pot"],
+                    "club": e["club"].upper(), "league": self._short(e["league"])}
+
+        cols = []
+        for key, title in (("nhl", d["name"]), ("ahl", d["ahlName"] or "AHL"), ("rights", "RIGHTS ELSEWHERE")):
+            pl = [ent(e) for e in d[key]]
+            cols.append({"key": key, "title": title.upper(), "n": len(pl), "players": pl,
+                         "counts": {g: sum(1 for e in pl if e["group"] == g) for g in "FDG"}})
+        return {"ready": True, "name": d["name"].upper(), "abbr": d["abbr"], "contracts": d["contracts"],
+                "max": d["max"], "cols": cols}
+
+    org = Property("QVariantMap", _get_org, notify=changed)
+
+    def _teams_line(self, p) -> str:
+        ms = self._r.memberships(p)
+        if not ms:
+            return "NOT ON ANY TEAM (FREE AGENT LIST OR UNPLACED)"
+        return "  ·  ".join(m["name"].upper() + (" (PRIMARY)" if m["primary"] else "") for m in ms)
+
+    def _field_rows(self, p) -> list[dict]:
+        q = self._ffilter.casefold().strip()
+        ed = self._edits.get(p.pid, {})
+        out = []
+        for f in self._r.field_rows(p):
+            if q and q not in f["name"].casefold() and q not in f["code"].casefold():
+                continue
+            key = f"{f['table']}.{f['code']}"
+            rating = f["table"] in ("yvSd", "yuHm") and (f["code"] in R.inputs(p.kind) or f["code"] in (RS.TIER, RS.CONF))
+            cur = ed.get(f["code"] if rating else key)
+            if rating and cur is not None and f["code"] in (RS.TIER, RS.CONF):
+                cur = cur + RS._num(f["lo"])
+            out.append({"key": key, "table": {"cPbu": "BIO", "yvSd": "RATINGS", "yuHm": "RATINGS"}.get(f["table"], "EQUIPMENT"),
+                        "name": f["name"], "value": str(f["value"] if cur is None else cur), "edited": cur is not None,
+                        "range": "TEXT" if f["type"] == "string" else f"{f['lo']} TO {f['hi']}",
+                        "status": f["status"], "constant": f["constant"], "locked": f["locked"]})
+        return out
+
+    NO_SWAP = "NO SWAP: A SPARE OR CALL-UP TAKES HIS SPOTS"
+
+    def _swap_cands(self, p):
+        if self._dst < 0:
+            return []
+        name = self._team_name(self._dst)
+        return sorted((q for q in self._r.players if q.team.upper() == name and q.group == p.group),
+                      key=lambda q: -self._r.overall(q))
+
+    def _swap_opts(self, p):
+        return [self.NO_SWAP] + [f"{q.pos} · {q.name.upper()} · {self._r.overall(q)}" for q in self._swap_cands(p)]
+
+    def _swap_label(self):
+        q = self._player(self._swap) if self._swap is not None else None
+        return f"{q.pos} · {q.name.upper()} · {self._r.overall(q)}" if q else self.NO_SWAP
+
+    def _move_text(self, o) -> str:
+        p = self._player(o["pid"])
+        s = f"MOVE TO {self._team_name(o['dst'])}"
+
+        if o.get("swap") is not None:
+            q = self._player(o["swap"])
+            s += f" (SWAP WITH {q.name.upper() if q else o['swap']}, WHO GOES TO {(p.team if p else '').upper()})"
+        return s
+
+    def _get_changes(self):
+        out = []
+        for pid, ch in self._edits.items():
+            p = self._player(pid)
+            if p is None:
+                continue
+            base = {**self._r.ratings(p)}
+            pot0 = self._r.potential(p) or (0, 0)
+            parts = []
+            for k, v in ch.items():
+                if "." in k:
+                    tn, code = k.split(".", 1)
+                    fr = next((x for x in self._r.field_rows(p) if x["table"] == tn and x["code"] == code), None)
+                    parts.append(f"{fr['name'] if fr else k} {fr['value'] if fr else '?'} → {v}")
+                elif k == RS.TIER:
+                    parts.append(f"POTENTIAL {RS.tier_label(pot0[0], p.group)} → {RS.tier_label(v, p.group)}")
+                elif k == RS.CONF:
+                    parts.append(f"CONFIDENCE {RS.conf_label(pot0[1])} → {RS.conf_label(v)}")
+                else:
+                    parts.append(f"{R.label(p.kind, k).upper()} {base[k]} → {v}")
+            o0, o1 = self._r.overall(p), self._ovr(p)
+            out.append({"pid": pid, "name": p.name.upper(), "team": p.team.upper(),
+                        "ovr": f"{o0} → {o1}" if o0 != o1 else str(o1), "text": " · ".join(parts)})
+        for i, o in enumerate(self._ops):
+            if o["op"] == "move":
+                p = self._player(o["pid"])
+                out.append({"pid": o["pid"], "name": p.name.upper() if p else str(o["pid"]), "team": p.team.upper() if p else "",
+                            "ovr": "", "text": self._move_text(o), "op": i})
+            else:
+                tp = self._player(o["template"])
+                out.append({"pid": o["template"], "name": f"{o['first']} {o['last']}".upper(), "team": "NEW PLAYER",
+                            "ovr": str(self._r.overall(tp)) if tp else "", "op": i,
+                            "text": f"NEW PLAYER, A COPY OF {tp.name.upper() if tp else '?'} (RATINGS, FACE, VOICE) · "
+                                    + self._team_name(o.get("team"))
+                                    + (" · X-FACTORS CLEARED" if o.get("clearXf") else "")})
+        return sorted(out, key=lambda x: (x.get("op", -1) >= 0, x["name"]))
+
+    changes = Property("QVariantList", _get_changes, notify=changed)
+
+    # ------------------------------------------------------------------ list slots
+    @Slot(str)
+    def setSearch(self, text):
+        if text != self._search:
+            self._search = text
+            self._rows_cache = None
+            self.changed.emit()
+
+    @Slot(str)
+    def setTeam(self, name):
+        if name != self._team:
+            self._team = name
+            self._rows_cache = None
+            self.changed.emit()
+
+    @Slot(str)
+    def setGroup(self, g):
+        if g in GROUPS and g != self._group:
+            self._group = g
+            self._rows_cache = None
+            self.changed.emit()
+
+    @Slot(str)
+    def sortBy(self, key):
+        if key in SORTS and key != self._sort:
+            self._sort = key
+            self._rows_cache = None
+            self.changed.emit()
+
+    @Slot(int)
+    def select(self, pid):
+        if pid != self._sel:
+            self._sel = pid
+            self._ovr_msg = ""
+            self.changed.emit()
+            self.cardChanged.emit()
+
+    @Slot(str)
+    def selectName(self, name):
+        """Select the first player whose name contains `name` (layout scripts)."""
+        p = next((p for p in (self._r.players if self._r else []) if name.casefold() in p.name.casefold()), None)
+        if p:
+            self.select(p.pid)
+
+    # ------------------------------------------------------------------ edit slots
+    def _set(self, code, value):
+        p = self._player(self._sel)
+        if p is None:
+            return
+        if code == RS.TIER or code == RS.CONF:
+            pot0 = self._r.potential(p)
+            if pot0 is None:
+                return
+            base = pot0[0] if code == RS.TIER else pot0[1]
+        else:
+            if code not in R.inputs(p.kind):
+                return
+            value = max(0, min(99, int(value)))
+            base = self._r.ratings(p)[code]
+        ed = self._edits.setdefault(p.pid, {})
+        if value == base:
+            ed.pop(code, None)
+        else:
+            ed[code] = value
+        if not ed:
+            self._edits.pop(p.pid, None)
+        self._msg = ""
+        self._dirty()
+
+    @Slot(str, int)
+    def setRating(self, code, value):
+        self._set(code, value)
+
+    @Slot(str, int)
+    def bumpRating(self, code, d):
+        p = self._player(self._sel)
+        if p is not None and code in R.inputs(p.kind):
+            self._set(code, self._ratings(p)[code] + d)
+
+    @Slot(str)
+    def revertRating(self, code):
+        p = self._player(self._sel)
+        if p is not None and code in R.inputs(p.kind):
+            self._set(code, self._r.ratings(p)[code])
+
+    @Slot(int)
+    def setTier(self, t):
+        if t in RS.TIERS:
+            self._set(RS.TIER, t)
+
+    @Slot(int)
+    def setConf(self, c):
+        if c in RS.CONFS:
+            self._set(RS.CONF, c)
+
+    @Slot(str)
+    def setTierText(self, text):
+        p = self._player(self._sel)
+        t = next((t for t in RS.TIERS if p and self._tier_opt(t, p.group) == text), None)
+        if t is not None:
+            self._set(RS.TIER, t)
+
+    @Slot(str)
+    def setConfText(self, text):
+        c = next((c for c in RS.CONFS if self._conf_opt(c) == text), None)
+        if c is not None:
+            self._set(RS.CONF, c)
+
+    @Slot(int)
+    def bumpOverall(self, d):
+        p = self._player(self._sel)
+        if p is not None:
+            self._solve_overall(p, self._ovr(p) + int(d))
+
+    @Slot(int)
+    def setOverall(self, v):
+        p = self._player(self._sel)
+        if p is not None:
+            self._solve_overall(p, int(v))
+
+    def _solve_overall(self, p, target):
+        """Set his overall: the ratings that move it most for his type are raised (lowered) with diminishing returns
+        (projection.solve_target, the franchise card's growth solver), starting from his current ratings + edits."""
+        if not self._overall_ok(p):
+            return
+        target = max(0, min(99, target))
+        res = PJ.solve_target(p.kind, p.ptype, self._ratings(p), target)
+        base = self._r.ratings(p)
+        ed = self._edits.setdefault(p.pid, {})
+        for k, v in res["ratings"].items():
+            if v == base[k]:
+                ed.pop(k, None)
+            else:
+                ed[k] = v
+        if not ed:
+            self._edits.pop(p.pid, None)
+        self._ovr_msg = "" if res["reached"] else f"CAN'T REACH {target} · CLOSEST {res['overall']}"
+        self._msg = ""
+        self._dirty()
+
+    @Slot(int)
+    def bumpGrowth(self, d):
+        p = self._player(self._sel)
+        g = self._growth_view(p) if p is not None else {}
+        if g.get("ok"):
+            self._gt[p.pid] = max(g["now"]["lo"], min(99, g["target"] + int(d)))
+            if self._gt[p.pid] == g["now"]["likely"]:
+                self._gt.pop(p.pid)
+            self.cardChanged.emit()
+
+    @Slot()
+    def clearGrowth(self):
+        if self._gt.pop(self._sel, None) is not None:
+            self.cardChanged.emit()
+
+    @Slot(int)
+    def applyGrowth(self, i):
+        """Write the solver's choice i (tier, confidence, curve) as edits; refused while RG.PROVEN is False."""
+        p = self._player(self._sel)
+        if p is None or not RG.PROVEN or p.pid not in self._gt:
+            return
+        st = self._growth_state(p)
+        sol = RG.solve(st["age"], st["ovr"], st["tier"], st["conf"], st["curve"], self._gt[p.pid])
+        if not 0 <= i < len(sol):
+            return
+        _, _, _, t, c, v = sol[i]
+        ed = self._edits.setdefault(p.pid, {})
+        base = self._r.potential(p)
+        for k, val, b in ((RS.TIER, t + 1, base[0]), (RS.CONF, c + 1, base[1]),
+                          (f"{self._r.table(p).name}.EsZw", v, self._r.curve(p))):
+            if val == b:
+                ed.pop(k, None)
+            else:
+                ed[k] = val
+        if not ed:
+            self._edits.pop(p.pid, None)
+        self._gt.pop(p.pid, None)
+        self._dirty()
+
+    @Slot(str)
+    def setView(self, v):
+        if v in ("org", "list") and v != self._view:
+            self._view = v
+            self.changed.emit()
+
+    @Slot(str)
+    def setLeague(self, name):
+        if name != self._league:
+            self._league, self._team = name, "ALL TEAMS"
+            self._rows_cache = None
+            self.changed.emit()
+
+    @Slot(str)
+    def setFieldFilter(self, text):
+        if text != self._ffilter:
+            self._ffilter = text
+            self.cardChanged.emit()
+
+    @Slot(str, str)
+    def setField(self, key, text):
+        """ALL FIELDS tab: one field of the selected player (real units / text). Ratings and potential go through the
+        rating path (overall recalculated); every other field is range-checked when it is written."""
+        p = self._player(self._sel)
+        if p is None:
+            return
+        tn, code = key.split(".", 1)
+        f = next((x for x in self._r.field_rows(p) if x["table"] == tn and x["code"] == code), None)
+        if f is None or f["locked"]:
+            return
+        self._op_msg = ""
+        try:
+            if tn in ("yvSd", "yuHm") and (code in R.inputs(p.kind) or code in (RS.TIER, RS.CONF)):
+                v = int(text) - RS._num(f["lo"])
+                self._set(code, v)
+                return
+            if f["type"] == "string":
+                v = text
+                same = text == f["value"]
+            else:
+                v = int(text)
+                same = v == f["value"]
+            ed = self._edits.setdefault(p.pid, {})
+            if same:
+                ed.pop(key, None)
+            else:
+                self._r.build_db({p.pid: {key: v}})        # range / size check now, not at save time
+                ed[key] = v
+            if not ed:
+                self._edits.pop(p.pid, None)
+        except ValueError as e:
+            self._op_msg, self._op_ok = f"NOT CHANGED: {e}".upper(), False
+        self._dirty()
+
+    @Slot(str)
+    def setTab(self, tab):
+        if tab in ("ratings", "team", "new", "fields") and tab != self._tab:
+            self._tab = tab
+            self._op_msg = ""
+            self.changed.emit()
+            self.cardChanged.emit()
+
+    @Slot(str)
+    def setDst(self, label):
+        row = next((x["row"] for x in self._teams if self._team_label(x) == label), -1)
+        self._dst, self._swap, self._op_msg = row, None, ""
+        self.changed.emit()
+        self.cardChanged.emit()
+
+    @Slot(str)
+    def setSwap(self, label):
+        p = self._player(self._sel)
+        self._swap = next((q.pid for q in (self._swap_cands(p) if p else [])
+                           if f"{q.pos} · {q.name.upper()} · {self._r.overall(q)}" == label), None)
+        self.cardChanged.emit()
+
+    @Slot()
+    def addMove(self):
+        p = self._player(self._sel)
+        if p is None or self._dst < 0:
+            return
+        ops = [o for o in self._ops if not (o["op"] == "move" and o["pid"] == p.pid)]
+        ops.append({"op": "move", "pid": p.pid, "dst": self._dst, "swap": self._swap})
+        err = self._try_ops(ops)
+        if err:
+            self._op_msg, self._op_ok = f"NOT POSSIBLE: {err}".upper(), False
+        else:
+            self._ops, self._op_msg, self._op_ok = ops, "MOVE ADDED: SAVE TO WRITE IT (CTRL+S)", True
+            self._dst, self._swap = -1, None
+        self._dirty()
+
+    @Slot()
+    def undoMove(self):
+        n = len(self._ops)
+        self._ops = [o for o in self._ops if not (o["op"] == "move" and o["pid"] == self._sel)]
+        if len(self._ops) != n:
+            self._op_msg = ""
+            self._dirty()
+
+    @Slot(str, str)
+    def setNew(self, key, value):
+        if key in ("first", "last"):
+            self._new[key] = value.strip()[:30]
+        elif key == "team":
+            self._new["team"] = next((x["row"] for x in self._teams if self._team_label(x) == value), None)
+        elif key == "clearXf":
+            self._new["clearXf"] = value == "1"
+        self.cardChanged.emit()
+
+    @Slot()
+    def addNew(self):
+        p = self._player(self._sel)
+        if p is None or not self._new["first"] or not self._new["last"]:
+            self._op_msg, self._op_ok = "GIVE THE NEW PLAYER A FIRST AND LAST NAME", False
+            self.changed.emit()
+            return
+        op = {"op": "create", "first": self._new["first"], "last": self._new["last"], "template": p.pid,
+              "team": self._new["team"], "clearXf": self._new["clearXf"]}
+        err = self._try_ops(self._ops + [op])
+        if err:
+            self._op_msg, self._op_ok = f"NOT POSSIBLE: {err}".upper(), False
+        else:
+            self._ops.append(op)
+            self._op_msg, self._op_ok = f"{op['first']} {op['last']} ADDED: SAVE TO WRITE IT (CTRL+S)".upper(), True
+            self._new = {"first": "", "last": "", "team": None, "clearXf": False}
+        self._dirty()
+
+    @Slot(int)
+    def removeOp(self, i):
+        if 0 <= i < len(self._ops):
+            del self._ops[i]
+            self._dirty()
+
+    @Slot()
+    def revertPlayer(self):
+        if self._edits.pop(self._sel, None) is not None:
+            self._dirty()
+
+    @Slot()
+    def discard(self):
+        if self._edits or self._ops or self._gt:
+            self._edits = {}
+            self._ops = []
+            self._gt = {}
+            self._msg = ""
+            self._dirty()
+
+    @Slot(str)
+    def setName(self, text):
+        self._name = text.strip()[:60]
+        self.changed.emit()
+
+    # ------------------------------------------------------------------ save
+    @Slot()
+    def save(self):
+        """Write the open roster + edits as a NEW custom roster (next free RosterCustom<n>) under the chosen name."""
+        try:
+            msg, slot = self._write()
+            self.refresh()
+            self.openRoster(slot)                             # keep editing on top of what was just saved
+            self._msg, self._msg_ok = msg, True
+        except (store.SafetyError, OSError, ValueError, KeyError) as e:
+            self._msg, self._msg_ok = f"NOT SAVED: {e}".upper(), False
+        self.changed.emit()
+
+    def _write(self) -> tuple[str, str]:
+        if not self._r or not (self._edits or self._ops):
+            raise ValueError("nothing to save")
+        folder = self.b.folder
+        st = folder.lock()
+        if st.blocked:
+            raise store.SafetyError(f"{st.text}. Quit the game first")
+        nxt = RS.next_free(self._dir())
+        if nxt is None:
+            raise ValueError("no free custom roster slot (RosterCustom0-10 are all used)")
+        slot, default_title = nxt
+        title = self._name or default_title
+        stage = folder.staging("roster")
+        new = stage / slot
+        ops = [dict(o) for o in self._ops]
+        self._r.write_new(new, title, self._edits, ops)
+        check = RS.Roster(new)                                # re-read: every edit is there
+        for pid, ch in self._edits.items():
+            p = check.by_pid[pid]
+            got = {**check.ratings(p), **dict(zip((RS.TIER, RS.CONF), check.potential(p) or (None, None)))}
+            if any("." in k for k in ch):
+                got.update({f"{f['table']}.{f['code']}": f["value"] for f in check.field_rows(p)})
+            if any(got.get(k) != v for k, v in ch.items()):
+                raise ValueError(f"verification failed for {p.name}")
+        for o in ops:
+            if o["op"] == "move":
+                q = check.by_pid.get(o["pid"])
+                if q is None or q.team.upper() != self._team_name(o["dst"]):
+                    raise ValueError(f"verification failed: {q.name if q else o['pid']} is not on {self._team_name(o['dst'])}")
+            elif o.get("newPid") not in check.by_pid:
+                raise ValueError(f"verification failed: {o['first']} {o['last']} is missing")
+        st = folder.lock()                                    # the game may have started meanwhile
+        if st.blocked:
+            raise store.SafetyError(f"{st.text}. Nothing was written into the save folder")
+        live = self._dir() / slot
+        if live.exists():
+            raise store.SafetyError(f"{slot} appeared meanwhile; nothing written")
+        store.move(new, live)
+        RS.remember_name(self._home().root, slot, title, RS.db_hash(live))
+        self._home().log({"event": "roster-written", "slot": slot, "title": title, "from": self._key,
+                          "players": len(self._edits), "fields": sum(len(v) for v in self._edits.values()),
+                          "moves": sum(o["op"] == "move" for o in ops), "created": sum(o["op"] == "create" for o in ops)})
+        n = len(set(self._edits) | {o.get("pid", o.get("newPid")) for o in ops})
+        self._edits, self._ops = {}, []
+        return (f"SAVED \"{title}\" AS {slot} · {n} PLAYER{'S' if n != 1 else ''} · IN THE GAME: "
+                f"{RS.game_label(slot).upper()} · LOAD IT THERE TO MAKE IT ACTIVE (NEW FRANCHISE → CUSTOM)", slot)

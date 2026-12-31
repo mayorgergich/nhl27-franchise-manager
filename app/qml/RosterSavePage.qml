@@ -1,0 +1,71 @@
+import QtQuick
+import Nhl27
+
+// Roster Manager save: the pending edits of the open roster, and "save as a new custom roster"
+// under a name (the next free RosterCustom<n>; never overwrites; refused while the game runs).
+Item {
+    id: rs
+    readonly property var i: Rosters.info || ({})
+    readonly property real ex: win.extra
+
+    Panel {
+        id: chP
+        x: 96; y: 200; width: 1100; height: 760 + rs.ex
+        Hdr { x: 24; y: 22; text: "PENDING EDITS · " + (rs.i.editedPlayers || 0) + " PLAYER" + (rs.i.editedPlayers === 1 ? "" : "S") + " · " + (rs.i.editedFields || 0) + " FIELD" + (rs.i.editedFields === 1 ? "" : "S") }
+        Chip { anchors.right: parent.right; anchors.rightMargin: 20; y: 12; visible: (rs.i.editedPlayers || 0) > 0; text: "DISCARD ALL"; height: 32; fontSize: 15; onClicked: Rosters.discard() }
+        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12; text: "ON TOP OF " + (rs.i.title || "") }
+        Txt { x: 24; y: 92; visible: (rs.i.editedPlayers || 0) === 0; text: "NOTHING EDITED YET"; color: "#B9B9C0"; font.pixelSize: 19 }
+        ListView {
+            id: chL
+            x: 0; y: 70; width: parent.width; height: parent.height - 80; clip: true
+            model: Rosters.changes
+            boundsBehavior: Flickable.StopAtBounds
+            delegate: Item {
+                id: cr
+                required property var modelData
+                width: chL.width; height: ct.implicitHeight + 46
+                Rectangle { x: 16; y: parent.height - 1; width: parent.width - 32; height: 1; color: "#18FFFFFF" }
+                Txt { x: 24; y: 8; width: 520; elide: Text.ElideRight; text: cr.modelData.name; font.pixelSize: 21 }
+                Small { x: 560; y: 13; width: 380; elide: Text.ElideRight; text: cr.modelData.team; font.pixelSize: 14 }
+                Txt { anchors.right: parent.right; anchors.rightMargin: 24; y: 8; text: cr.modelData.ovr ? "OVR " + cr.modelData.ovr : ""; font.pixelSize: 19 }
+                Txt { id: ct; x: 24; y: 38; width: parent.width - 48; wrapMode: Text.WordWrap; text: cr.modelData.text; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 15 }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Rosters.select(cr.modelData.pid); win.go("rplayers") } }
+                Chip { anchors.right: parent.right; anchors.rightMargin: 120; y: 6; visible: cr.modelData.op !== undefined; text: "REMOVE"; height: 28; fontSize: 13
+                       onClicked: Rosters.removeOp(cr.modelData.op) }
+            }
+        }
+    }
+
+    Panel {
+        id: svP
+        x: 1216; y: 200; width: 680; height: 760 + rs.ex
+        Hdr { x: 24; y: 22; text: "SAVE AS A NEW CUSTOM ROSTER" }
+        Column {
+            x: 24; y: 56; width: parent.width - 48; spacing: 14
+            Small { text: "NAME · IN THE GAME: " + (rs.i.targetGame || "CUSTOM ROSTER N"); color: App.header.accent; font.pixelSize: 13 }
+            Rectangle {
+                width: parent.width; height: 44; radius: 3
+                color: nameIn.activeFocus ? "#33FFFFFF" : "#1AFFFFFF"
+                border.color: nameIn.activeFocus ? "white" : "#30FFFFFF"; border.width: nameIn.activeFocus ? 2 : 1
+                Txt { x: 12; width: parent.width - 24; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; visible: nameIn.text === ""
+                      text: rs.i.defaultName || "Custom Roster"; color: "#80FFFFFF"; font.pixelSize: 20 }
+                TextInput {
+                    id: nameIn
+                    x: 12; width: parent.width - 24; anchors.verticalCenter: parent.verticalCenter; clip: true; maximumLength: 60
+                    color: "white"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 20
+                    selectionColor: "#EDEDED"; selectedTextColor: "#111"
+                    text: rs.i.name || ""
+                    onTextEdited: Rosters.setName(text)
+                }
+            }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16; color: "#C9C9D0"
+                  text: rs.i.target ? "IT BECOMES " + rs.i.target + ", LISTED IN THE GAME AS \"" + rs.i.targetGame + "\". THE ROSTER YOU OPENED STAYS AS IT IS." : "NO FREE CUSTOM ROSTER SLOT (RosterCustom0-10 ARE ALL USED)" }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.locked; text: (rs.i.lockText || "") + ": QUIT THE GAME TO SAVE"; color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 16 }
+            Chip { text: "SAVE NEW ROSTER  ⟶"; primary: !!rs.i.canSave; enabled_: !!rs.i.canSave; width: 260; height: 46; onClicked: Rosters.save() }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.msg; text: rs.i.msg || ""; color: rs.i.msgOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
+            Item { width: 1; height: 6 }
+            Small { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: "#FFB547"
+                    text: "ACTIVE NOW: " + (rs.i.active || "") + " · NEW FRANCHISE → CUSTOM COPIES THE ACTIVE ONE" }
+        }
+    }
+}

@@ -1,0 +1,5 @@
+PySide6-Essentials>=6.8
+numpy
+Pillow
+lz4
+zstandard; python_version < "3.14"

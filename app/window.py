@@ -1,0 +1,128 @@
+"""The main window: every page's board, the QML stage, and (tests) the driver that takes pictures."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Q_ARG, QMetaObject, QTimer, QUrl
+from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
+
+from app.backend import Backend
+from app.contracts import ContractsBoard
+from app.roster_page import RosterBoard
+from app.draft import DraftBoard
+from app.freeagents_page import FreeAgentBoard
+from app.morale_page import MoraleBoard
+from app.staff_page import StaffBoard
+from app.owner_page import OwnerBoard
+from app.awards_page import AwardsBoard
+from app.expansion_page import ExpansionBoard
+from app.events_page import EventsBoard
+from app.rules_page import RulesBoard
+from app.league_page import LeagueBoard
+from app.lines_page import LinesBoard
+from app.calendar_page import CalendarBoard
+from app.home_page import HomeBoard
+from app.player_page import PlayerBoard
+from app.team_page import TeamBoard
+from app.talks_page import TalksBoard
+from app.rosters_page import RosterManagerBoard
+from app.trades_page import TradeBoard
+from app.viewmode import ViewMode
+
+
+HERE = Path(__file__).resolve().parent
+
+
+def open_window(app, args, home, save_dir) -> int:
+    # the franchise picker is the first screen; --slot and the shot scripts (except "picker") open a slot directly
+    use_picker = not args.slot and (not args.shot or args.shot_script == "picker")
+    backend = Backend(save_dir, home, args.slot, picker=use_picker)
+    qmlRegisterSingletonInstance(Backend, "Nhl27", 1, 0, "App", backend)
+    view = ViewMode(backend)                   # GAME VIEW / TRUE VALUES on every page (backend.view)
+    qmlRegisterSingletonInstance(ViewMode, "Nhl27", 1, 0, "View", view)
+    draft_board = DraftBoard(backend)          # draft board (advice only, reads the loaded save)
+    qmlRegisterSingletonInstance(DraftBoard, "Nhl27", 1, 0, "Draft", draft_board)
+    contracts = ContractsBoard(backend)        # contracts & cap (advice only)
+    qmlRegisterSingletonInstance(ContractsBoard, "Nhl27", 1, 0, "Contracts", contracts)
+    roster_board = RosterBoard(backend)        # roster alerts, injuries, send-downs
+    qmlRegisterSingletonInstance(RosterBoard, "Nhl27", 1, 0, "Roster", roster_board)
+    trade_board = TradeBoard(backend)          # trade builder (advice only)
+    qmlRegisterSingletonInstance(TradeBoard, "Nhl27", 1, 0, "Trade", trade_board)
+    fa_board = FreeAgentBoard(backend)         # free agents (advice only)
+    qmlRegisterSingletonInstance(FreeAgentBoard, "Nhl27", 1, 0, "FreeAgents", fa_board)
+    morale_board = MoraleBoard(backend)        # morale & chemistry (advice only)
+    qmlRegisterSingletonInstance(MoraleBoard, "Nhl27", 1, 0, "Morale", morale_board)
+    staff_board = StaffBoard(backend)          # staff & coaches (advice only)
+    qmlRegisterSingletonInstance(StaffBoard, "Nhl27", 1, 0, "Staff", staff_board)
+    owner_board = OwnerBoard(backend)          # owner mode & finances (advice only)
+    qmlRegisterSingletonInstance(OwnerBoard, "Nhl27", 1, 0, "Owner", owner_board)
+    awards_board = AwardsBoard(backend)        # awards & races (advice only)
+    qmlRegisterSingletonInstance(AwardsBoard, "Nhl27", 1, 0, "Awards", awards_board)
+    expansion_board = ExpansionBoard(backend)  # expansion draft planner (advice only)
+    qmlRegisterSingletonInstance(ExpansionBoard, "Nhl27", 1, 0, "Expansion", expansion_board)
+    events_board = EventsBoard(backend, fa_board, draft_board)   # event cards (advice only)
+    events_board.auto = not args.shot          # the shot scripts open the cards themselves
+    qmlRegisterSingletonInstance(EventsBoard, "Nhl27", 1, 0, "Events", events_board)
+    rules_board = RulesBoard(backend)          # league rules (writes through pending changes)
+    qmlRegisterSingletonInstance(RulesBoard, "Nhl27", 1, 0, "Rules", rules_board)
+    league_board = LeagueBoard(backend)        # watch the league (advice only)
+    qmlRegisterSingletonInstance(LeagueBoard, "Nhl27", 1, 0, "League", league_board)
+    home_board = HomeBoard(backend, league_board, awards_board, roster_board)     # the franchise at a glance
+    qmlRegisterSingletonInstance(HomeBoard, "Nhl27", 1, 0, "Home", home_board)
+    player_board = PlayerBoard(backend, league_board)                             # one player on his own page
+    qmlRegisterSingletonInstance(PlayerBoard, "Nhl27", 1, 0, "Player", player_board)
+    team_board = TeamBoard(backend, league_board, home_board)                     # one club on its own page
+    qmlRegisterSingletonInstance(TeamBoard, "Nhl27", 1, 0, "Team", team_board)
+    lines_board = LinesBoard(backend)          # lines & chemistry (advice only)
+    qmlRegisterSingletonInstance(LinesBoard, "Nhl27", 1, 0, "Lines", lines_board)
+    calendar_board = CalendarBoard(backend)    # the season's schedule and milestones (advice only)
+    qmlRegisterSingletonInstance(CalendarBoard, "Nhl27", 1, 0, "Calendar", calendar_board)
+    talks_board = TalksBoard(backend)          # tactics-talk odds for the user's club
+    qmlRegisterSingletonInstance(TalksBoard, "Nhl27", 1, 0, "Talks", talks_board)
+    roster_mgr = RosterManagerBoard(backend)          # Roster Manager: custom rosters, the ROSTERS mode
+    qmlRegisterSingletonInstance(RosterManagerBoard, "Nhl27", 1, 0, "Rosters", roster_mgr)
+    engine = QQmlApplicationEngine()
+    engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
+    if not engine.rootObjects():
+        sys.exit("QML failed to load")
+    win = engine.rootObjects()[0]
+    if args.maximized:
+        win.showMaximized()
+    if args.mode != "franchise":                    # after backend.start (queued first): the picker can't take the page
+        QTimer.singleShot(0, lambda: QMetaObject.invokeMethod(win, "setMode", Q_ARG("QVariant", args.mode)))
+    QTimer.singleShot(0, backend.start)
+    if args.shot:
+        if args.window:
+            w, h = (int(v) for v in args.window.lower().split("x"))
+            win.setWidth(w)
+            win.setHeight(h)
+        from app.shots import ShotRunner
+        runner = ShotRunner(app, win, backend, Path(args.shot), args.shot_script, args.shot_delay, args.check_layout,
+                            args.shot_part)
+        runner.draft = draft_board
+        runner.contracts = contracts
+        runner.roster = roster_board
+        runner.trades = trade_board
+        runner.freeagents = fa_board
+        runner.morale = morale_board
+        runner.staff = staff_board
+        runner.owner = owner_board
+        runner.awards = awards_board
+        runner.expansion = expansion_board
+        runner.events = events_board
+        runner.rules = rules_board
+        runner.league = league_board
+        runner.lines = lines_board
+        runner.calendar = calendar_board
+        runner.talks = talks_board
+        runner.rosters = roster_mgr
+        runner.homeboard = home_board
+        runner.player = player_board
+        runner.team = team_board
+        runner.view = view
+        backend.loadingChanged.connect(runner.maybe_start)
+        backend.pickerChanged.connect(runner.maybe_start)
+    code = app.exec()
+    del engine
+    return code

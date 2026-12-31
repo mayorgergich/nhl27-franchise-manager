@@ -1,0 +1,138 @@
+"""NHL 27 Franchise Manager: windowed Qt Quick app (look A "Arena", coloured by the controlled team).
+
+  nhl27-franchise-manager [--save-dir DIR] [--home DIR] [--slot BeAGMn]   starts with the franchise picker unless --slot
+  nhl27-franchise-manager --shot OUTDIR [--shot-script NAME] ...     render each screen to PNG and quit (tests; no picker
+                                                            except --shot-script picker)
+
+The first start asks for the save folder and the game folder. A save is written only on Apply or Restore, with the game
+closed or at its main menu; backups, drafts and settings live in the app's own folder.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from PySide6.QtCore import Qt, QtMsgType, qInstallMessageHandler  # noqa: E402
+from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon  # noqa: E402
+from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
+
+from nhl27core import gamedata, store  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+FOLDERS = 64                                           # exit code: choose the folders again
+
+
+def parse_args(argv):
+    ap = argparse.ArgumentParser(prog="nhl27-franchise-manager", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--save-dir", default=None, help="the folder with the save slots (BeAGM0 ...)")
+    ap.add_argument("--game-dir", default=None, help="the NHL 27 folder (with Data and Patch in it)")
+    ap.add_argument("--home", default=None, help="the app's own folder: settings, backups, game data")
+    ap.add_argument("--setup", action="store_true", help="choose the folders again")
+    ap.add_argument("--setup-window", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--slot", default=None, help="open this slot directly (skips the franchise picker)")
+    ap.add_argument("--shot", default=None, help="render the screens into this folder and quit")
+    ap.add_argument("--shot-script", default="tour", help="tour | apply (runs an in-place apply: copies only) | locked | "
+                    "progression (new slot: copies only) | layout (stress states for the layout check) | draft | "
+                    "picker (the franchise picker, then opens the preselected franchise) | "
+                    "projection (growth target + labels, new slot: copies only) | "
+                    "settings (the settings strip at unproven values)")
+    ap.add_argument("--mode", default="franchise", choices=("franchise", "rosters"), help="start in this mode")
+    ap.add_argument("--shot-delay", type=int, default=1500)
+    ap.add_argument("--shot-part", default="", help="K/N: render only the K-th of N equal parts of a long script (the steps before it "
+                    "still run, without pictures or checks), so that N copies of the run can share the work")
+    ap.add_argument("--check-layout", action="store_true",
+                    help="with --shot: check every state for text outside its card or overlapping (layout.txt)")
+    ap.add_argument("--window", default=None, help="with --shot: window size WxH in logical px")
+    ap.add_argument("--maximized", action="store_true", help="open maximised (the hidden-display check uses it)")
+    return ap.parse_args(argv)
+
+
+LOG = None
+
+
+def _qt_message(mode, ctx, msg):
+    """Qt/QML warnings -> stderr and <home>/app.log (QML errors are otherwise easy to miss)."""
+    if mode == QtMsgType.QtDebugMsg:
+        return
+    level = {QtMsgType.QtInfoMsg: "info", QtMsgType.QtWarningMsg: "warning", QtMsgType.QtCriticalMsg: "critical",
+             QtMsgType.QtFatalMsg: "fatal"}.get(mode, "?")
+    line = f"[qt {level}] {msg}"
+    print(line, file=sys.stderr, flush=True)
+    if LOG:
+        try:
+            with open(LOG, "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        except OSError:
+            pass
+
+
+def _qt_app():
+    qInstallMessageHandler(_qt_message)
+    QQuickStyle.setStyle("Basic")
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QGuiApplication(sys.argv[:1])
+    app.setApplicationName("nhl27-franchise-manager")
+    app.setApplicationDisplayName("NHL 27 Franchise Manager")
+    app.setDesktopFileName("nhl27-franchise-manager")
+    app.setWindowIcon(QIcon(str(HERE / "icon.svg")))
+    for f in sorted((HERE / "fonts").glob("*.ttf")):
+        QFontDatabase.addApplicationFont(str(f))
+    return app
+
+
+def _folder(given, known) -> Path | None:
+    p = Path(given or known).expanduser() if given or known else None
+    return p if p and p.is_dir() else None
+
+
+def main(argv=None):
+    global LOG
+    argv = sys.argv[1:] if argv is None else argv
+    args = parse_args(argv)
+    if args.home:
+        os.environ["NHL27FM_HOME"] = str(Path(args.home).expanduser().resolve())
+    home = store.Home()
+    LOG = home.root / "app.log"
+
+    def folders():
+        known = home.settings()
+        return _folder(args.save_dir, known.get("save_dir")), _folder(args.game_dir, known.get("game_dir"))
+    save_dir, game_dir = folders()
+    if args.setup_window or (args.shot and args.shot_script == "setup"):
+        from app.setup import run_setup
+        shot = Path(args.shot) if args.shot and args.shot_script == "setup" else None
+        auto = bool(save_dir and game_dir) and not args.setup and not shot
+        return 0 if run_setup(_qt_app(), home, save_dir, game_dir, auto=auto, shot=shot) else 1
+    if args.shot:
+        if save_dir is None or args.home is None:
+            sys.exit("--shot needs --save-dir (a COPY of the save folder) and its own --home")
+        if any(p.name == "_SaveData" for p in Path(save_dir).resolve().parents):
+            sys.exit("--shot runs only on a COPY of the save folder, never inside _SaveData")
+    if args.setup or save_dir is None or not gamedata.ready(game_dir):
+        # the first-start window is a program of its own: this one loads the game's data only once it is there
+        if subprocess.run([sys.executable, *_flags(), str(HERE / "main.py"), *argv, "--setup-window"]).returncode:
+            return 0
+        save_dir, game_dir = folders()
+        if save_dir is None:
+            return 1
+    from app.window import open_window
+    code = open_window(_qt_app(), args, home, save_dir)
+    if code == FOLDERS:                                # FOLDERS on the picker: start again at the first-start window
+        subprocess.Popen([sys.executable, *_flags(), str(HERE / "main.py"), *(a for a in argv if a != "--setup"), "--setup"])
+        code = 0
+    return code
+
+
+def _flags() -> list[str]:
+    return ["-I"] if sys.flags.isolated else []
+
+
+if __name__ == "__main__":
+    sys.exit(main())
