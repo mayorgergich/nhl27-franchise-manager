@@ -51,5 +51,10 @@ game's tables.
 `python tools/build_windows.py` builds the Windows zip on any system. It puts the app next to its own copy of Python and Qt;
 their licences are in the zip's `licenses` folder.
 
-Fonts: Archivo (five fixed widths made from the variable font), Barlow Condensed, Noto Sans and one symbol of Noto Sans Symbols, under
-the SIL Open Font License; 17 symbols of DejaVu Sans under its own licence. The texts are in `app/fonts`.
+## Licence
+
+The app is under the MIT licence (`LICENSE`). These parts keep their own licences:
+
+- Fonts: Archivo (five fixed widths made from the variable font), Barlow Condensed, Noto Sans and one symbol of Noto Sans Symbols, under
+  the SIL Open Font License; 17 symbols of DejaVu Sans under its own licence. The texts are in `app/fonts`.
+- The Windows zip also contains Python, Qt and PySide6 (LGPL 3) and lz4; their licences are in its `licenses` folder.
