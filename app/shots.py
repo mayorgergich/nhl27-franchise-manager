@@ -201,8 +201,9 @@ class ShotRunner(QObject):
             print(f"CLICK {'ok  ' if ok else 'FAIL'} {what}: {got!r}" + ("" if ok else f", expected {expected!r}"), flush=True)
         return at, move, click, want
 
-    def _rating_steps(self, where, edits):
-        """Esc in a rating box puts the old number back and keeps the page. `edits` returns the pending changes."""
+    def _rating_steps(self, where, edits, search, to, undo=None):
+        """Esc in a rating box puts the old number back and keeps the page; / opens the search on page `to`. `edits` returns the
+        pending changes, `search` the text searched for. With `undo` a number is typed before the /: it has to count."""
         from PySide6.QtCore import QPoint, Qt
         from PySide6.QtTest import QTest
         w, (_at, move, _click, want), keep = self.win, self._mouse(), {}
@@ -228,7 +229,12 @@ class ShotRunner(QObject):
             return w.property("page"), keep["box"].property("text") if w.property("page") == keep["page"] else "", repr(edits()) == keep["edits"]
         return [(".r", type_in), (".r", lambda: want(f"{where}: a rating is typed", state(), (keep["page"], keep["new"], True))),
                 (".r", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
-                (".r", lambda: want(f"{where}: Esc puts the rating back", state(), (keep["page"], keep["was"], True)))]
+                (".r", lambda: want(f"{where}: Esc puts the rating back", state(), (keep["page"], keep["was"], True))),
+                *([(".r", type_in)] if undo else []), (".r", lambda: QTest.keyClick(w, Qt.Key.Key_Slash)), (".r", lambda: None),
+                (".r", lambda: [QTest.keyClick(w, c) for c in "mc"]),
+                (".r", lambda: want(f"{where}: / opens the search", (w.property("page"), search(), repr(edits()) != keep["edits"]), (to, "mc", bool(undo)))),
+                (".r", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".r", lambda: undo and undo()),
+                (".r", lambda: want(f"{where}: Esc clears it again", (w.property("page"), search(), repr(edits()) == keep["edits"]), (to, "", True)))]
 
     def _dialog_steps(self):
         """Esc on the Players page closes the dialog that is open and keeps the page; a save being written stays open."""
@@ -304,8 +310,8 @@ class ShotRunner(QObject):
             (".z4", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".z5", lambda: want("Esc clears the search", (page(), b.filters["search"], b.filters["count"]), ("players", "", keep["n"]))),
             (".z6", lambda: want("the search field is empty", bool(at("⌕  SEARCH ALL PLAYERS")), True)),
             (".z7", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".z8", lambda: want("Esc in an empty search goes back", page(), "player")),
-            *self._rating_steps("player page", lambda: b.draft.changes),
-            (".z9", lambda: nav("players")), *self._rating_steps("Players", lambda: b.draft.changes), *self._dialog_steps(),
+            *self._rating_steps("player page", lambda: b.draft.changes, lambda: b.filters["search"], "players", lambda: b.revertPlayer(pb.info["rec"])),
+            (".z9", lambda: nav("players")), *self._rating_steps("Players", lambda: b.draft.changes, lambda: b.filters["search"], "players"), *self._dialog_steps(),
             (".za0", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".za1", lambda: want("the next Esc goes back", page() != "players", True)),
             (".za", lambda: (nav("team"), tb.setTab("overview"))), (".zb", lambda: click("GOALIES", ymin=430, ymax=470)),
             (".zc", lambda: want("line tab GOALIES", next(t["key"] for t in tb.lines["tabs"] if t["on"]), "G")),
@@ -1220,7 +1226,7 @@ class ShotRunner(QObject):
                 (".o", lambda: click("−", ymin=340, ymax=390)), (".o", lambda: want("overall -1", rm.card["ovr"], keep["p"]["ovr"] - 1)),
                 (".s", lambda: key(Qt.Key.Key_Slash)), (".s", lambda: typed("connor m")), (".s", lambda: want("the search takes a space", rm.info["search"], "connor m")),
                 (".s", lambda: key(Qt.Key.Key_Escape)), (".s", lambda: want("Esc clears the search", rm.info["search"], "")),
-                *self._rating_steps("Rosters", lambda: rm._edits),
+                *self._rating_steps("Rosters", lambda: rm._edits, lambda: rm.info["search"], "rplayers"),
                 (".t", lambda: (keep.update(m=best(3)), click(keep["m"]["name"], ymin=270, xmin=90))), (".t", lambda: click("TEAM", ymin=290, ymax=340)),
                 (".t", lambda: click("CHOOSE A TEAM")), (".t", lambda: typed("new j")), (".t", lambda: key(Qt.Key.Key_Return)),
                 (".t", lambda: (keep.update(dst=rm.card["dst"]), want("typing finds the team", keep["dst"], "NEW JERSEY DEVILS · NHL"))),

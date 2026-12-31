@@ -152,7 +152,8 @@ Window {
     Shortcut { sequence: "Ctrl+S"; enabled: !win.bp; onActivated: { if (!win.fr) win.go("rsave"); else if (win.page !== "review") win.go("review"); else if (App.header.canApply) App.prepareApply() } }
     Shortcut { sequence: "Ctrl+Shift+R"; onActivated: win.setMode(win.fr ? "rosters" : "franchise") }
     Shortcut { sequence: "Esc"; onActivated: if (topBar.open !== "") topBar.close(); else win.back() }
-    Shortcut { sequence: "/"; enabled: !win.bp; onActivated: { win.go(win.fr ? "players" : "rplayers"); Qt.callLater(function() { if (pages.item && pages.item.focusSearch) pages.item.focusSearch() }) } }
+    Shortcut { sequence: "/"; enabled: !win.bp; onActivated: win.openSearch() }
+    function openSearch() { win.go(win.fr ? "players" : "rplayers"); Qt.callLater(function() { if (pages.item && pages.item.focusSearch) pages.item.focusSearch() }) }
 
     // ------------------------------------------------------------ backdrop (generated per team, fills the window; the
     // full-stage pages sit on plain dark)

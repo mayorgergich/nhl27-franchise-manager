@@ -38,10 +38,11 @@ Rectangle {
             ev.accepted = ev.key === Qt.Key_Escape && box.shown === "" && input.text !== String(box.value) }
         Keys.onPressed: function(ev) {
             if (box.shown !== "") return
-            if (ev.key === Qt.Key_PageUp) { box.commit(); box.target.bumpRating(box.code, 5); ev.accepted = true }
+            if (ev.text === "/") { box.commit(); win.openSearch(); ev.accepted = true }      // a text field keeps "/" from the window's shortcut
+            else if (ev.key === Qt.Key_PageUp) { box.commit(); box.target.bumpRating(box.code, 5); ev.accepted = true }
             else if (ev.key === Qt.Key_PageDown) { box.commit(); box.target.bumpRating(box.code, -5); ev.accepted = true }
             else if (ev.key === Qt.Key_Escape && input.text !== String(box.value)) {
-                input.text = Qt.binding(function() { return box.shown !== "" ? box.shown : String(box.value) }); ev.accepted = true }
+                input.text = Qt.binding(function() { return box.shown !== "" ? box.shown : String(box.value) }); selectAll(); ev.accepted = true }
         }
     }
     MouseArea {
