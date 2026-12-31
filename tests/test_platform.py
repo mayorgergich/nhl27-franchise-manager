@@ -194,7 +194,14 @@ class GameData(Tmp):
     def test_shipped_files_hold_no_game_text(self):
         """Texts of the game are references ("@loc:ID@"), filled in from the player's own copy."""
         text = (gamedata.SHIPPED / "strategy.json").read_text(encoding="utf-8")
-        self.assertGreater(text.count("@loc:"), 100)
+        self.assertGreater(text.count("@loc:"), 80)
+
+    def test_shipped_files_hold_no_game_tables(self):
+        """Playbooks, field codes, teams and rosters come from the player's own game (nhl27core.gamefiles)."""
+        shipped = json.loads((gamedata.SHIPPED / "strategy.json").read_text(encoding="utf-8"))
+        self.assertFalse({"playbooks", "qfuj", "teams", "fields"} & set(shipped))
+        for n in ("roster_world.json", "rostermoves.json"):
+            self.assertFalse((gamedata.SHIPPED / n).exists(), n)
 
     def test_ready_needs_every_file_of_this_version(self):
         from nhl27core.gamefiles import build as B

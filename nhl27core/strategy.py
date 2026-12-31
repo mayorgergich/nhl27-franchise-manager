@@ -1,6 +1,6 @@
 """A club's stored strategy (advice only): playbook, per-line strategy and sliders, team options,
 read from TDB QfUJ (leagueteamstrategies, row = club index) and labelled from
-data/strategy.json. Shows what the AI does with each setting, never a win-chance or fit change: the sliders
+strategy.json (the app's own list, joined with the game's playbook tables on the player's PC). Shows what the AI does with each setting, never a win-chance or fit change: the sliders
 do not feed tactics fit (CODE), and no option has a measured effect on results. Untested in a played game.
 Only the sliders the game reads are shown (forward bias2 / bias6 and defence bias3-6 have no reader); the D settings
 follow the confirmed order (bias1 = Hold line / Pinch, bias2 = Cycle / Shoot, the game's enum names)."""
@@ -33,8 +33,7 @@ def _row(fs: FranchiseSave, club: int) -> dict:
 
 
 def _decode(field: str, v: int) -> int:
-    f = _D["fields"].get(field, {})
-    return 3 - v if f.get("decode") == "reversed3" else v
+    return 3 - v if field in _D["reversed"] else v
 
 
 def _f(x: float) -> str:

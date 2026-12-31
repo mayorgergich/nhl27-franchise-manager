@@ -1216,11 +1216,11 @@ class ShotRunner(QObject):
 
         def best(n):
             return rm.rows[n]
-        return [("rosterclicks-library", lambda: want("opens on the library", (page(), rm.info["ready"]), ("rlibrary", True))),
-                (".l", lambda: click("✓ OPEN")), (".l", lambda: want("the open roster leads to its players", (page(), rm.info["key"]), ("rplayers", "base"))),
+        return [("rosterclicks-library", lambda: (keep.update(open=rm.info["key"]), want("opens on the library", (page(), rm.info["ready"]), ("rlibrary", True)))),
+                (".l", lambda: click("✓ OPEN")), (".l", lambda: want("the open roster leads to its players", (page(), rm.info["key"]), ("rplayers", keep["open"]))),
                 (".l", lambda: click("ROSTERS", ymax=60, nth=1)), (".l", lambda: want("back to the library", page(), "rlibrary")),
                 (".l", lambda: [click(x["title"], ymin=200, xmin=90) for x in rm.library if x["locked"]][:1]),
-                (".l", lambda: want("an encrypted roster does not open", rm.info["key"], "base")),
+                (".l", lambda: want("an encrypted roster does not open", rm.info["key"], keep["open"])),
                 (".p", lambda: click("PLAYERS", ymax=60)), (".p", lambda: want("menu PLAYERS", page(), "rplayers")),
                 (".p", lambda: (keep.update(p=best(1), was=slots()), click(keep["p"]["name"], ymin=270, xmin=90))),
                 (".p", lambda: want("a player of the list", rm.card["pid"], keep["p"]["pid"])),

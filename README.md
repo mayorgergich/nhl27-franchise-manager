@@ -14,11 +14,10 @@ rules, and the pages say so.
 
 **Rosters** (in the same menu) edits custom rosters. Start from the default roster of your own copy of the game or from a
 custom roster you saved: change ratings, potential and single fields, move players between the clubs of every league, add
-new players. It always saves a new custom roster (the game has room for 11) and never changes one that is there. Rosters
-with edited ratings, moves and new players, made on Linux from a default roster the game had saved, have been loaded in the
-game. Starting from the default roster the app reads itself has not been tried in the game yet; the players and teams in
-both are the same, byte for byte. Rosters the game downloads are encrypted and can't be opened, and free agents can't be
-signed to a club.
+new players. It always saves a new custom roster (the game has room for 11) and never changes one that is there. A roster
+made this way on Linux, with changed ratings, moves and new players, has been loaded in the game, played with, and used to
+start a new franchise. Rosters the game downloads are encrypted and can't be opened, and free agents can't be signed to a
+club.
 
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
@@ -73,8 +72,14 @@ what `app.log` says (it is in the folder above; it can contain folder names of y
 
 ## What is not in here
 
-No files, texts, tables, logos or player pictures of the game. The app reads what it needs from your own copy and keeps it
-on your PC. Logos and faces are read when a page first shows them; players the game has no picture of get a silhouette. It is a fan project, not connected to EA SPORTS, the NHL or the NHLPA.
+No files, logos or player pictures of the game, and none of its rosters or long texts. The app reads what it needs from your
+own copy and keeps it on your PC. Logos and faces are read when a page first shows them; players the game has no picture of
+get a silhouette.
+
+What is in here was worked out by studying the game and its saves: how a save is laid out, the formulas behind the ratings,
+what the tactics sliders do, how the conversations branch (`nhl27core/data` and the code).
+
+It is a fan project, not connected to EA SPORTS, the NHL or the NHLPA.
 
 ## Tests
 

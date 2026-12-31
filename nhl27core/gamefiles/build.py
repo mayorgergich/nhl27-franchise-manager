@@ -1,6 +1,6 @@
 """Builds the app's tables and texts from the player's own copy of NHL 27.
 
-The app ships no game text and no game tables. `build(game_folder, out_folder)` reads them once and writes the JSON
+The app ships no texts and no tables copied from the game. `build(game_folder, out_folder)` reads them once and writes the JSON
 files the other modules load (nhl27core.gamedata). Files in nhl27core/data are the app's own; a text there that starts
 with "@loc:" is the id of a text of the game and is replaced by the game's words here.
 """
@@ -21,7 +21,7 @@ from . import beapro, rosters
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
-FORMAT = 4                                  # raise it when a builder changes: the app then reads the game again
+FORMAT = 5                                  # raise it when a builder changes: the app then reads the game again
 SHIPPED = Path(__file__).resolve().parents[1] / "data"
 LOC = "@loc:"
 BUILDERS = {}
@@ -329,7 +329,26 @@ def resolve(x, loc):
     return x
 
 
-for _name in ("strategy.json", "settings_strip.json", "rating_labels.json"):
+@builder("strategy.json")
+def _strategy(g):
+    """The app's own list of tactics, with what the game's tables say: the playbooks, what each one offers, the save's field codes."""
+    def rows(name):
+        return list(csv.DictReader(io.StringIO(g.files.read(g.files.find(name)).decode("utf-8-sig"))))
+    out = resolve(json.loads((SHIPPED / "strategy.json").read_text(encoding="utf-8")), g.loc)
+    offers = {(int(r["StrategyId"]), int(r["OptionValue"])): r for r in rows("strategyoptions.csv")}
+    out["playbooks"] = []
+    for book in rows("strategyplaybook.csv"):
+        n, menu = int(book["PlaybookId"]), defaultdict(list)
+        for key, e in out["entries"].items():
+            if e["kind"] != "option" or any(offers.get(at, {}).get(f"Playbook{n}") == "1" for at in zip(e["ids"], e["values"])):
+                menu[e["category"]].append(key)
+        out["playbooks"].append({"id": n, "name": g.loc.get(book["PlaybookName"], book["PlaybookName"]).strip(),
+                                 "style": g.loc.get(book["PlaybookShortDescription"], "").strip(), "menu": menu})
+    out["qfuj"] = {name: code for table, code, _table_name, name, _low in g.meta if table == "QfUJ"}
+    return out
+
+
+for _name in ("settings_strip.json", "rating_labels.json"):
     BUILDERS[_name] = (lambda n: lambda g: resolve(json.loads((SHIPPED / n).read_text(encoding="utf-8")), g.loc))(_name)
 BUILDERS.update(beapro.FILES)
 BUILDERS.update(rosters.FILES)
