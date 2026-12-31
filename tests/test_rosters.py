@@ -132,7 +132,11 @@ class Rosters(unittest.TestCase):
         world = {"teams": {str(t): {"name": CLUBS.get(t, f"Club {t}"), "abbr": f"C{t}", "league": 0, "leagueName": k[0], "category": k[1], "sheet": "full"}
                            for t, k in kinds.items()}, "fields": fields}
         moves = {"tables": {t: {n: [c, b] for n, c, b in f} for t, f in SCHEMA.items()}, "sids": dict.fromkeys(GR.PLAYER_TABLES, "zIBw")}
-        for n, x in (("roster_world.json", world), ("rostermoves.json", moves)):
+        # what the pages load besides: made up as well
+        chemistry = {**dict.fromkeys(("T6", "T7", "T20", "T37", "T82", "T83", "T84", "XF0"), []), "rgQY": {}}
+        growth, words = {"GD": [[0] * 20] * 29, "DV": [[0] * 8] * 27}, {"tier": {g: [f"Tier {i}" for i in range(10)] for g in ("FWD", "DEF", "GOA")}, "unknown": "?"}
+        for n, x in (("roster_world.json", world), ("rostermoves.json", moves), ("chemistry.json", chemistry), ("growth_tables.json", growth),
+                     ("scouting_labels.json", words)):
             (cls.game / n).write_text(json.dumps(x), encoding="utf-8")
         p = mock.patch.dict(os.environ, {"NHL27FM_GAMEDATA": str(cls.game)})
         p.start()
@@ -325,6 +329,58 @@ class Rosters(unittest.TestCase):
         self.assertEqual([(s["slot"], s["group"]) for s in store.list_slots(self.saves)], [("RosterDownload0", "online-roster"), ("Profile0", "other")])
         (self.saves / "BeAPro0").mkdir()
         self.assertFalse(places.only_rosters(self.saves))
+
+    # ---------------------------------------------------------------- the pages' side
+    def board(self):
+        from PySide6.QtCore import QObject, Signal
+
+        from app.rosters_page import RosterManagerBoard
+
+        class Backend(QObject):
+            headerChanged, toast = Signal(), Signal(str, str)
+        b = Backend()
+        b.home, b.folder, b.save_dir, b._lock = self.home, self.folder, self.saves, self.look()
+        board = RosterManagerBoard(b)
+        board.refresh()
+        return board
+
+    def test_pages_without_any_roster(self):
+        """A franchise, no roster slot, no Profile0, and a default roster that could not be read."""
+        (self.saves / "BeAGM0").mkdir()
+        with mock.patch.object(RS, "has_default", lambda: False):
+            rm = self.board()
+            for tab in ("ratings", "team", "new", "fields"):
+                rm.setTab(tab)
+                self.assertEqual((rm.info["ready"], rm.info["baseMissing"], rm.info["canSave"], rm.library, rm.rows, rm.card, rm.org["ready"], rm.changes),
+                                 (False, True, False, [], [], {}, False, []))
+            for do in (rm.addMove, rm.addNew, rm.undoMove, rm.revertPlayer, rm.discard, rm.save, lambda: rm.bumpOverall(1), lambda: rm.setGroup("G"),
+                       lambda: rm.setNew("last", "Van"), lambda: rm.openRoster("base")):
+                do()
+            self.assertEqual((rm.info["active"], rm.info["error"]), ("NOT KNOWN", ""))
+            self.assertNotRegex(rm.info["activeWarn"], "(?i)errno|profile0")
+        self.nothing_written({})
+
+    def test_pages_edit_and_save(self):
+        slot(self.saves, "RosterDownload0", random.Random(7).randbytes(3000), "Online")
+        rm = self.board()
+        self.assertEqual([(x["key"], x["locked"]) for x in rm.library], [("base", False), ("RosterDownload0", True)])
+        rm.openRoster("RosterDownload0")
+        self.assertEqual((rm.info["key"], rm.info["players"]), ("base", 146))
+        rm.select(244)
+        self.assertFalse(rm.card["canMove"])                 # the free agent
+        rm.select(100)
+        rm.bumpOverall(3)
+        rm.setNew("first", "New")
+        for text in ("Van", "Van ", "Van S"):                 # typed: the space has to stay
+            rm.setNew("last", text)
+            self.assertEqual(rm.card["newLast"], text)
+        rm.addNew()
+        rm.setName("My roster")
+        self.assertEqual((rm.info["editedPlayers"], rm.info["canSave"]), (2, True))
+        rm.openRoster("RosterDownload0")
+        self.assertEqual(rm.info["editedPlayers"], 2)        # another roster never drops the edits
+        rm._save()
+        self.assertEqual((rm.info["msgOk"], rm.info["key"], rm.info["title"], rm.info["editedPlayers"]), (True, "RosterCustom0", "MY ROSTER", 0), rm.info["msg"])
 
     # ---------------------------------------------------------------- a game whose default roster can't be read
     def test_the_rest_is_built_without_the_default_roster(self):

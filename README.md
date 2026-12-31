@@ -12,6 +12,14 @@ to the next rating, your line score and what moves it, the week's energy, and wh
 reads; it never changes a Be a Pro save. So far it has been tried with forwards. Goalies and defensemen are read by the same
 rules, and the pages say so.
 
+**Rosters** (in the same menu) edits custom rosters. Start from the default roster of your own copy of the game or from a
+custom roster you saved: change ratings, potential and single fields, move players between the clubs of every league, add
+new players. It always saves a new custom roster (the game has room for 11) and never changes one that is there. Rosters
+with edited ratings, moves and new players, made on Linux from a default roster the game had saved, have been loaded in the
+game. Starting from the default roster the app reads itself has not been tried in the game yet; the players and teams in
+both are the same, byte for byte. Rosters the game downloads are encrypted and can't be opened, and free agents can't be
+signed to a club.
+
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
 
@@ -47,10 +55,12 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 
 ## Your saves
 
-- Nothing is written until you press **APPLY**. Be a Pro saves are never written at all.
+- Nothing is written until you press **APPLY** (or, for a roster, **SAVE NEW ROSTER**). Be a Pro saves are never written at
+  all.
 - Before every change the app makes a full backup, builds the new save next to it, checks it, and only then swaps the two.
   **SAVES & BACKUPS** puts any backup back.
-- **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu.
+- **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster is saved only while
+  it is closed.
 - The app never goes online.
 
 Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager` (Windows) or

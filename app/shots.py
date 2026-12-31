@@ -1044,7 +1044,9 @@ class ShotRunner(QObject):
                 ("dashboard-after-picker", close)]
 
     def _roster_steps(self, nav):
-        """Every Roster Manager page and its states, on the default roster of the player's game; nothing is saved."""
+        """Every Roster Manager page and its states, on the default roster of the player's game; nothing is saved. Without a
+        default roster only the states that need none."""
+        from nhl27core import rosters as RS
         rm = self.rosters
 
         def pick(group, key):
@@ -1085,9 +1087,14 @@ class ShotRunner(QObject):
                 if swap:
                     rm.setSwap(next((s for s in rm.card["swapOpts"] if swap in s), ""))
             return go
-        return [("rosters", lambda: (rm.refresh(), rm.openRoster("base"), self.win.setProperty("mode", "rosters"), nav("rlibrary"))),
+        none = [("rosters", lambda: (rm.refresh(), rm.openRoster("base"), self.win.setProperty("mode", "rosters"), nav("rlibrary"))),
                 ("rosters-library-full", full), ("rosters-library-download-active", lambda: active("Download", "RosterDownload0")),
-                ("rosters-library-empty", empty), ("rosters-players-empty", lambda: nav("rplayers")), ("rosters-save-empty", lambda: nav("rsave")),
+                ("rosters-library-empty", empty), ("rosters-players-empty", lambda: nav("rplayers")),
+                *[(f"rosters-empty-{t}", lambda t=t: rm.setTab(t)) for t in ("team", "new", "fields", "ratings")],
+                ("rosters-save-empty", lambda: nav("rsave")), (".rosters-back", lambda: rm.refresh())]
+        if not RS.has_default():
+            return none
+        return [*none,
                 ("rosters-players", lambda: (rm.refresh(), nav("rplayers"))),
                 ("rosters-edited", lambda: (rm.setGroup("ALL"), rm.selectName("Leo Carlsson"), rm.setRating("oRUd", 70), rm.setTier(1), rm.setConf(5))),
                 ("rosters-goalie", pick("G", lambda rs: rs[0])),

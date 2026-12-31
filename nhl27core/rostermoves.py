@@ -723,7 +723,7 @@ def _movable(t) -> bool:
 
 
 def _no_spare(m, team, pid) -> str:
-    who = {"F": "forward", "D": "defenceman", "G": "goalie"}[GROUP[m.pos(pid)]]
+    who = {"F": "forward", "D": "defender", "G": "goalie"}[GROUP[m.pos(pid)]]
     return f"{_tname(m, team)} has no spare {who} for {m.name(pid)}'s place: choose a player to swap with"
 
 
