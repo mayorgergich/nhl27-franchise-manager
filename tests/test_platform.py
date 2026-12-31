@@ -1,5 +1,6 @@
 """Folders, the running-game check, packing, folder swaps and pictures: no game and no save needed. python -m unittest"""
 import datetime
+import importlib
 import json
 import os
 import random
@@ -283,6 +284,85 @@ class Careers(unittest.TestCase):
         mins = [x["min"] for x in lines.letters()]
         self.assertEqual(mins, sorted(mins, reverse=True))
         self.assertEqual([len(lines.targets(x)) for x in ("NHL", "AHL", "CHL", "?")], [4, 4, 4, 0])
+
+
+class PastSeasons(Tmp):
+    """The History pages' rules, on a made-up league of six clubs with one finished season and one being played."""
+    @classmethod
+    def setUpClass(cls):
+        """The league rules load a table of the player's own game on import: an empty one here, and nobody else sees it."""
+        import nhl27core
+        names = ("league", "seasons")
+        before = {m: getattr(nhl27core, m) for m in names if hasattr(nhl27core, m)}
+        with mock.patch.dict(sys.modules), mock.patch.object(gamedata, "load", return_value=mock.MagicMock()):
+            for m in names:
+                sys.modules.pop("nhl27core." + m, None)
+            cls.S = importlib.import_module("nhl27core.seasons")
+        for m in names:
+            delattr(nhl27core, m)
+            if m in before:
+                setattr(nhl27core, m, before[m])
+
+    WON = {0: (3, 1), 1: (2, 2), 2: (2, 2), 3: (1, 3), 4: (1, 3), 5: (0, 4)}                  # club -> wins, losses
+
+    def club(self, c, w, l, year=0, stage=0, league=0, **kw):
+        r = dict.fromkeys(("reg_w", "reg_otw", "reg_sow", "reg_l", "reg_otl", "reg_sol", "reg_gf", "reg_ga", "reg_ppgf", "reg_ppt",
+                           "reg_tsh", "reg_ppga", "longestwinningstreak"), 0)
+        return {**r, "reg_w": w, "reg_l": l, "reg_gf": 3 * w, "reg_ga": 3 * l, "teamid": c, "year": year, "league": league,
+                "key": 728 * c + 28 * (year + 1) + 4 * league + stage, **kw}
+
+    def league(self, cup=True, playoffs=((0, 16, 5), (1, 14, 8), (2, 6, 7), (3, 1, 4))):
+        rows = [self.club(c, w, l) for c, (w, l) in self.WON.items()]
+        rows += [self.club(c, w, l, stage=1) for c, w, l in playoffs] + [self.club(c, 1 - c % 2, c % 2, year=1) for c in range(6)]
+        rows += [self.club(40, 9, 0, league=1)]
+        won = [(0, 0), (1, 0), (8, 0), (9, 1)] if cup else []
+        win = [{"year": 0, "awardid": a, "award": None, "team": c, "playerid": -1, "player": ""} for a, c in won]
+        goals = {(7, 2026, 0): [{"club": 1, "gp": 4, "g": 2, "a": 3, "pm": 1}, {"club": 3, "gp": 1, "g": 9, "a": 0, "pm": 0}],
+                 (8, 2026, 0): [{"club": 1, "gp": 4, "g": 3, "a": 2, "pm": 1}], (9, 2026, 0): [{"club": 1, "gp": 4, "g": 9, "a": 9, "pm": 1}]}
+        kid = datetime.date(2011, 5, 5)                                                       # too young to have been there
+        men = [mock.Mock(pid=p, born=b) for p, b in ((7, datetime.date(1999, 1, 1)), (8, datetime.date(2000, 1, 1)), (9, kid))]
+        fs = mock.Mock(players=men, date=datetime.date(2027, 10, 9))
+        fs.db.table.return_value.cur_records = 6
+        fs.__dict__["_season_rows"] = {"PjQY": rows, "winners": win, "stats": (goals, {}), "ubnj": [],
+                                       "sbGR": [{"divisiongroup": 8 + c % 2, "conferencegroup": 6} for c in range(6)]}
+        return fs
+
+    def test_book(self):
+        S = self.S
+        fs = self.league()
+        self.assertEqual([(s["label"], s["done"]) for s in S.seasons(fs)], [("2026-27", True), ("2027-28", False)])
+        table = S.standings(fs, 0)
+        self.assertEqual([r["club"] for r in table], [0, 1, 2, 3, 4, 5])
+        self.assertEqual([r["club"] for r in table if r["rankDivision"] == 1], [0, 1])
+        self.assertEqual(S.final(fs, 0), {"winner": 0, "loser": 1, "score": "4-2"})
+        self.assertEqual([S.playoff_run(fs, 0, c)["text"] for c in range(5)],
+                         ["STANLEY CUP CHAMPIONS", "LOST STANLEY CUP FINAL 2-4", "LOST SECOND ROUND 2-4", "LOST FIRST ROUND 1-4", "MISSED PLAYOFFS"])
+        self.assertEqual([(r["pid"], r["pts"]) for r in S.scorers(fs, 0, 1)], [(8, 5), (7, 5)])
+        self.assertIsNone(S.final(fs, 1))
+
+    def test_playoffs_under_way(self):
+        S = self.S
+        fs = self.league(cup=False)
+        self.assertFalse(S.seasons(fs)[0]["done"])
+        self.assertEqual([S.playoff_run(fs, 0, c)["state"] for c in (0, 4)], ["playing", ""])
+
+    def test_trades(self):
+        S = self.S
+        fs = self.league()
+        deal = lambda day, who: {"date": day, "a": {"club": 1, "received": [{"pid": 7, "player": who}]},                    # noqa: E731
+                                 "b": {"club": 2, "received": [{"year": 2028, "round": 1, "club": 1}]}}
+        full = [{"date": 46600 + i, "transaction": 0} for i in range(3)]                                                  # a full log: 2027-08
+        fs.__dict__["_season_rows"]["ubnj"] = full
+        start = S.log_start(fs)
+        self.assertEqual([t["date"] for t in S.trades(self.d, "BeAGM2@x", fs, [deal("2027-09-01", "Zoë Ünal")])], ["2027-09-01"])
+        f = self.d / "trades" / "BeAGM2_x.json"
+        kept = json.loads(f.read_text(encoding="utf-8"))
+        self.assertEqual(kept[0]["a"]["received"][0]["player"], "Zoë Ünal")
+        f.write_text(json.dumps(kept + [deal("2027-01-05", "Old"), deal(start, "From abandoned days"), 5]), encoding="utf-8")
+        self.assertEqual([t["date"] for t in S.trades(self.d, "BeAGM2@x", fs, [deal("2027-09-01", "Zoë Ünal")])], ["2027-09-01", "2027-01-05"])
+        fs.__dict__["_season_rows"]["ubnj"] = full + [{"date": 0, "transaction": 19}]                                    # the log still has room
+        self.assertEqual(len(S.trades(self.d, "BeAGM2@x", fs, [deal("2027-09-01", "Zoë Ünal")])), 1)
+        self.assertEqual(S.trades("", "", fs, []), [])
 
 
 class CareerRecord(unittest.TestCase):

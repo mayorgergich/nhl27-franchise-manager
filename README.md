@@ -16,6 +16,9 @@ It opens your save and shows what the game keeps from you: trade values, growth 
 line chemistry, morale, the draft board, the owner's goals, the whole league. You can also change things: ratings, potential,
 names and looks, trades, signings and league rules.
 
+**History** keeps the past seasons together: Cup winners, final standings, awards, every season of your club, what became of each
+draft class, and the trades.
+
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
 

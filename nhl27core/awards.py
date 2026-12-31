@@ -22,9 +22,9 @@ AWARDS = ["art_ross", "rocket_richard", "hart", "ted_lindsay", "norris", "lady_b
 IDS = dict(art_ross=34, rocket_richard=46, hart=35, ted_lindsay=45, norris=36, lady_byng=37, calder=38, vezina=40,
            selke=44, masterton=42, conn_smythe=39, jennings=41, presidents=1)
 # AHL awards (ids 47-56, clubs 36-63): 47, 48, 49, 51, 52, 54, 55
-# reproduced; 50 and 53 are NOT matched (probably rookie versions), 56 = goalies of the best-defence AHL club.
+# reproduced; 50 = the rookie (not matched), 53 = the playoffs' best player, 56 = goalies of the best-defence AHL club.
 AHL_IDS = {47: "ahl_points", 48: "ahl_mvp", 49: "ahl_goals", 50: "ahl_rookie", 51: "ahl_defenseman",
-           52: "ahl_goalie", 53: "ahl_rookie_goalie", 54: "ahl_sportsmanship", 55: "ahl_masterton",
+           52: "ahl_goalie", 53: "ahl_playoff_mvp", 54: "ahl_sportsmanship", 55: "ahl_masterton",
            56: "ahl_goaltending"}
 # id 43 is the only gap between 34 and 46: the Jack Adams (its row holds a coach: playerid is a coach id, not a player id).
 # Ids 0 and 8-19 (club rows: divisions, conferences, Stanley Cup, AHL club trophies) are not named: award None.

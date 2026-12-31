@@ -27,6 +27,7 @@ from app.calendar_page import CalendarBoard
 from app.home_page import HomeBoard
 from app.pictures import GamePictures
 from app.player_page import PlayerBoard
+from app.seasons_page import SeasonsBoard
 from app.team_page import TeamBoard
 from app.talks_page import TalksBoard
 from app.rosters_page import RosterManagerBoard
@@ -94,6 +95,8 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(PlayerBoard, "Nhl27", 1, 0, "Player", player_board)
     team_board = TeamBoard(backend, league_board, home_board)                     # one club on its own page
     qmlRegisterSingletonInstance(TeamBoard, "Nhl27", 1, 0, "Team", team_board)
+    seasons_board = SeasonsBoard(backend, league_board, home_board, awards_board)  # the franchise's past seasons
+    qmlRegisterSingletonInstance(SeasonsBoard, "Nhl27", 1, 0, "Seasons", seasons_board)
     lines_board = LinesBoard(backend)          # lines & chemistry (advice only)
     qmlRegisterSingletonInstance(LinesBoard, "Nhl27", 1, 0, "Lines", lines_board)
     calendar_board = CalendarBoard(backend)    # the season's schedule and milestones (advice only)
@@ -145,6 +148,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         runner.homeboard = home_board
         runner.player = player_board
         runner.team = team_board
+        runner.seasons = seasons_board
         runner.view = view
         runner.beapro = beapro
         backend.loadingChanged.connect(runner.maybe_start)

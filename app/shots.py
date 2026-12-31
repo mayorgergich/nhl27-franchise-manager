@@ -86,6 +86,19 @@ class ShotRunner(QObject):
                       ("player-free-agent-stats", lambda: pb.setTab("stats")), ("player-free-agent-lines", lambda: pb.setTab("lines"))]
         return steps + [(".player-reset", lambda: pb.setTab("overview"))]
 
+    def _history_steps(self, nav):
+        """The franchise's past seasons: every tab, the season before, another draft year, all clubs' trades."""
+        sb = getattr(self, "seasons", None)
+        if sb is None:
+            return []
+        steps = [("history", lambda: (sb.setTab("book"), nav("history")))]
+        steps += [(f"history-{t}", (lambda t: lambda: (sb.setTab(t), nav("history")))(t)) for t in ("standings", "mine", "cups", "awards", "drafts", "trades")]
+        return steps + [("history-trades-all", lambda: sb.setMineOnly(False)),
+                        ("history-drafts-before", lambda: (sb.setMineOnly(True), sb.setTab("drafts"), sb.stepDraft(-1))),
+                        ("history-other-season", lambda: (sb.setTab("book"), sb.step(1), sb.step(-1) if not sb.info["next"] and sb.info["prev"] and sb.info["done"] else None)),
+                        ("history-other-awards", lambda: sb.setTab("awards")), ("history-other-standings", lambda: sb.setTab("standings")),
+                        (".history-reset", lambda: sb.setTab("book"))]
+
     def _team_steps(self, nav):
         """The team page: every tab and unit for the user's club, then the other clubs (each one's widest names)."""
         tb = getattr(self, "team", None)
@@ -335,6 +348,37 @@ class ShotRunner(QObject):
             (".ak", lambda: click("ROSTERS", ymin=64, ymax=220)), ("clicks-rosters", lambda: want("ROSTERS mode", (w.property("mode"), page()), ("rosters", "rlibrary"))),
             (".al", lambda: (click("ROSTERS", ymax=60))), (".am", lambda: click("FRANCHISE", ymin=64, ymax=220)),
             (".an", lambda: want("back to FRANCHISE", (w.property("mode"), page()), ("franchise", "dashboard")))]
+
+    def _history_click_steps(self, nav):
+        """The History menu driven with a real mouse, on a save with a finished season and one just begun."""
+        w, bar = self.win, self.win.findChild(QObject, "topBar")
+        at, move, click, want = self._mouse()
+        sb, pb, tb, sel = self.seasons, self.player, self.team, {}
+
+        def page():
+            return w.property("page")
+
+        def shown():
+            return page(), sb.info["tab"], sb.info["label"]
+        return [
+            (".a", lambda: nav("dashboard")), (".b", lambda: move(at("HISTORY", ymax=60))),
+            ("histclicks-open", lambda: want("hover HISTORY", bar.property("open"), "history")),
+            (".c", lambda: click("MY SEASONS", ymin=64, ymax=360)), (".d", lambda: want("MY SEASONS from the menu", shown()[:2], ("history", "mine"))),
+            (".e", lambda: click("2026-27", ymin=230)), (".f", lambda: want("a season opens its book", shown(), ("history", "book", "2026-27"))),
+            (".g", lambda: click("›", ymin=118, ymax=174)), ("histclicks-next", lambda: want("the next season", shown(), ("history", "book", "2027-28"))),
+            (".h", lambda: click("‹", ymin=118, ymax=174)), (".i", lambda: want("the season before", shown(), ("history", "book", "2026-27"))),
+            (".j", lambda: click("STANDINGS  ›", ymin=300)), (".k", lambda: want("STANDINGS", shown(), ("history", "standings", "2026-27"))),
+            (".l", lambda: click("ISLANDERS", ymin=174)), (".m", lambda: want("a club of the old standings", (page(), tb.info["name"]), ("team", "NEW YORK ISLANDERS"))),
+            (".n", lambda: (sb.setTab("book"), nav("history"))), (".o", lambda: click("ALL AWARDS  ›", ymin=118, ymax=174)),
+            (".p", lambda: want("ALL AWARDS", shown(), ("history", "awards", "2026-27"))),
+            (".q", lambda: (sel.update(a=sb.awards["nhl"][4]), click(sb.awards["nhl"][4]["name"], ymin=174))),
+            (".r", lambda: want("an award winner opens his page", (page(), pb.info["rec"]), ("player", sel["a"]["rec"]))),
+            (".s", lambda: nav("history")), (".t", lambda: click("CUP WINNERS", ymin=64, ymax=108)), (".u", lambda: want("CUP WINNERS tab", shown()[1], "cups")),
+            (".v", lambda: click("EDMONTON OILERS", ymin=118)), (".w", lambda: want("a Cup winner opens his season", shown(), ("history", "book", "2026-27"))),
+            (".x", lambda: click("DRAFT CLASSES", ymin=64, ymax=108)), (".y", lambda: (sel.update(y=sb.drafts["label"]), click("‹", ymin=118, ymax=174))),
+            (".z", lambda: want("the draft before", (sel["y"], sb.drafts["label"]), ("2027", "2026"))),
+            (".za", lambda: click("TRADES", ymin=64, ymax=108)), (".zb", lambda: click(f"ALL CLUBS  ·  {sb.trades['all']}", ymin=118, ymax=174)),
+            ("histclicks-trades", lambda: want("ALL CLUBS", (sb.trades["mine"], len(sb.trades["rows"])), (False, sb.trades["all"])))]
 
     def k(self):
         return self.win.width() / 1920
@@ -589,7 +633,7 @@ class ShotRunner(QObject):
                   ("picker-switch", lambda: b.showPicker()),
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
-                      "draft": draft, "picker": picker, "layout": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
+                      "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
                       "beapro": None, "bapclicks": None, "rosters": None, "rosterclicks": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
@@ -605,6 +649,8 @@ class ShotRunner(QObject):
             (lambda: self._home_steps(nav)) if script == "home" else \
             (lambda: self._player_steps(nav)) if script == "player" else \
             (lambda: self._team_steps(nav)) if script == "team" else \
+            (lambda: self._history_steps(nav)) if script == "history" else \
+            (lambda: self._history_click_steps(nav)) if script == "histclicks" else \
             (lambda: self._beapro_script(nav)) if script == "beapro" else \
             (lambda: self._bap_click_steps(nav)) if script == "bapclicks" else \
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
@@ -1006,6 +1052,7 @@ class ShotRunner(QObject):
         steps += self._home_steps(nav)
         steps += self._player_steps(nav)
         steps += self._team_steps(nav)
+        steps += self._history_steps(nav)
         steps += self._settings_steps(nav)                     # settings strip at unproven values
         cal = getattr(self, "calendar", None)                 # Calendar
         if cal is not None:

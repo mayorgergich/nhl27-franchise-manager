@@ -23,11 +23,11 @@ Window {
     property string dashMode: "proj"     // Trends page's projections panel: proj = the game's projections, watch = season end
     readonly property real stageH: Math.round(Math.max(1080, Math.min(1440, 1920 * height / Math.max(1, width))))
     readonly property real extra: stageH - 1080 + 50          // the room the pages below the top menu gain over their 1080 design
-    readonly property var fullPages: ["dashboard", "player", "team", "bhome"]  // the whole stage under the menu, no title or key hints
+    readonly property var fullPages: ["dashboard", "player", "team", "history", "bhome"]  // the whole stage under the menu, no title or key hints
     readonly property bool full: fullPages.indexOf(page) >= 0
     readonly property real k: Math.min(width / 1920, height / stageH)
     property int identityRec: -1               // the player whose identity editor is open
-    readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
+    readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", history: "HISTORY", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
                                         rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE",
                                         bhome: "HOME", bpro: "RATINGS", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
@@ -51,6 +51,10 @@ Window {
           tabs: [{ page: "contracts", label: "CONTRACTS & CAP", hint: "CTRL+7" }, { page: "trades", label: "TRADES", hint: "CTRL+8" },
                  { page: "freeagents", label: "FREE AGENTS", hint: "CTRL+9" }] },
         { key: "draft", label: "DRAFT", tabs: [{ page: "draft", label: "DRAFT BOARD", hint: "CTRL+6" }, { page: "expansion", label: "EXPANSION", hint: "CTRL+E" }] },
+        { key: "history", label: "HISTORY",
+          tabs: [{ page: "history", ht: "book", label: "SEASON BOOK", hint: "CTRL+B" }, { page: "history", ht: "mine", label: "MY SEASONS" },
+                 { page: "history", ht: "cups", label: "CUP WINNERS" }, { page: "history", ht: "awards", label: "AWARDS" },
+                 { page: "history", ht: "drafts", label: "DRAFT CLASSES" }, { page: "history", ht: "trades", label: "TRADES" }] },
         { key: "tools", label: "TOOLS",
           tabs: [{ page: "review", label: "REVIEW CHANGES", hint: "CTRL+4" }, { page: "rules", label: "LEAGUE RULES", hint: "CTRL+U" },
                  { page: "saves", label: "SAVES & BACKUPS", hint: "CTRL+5" }] }]
@@ -58,7 +62,7 @@ Window {
     readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : rosterPages)
     property var groupLast: ({})             // menu key -> the tab index last open in it
     function tabShown(t) { return t.show !== "owner" || !!(Owner.info && Owner.info.ownerOn) || win.page === "owner" }
-    function tabOn(t) { return t.page === win.page && (!t.tab || (Talks.info && Talks.info.tab === t.tab)) && (!t.lt || (League.info && League.info.tab === t.lt)) }
+    function tabOn(t) { return t.page === win.page && (!t.tab || (Talks.info && Talks.info.tab === t.tab)) && (!t.lt || (League.info && League.info.tab === t.lt)) && (!t.ht || (Seasons.info && (Seasons.info.tab === t.ht || t.ht === "book" && Seasons.info.tab === "standings"))) }
     function groupOf(pg) {
         for (var i = 0; i < nav.length; i++)
             for (var j = 0; j < nav[i].tabs.length; j++) if (nav[i].tabs[j].page === pg) return nav[i].key
@@ -69,6 +73,7 @@ Window {
     function openTab(t) {
         if (t.tab) Talks.setTab(t.tab)
         if (t.lt) League.setTab(t.lt)
+        if (t.ht) Seasons.setTab(t.ht)
         if (t.page !== page) go(t.page)
         var g = groupOf(t.page), m = Object.assign({}, groupLast)
         for (var i = 0; i < nav.length; i++) if (nav[i].key === g) m[g] = nav[i].tabs.indexOf(t)
@@ -146,6 +151,7 @@ Window {
     Shortcut { sequence: "Ctrl+J"; enabled: win.fr; onActivated: win.go("staff") }
     Shortcut { sequence: "Ctrl+O"; enabled: win.fr; onActivated: win.go("owner") }
     Shortcut { sequence: "Ctrl+W"; enabled: win.fr; onActivated: { League.setTab("awards"); win.go("league") } }
+    Shortcut { sequence: "Ctrl+B"; enabled: win.fr; onActivated: { Seasons.setTab("book"); win.go("history") } }
     Shortcut { sequence: "Ctrl+Y"; enabled: win.fr; onActivated: win.go("league") }
     Shortcut { sequence: "Ctrl+E"; enabled: win.fr; onActivated: win.go("expansion") }
     Shortcut { sequence: "Ctrl+U"; enabled: win.fr; onActivated: win.go("rules") }
@@ -172,7 +178,7 @@ Window {
 
         // -------------------------------------------------------- the menu's pages (Ctrl+PgUp / Ctrl+PgDn)
         Rectangle {
-            visible: !win.full && win.page !== "picker"; y: 64; width: 1920; height: 44; color: "#0C0E13"
+            visible: (!win.full || win.page === "history") && win.page !== "picker"; y: 64; width: 1920; height: 44; color: "#0C0E13"
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#232936" }
             Row {
                 x: 48; height: 43; visible: win.fr && win.curTabs.length > 1
@@ -220,7 +226,7 @@ Window {
             id: pages
             x: win.full ? 0 : -31; y: 0; width: 1920; height: win.stageH      // pages of the rail days start at x 96: centred
             focus: true
-            source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", trends: "DashboardPage.qml",
+            source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", history: "HistoryPage.qml", trends: "DashboardPage.qml",
                        bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
                        bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml", bsim: "beapro/BapSimPage.qml", bcareer: "beapro/BapCareerPage.qml",
                        rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml",

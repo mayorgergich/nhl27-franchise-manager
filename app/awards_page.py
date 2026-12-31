@@ -15,8 +15,8 @@ TITLES = {"art_ross": "ART ROSS TROPHY", "rocket_richard": "ROCKET RICHARD TROPH
           "calder": "CALDER TROPHY", "vezina": "VEZINA TROPHY", "selke": "SELKE TROPHY",
           "masterton": "MASTERTON TROPHY", "conn_smythe": "CONN SMYTHE TROPHY", "jennings": "JENNINGS TROPHY",
           "presidents": "PRESIDENTS' TROPHY", "jack_adams": "JACK ADAMS AWARD",
-          "ahl_points": "AHL POINTS", "ahl_mvp": "AHL MVP", "ahl_goals": "AHL GOALS", "ahl_rookie": "AHL ROOKIE ?",
-          "ahl_defenseman": "AHL DEFENSEMAN", "ahl_goalie": "AHL GOALIE", "ahl_rookie_goalie": "AHL ROOKIE GOALIE ?",
+          "ahl_points": "AHL POINTS", "ahl_mvp": "AHL MVP", "ahl_goals": "AHL GOALS", "ahl_rookie": "AHL ROOKIE",
+          "ahl_defenseman": "AHL DEFENSEMAN", "ahl_goalie": "AHL GOALIE", "ahl_playoff_mvp": "AHL PLAYOFF MVP",
           "ahl_sportsmanship": "AHL SPORTSMANSHIP", "ahl_masterton": "AHL MASTERTON",
           "ahl_goaltending": "AHL GOALTENDING"}
 TERMS = {"points": "PTS", "goals": "G", "assists": "A", "plus_minus": "+/-", "gp": "GP", "gaa": "GAA", "sv": "SV%",
