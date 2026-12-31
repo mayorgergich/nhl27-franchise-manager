@@ -22,7 +22,9 @@ In these pictures club logos and faces are left out on purpose. The app shows th
 
 ## Start
 
-**Windows 10 or 11 (64-bit):** unpack the zip and double-click `NHL 27 Franchise Manager.cmd`. Nothing to install.
+**Windows 10 or 11 (64-bit):** get the zip from the [releases](https://github.com/mayorgergich/nhl27-franchise-manager/releases),
+unpack it and double-click `NHL 27 Franchise Manager.cmd`. Nothing to install. The app is not signed, so Windows may ask
+before it starts.
 
 **Linux:** Python 3.12 or newer, then in this folder:
 
@@ -48,6 +50,11 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 
 Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager` (Windows) or
 `~/.local/share/nhl27-franchise-manager` (Linux).
+
+## Something wrong?
+
+Open an [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues) and say what you did, on which system, and
+what `app.log` says (it is in the folder above; it can contain folder names of your PC). Please don't upload files of the game.
 
 ## What is not in here
 
