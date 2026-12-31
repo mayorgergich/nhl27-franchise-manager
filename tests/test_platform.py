@@ -398,9 +398,34 @@ class RealGame(Tmp):
             w, h, px = pictures.read(os.environ["NHL27FM_TEST_GAME"], cat, kind, number)
             self.assertEqual((w, h), size)
             self.assertTrue(0 in px[3::4] and 255 in px[3::4])
-        out = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{self.CAREERS}"], capture_output=True,
-                             text=True, encoding="utf-8", env={**os.environ, "NHL27FM_GAMEDATA": str(self.d), "PYTHONIOENCODING": "utf-8"})
-        self.assertEqual(out.stdout.strip(), "ok", out.stderr)
+        for code in (self.CAREERS, self.NEW_FRANCHISE):
+            out = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"], capture_output=True, text=True,
+                                 encoding="utf-8", env={**os.environ, "NHL27FM_GAMEDATA": str(self.d), "PYTHONIOENCODING": "utf-8"})
+            self.assertEqual(out.stdout.strip(), "ok", out.stderr)
+
+    NEW_FRANCHISE = """
+from unittest import mock
+from PySide6.QtCore import QObject, Signal
+from app import league_page as L
+class Backend(QObject):
+    teamsChanged = Signal()
+none = {"v": None, "s": "V"}                                # a brand-new franchise has no season statistics yet
+board = L.LeagueBoard(Backend())
+board._state, board._save = "ready", object()
+board._data = {"game_date": "2026-09-16", "stats": {"season_year": none, "regular": none, "playoffs": none},
+               "standings": {"playoff_line": None}, "injuries": {"count": 0}, "transactions": {"rows": 0, "empty_rows": 0}}
+with mock.patch.object(L.SC, "season_start_year", return_value=2026), mock.patch.object(board, "_mine", return_value=(None, None)):
+    info = board._get_info()
+    assert (info["season"], info["stats"], board._get_leaders()) == ("2026-27", False, []), info
+    row = dict(abbr="", gp=0, w=0, l=0, otl=0, pts=0, pct=None, rw=0, diff=0, playoff=None, conference=0, rank_conference=1)
+    clubs = [{**row, "club": i, "name": f"Club {i}", "division": i % 2, "rank_division": i // 2 + 1} for i in range(4)]
+    board._save = mock.Mock(teams=[])
+    board._data["standings"].update(nhl={"columns": list(clubs[0]), "rows": [list(c.values()) for c in clubs]},
+                                    groups={"divisions": [[0, "North"], [1, "South"]], "conferences": [[0, "West"]]})
+    shown = [r["name"] for r in board._get_standings()[0]["rows"]]
+    assert shown == ["NORTH", "CLUB 0", "CLUB 2", "SOUTH", "CLUB 1", "CLUB 3"], shown
+print("ok")
+"""
 
     CAREERS = """
 from nhl27core.beapro import convo, energy, lines, save, traits, xp

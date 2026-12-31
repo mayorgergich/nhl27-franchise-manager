@@ -83,6 +83,7 @@ Item {
     }
 
     // ------------------------------------------------------------ leaders: 9 boxes
+    Txt { x: 96; y: 220; visible: lg.i.tab === "leaders" && lg.i.state === "ready" && !lg.i.stats; text: "NO GAMES PLAYED YET"; color: "#B9B9C0"; font.pixelSize: 19 }
     Grid {
         x: 96; y: 200; columns: 3; spacing: 16
         visible: lg.i.tab === "leaders" && lg.i.state === "ready"

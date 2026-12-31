@@ -15,6 +15,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from nhl27core import league as LG
 from nhl27core import media as MD
 from nhl27core import roster as RO
+from nhl27core import schedule as SC
 
 TABS = ("standings", "leaders", "transactions", "injuries", "awards")
 TX_FILTERS = {"all": None, "trades": {0}, "signings": {1, 2, 3}, "moves": {4, 5, 6, 7}, "injuries": {8, 16}}
@@ -120,10 +121,12 @@ class LeagueBoard(QObject):
             self._start()
         d = self._data
         out = {"state": self._state, "tab": self._tab, "league": self._league, "tx": self._tx, "inj": self._inj,
-               "error": d.get("error", "") if self._state == "error" else "", "playoffTip": PLAYOFF_TIP}
+               "error": d.get("error", "") if self._state == "error" else "", "playoffTip": PLAYOFF_TIP, "stats": False}
         if self._state == "ready":
             out["date"] = _date(_v(d.get("game_date")))
-            out["season"] = f"{_v(d['stats']['season_year'])}-{(_v(d['stats']['season_year']) + 1) % 100:02d}"
+            year = _v(d["stats"]["season_year"]) or SC.season_start_year(self._save)      # no statistics before the first game
+            out["stats"] = bool(_v(d["stats"]["regular"]))
+            out["season"] = f"{year}-{(year + 1) % 100:02d}"
             out["playoffLine"] = (_v(d["standings"]["playoff_line"]) or "").upper()
             out["injuries"] = _v(d["injuries"]["count"])
             out["transactions"] = _v(d["transactions"]["rows"]) - _v(d["transactions"]["empty_rows"])
@@ -159,7 +162,7 @@ class LeagueBoard(QObject):
             cr = [r for r in rows if r["conference"] == cid]
             lines = []
             dids = [dv for dv in divs if any(r["division"] == dv for r in cr)]
-            if self._league == "nhl":
+            if self._league == "nhl" and any(r.get("playoff") for r in rows):          # nobody holds a spot before the first game
                 for dv in dids:
                     lines.append({"kind": "hdr", "name": divs[dv].upper()})
                     lines += [club(r) for r in sorted((r for r in cr if r["division"] == dv and (r.get("playoff") or "").startswith("D")),
@@ -182,7 +185,9 @@ class LeagueBoard(QObject):
     def _get_leaders(self):
         if self._state != "ready":
             return []
-        reg = self._data["stats"]["regular"]
+        reg = _v(self._data["stats"]["regular"])
+        if not reg:                                                  # before the first game
+            return []
         own, aff = self._mine()
         mine = {self._abbr(own), self._abbr(aff)} - {""}
         out = []
