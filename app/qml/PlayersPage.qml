@@ -42,7 +42,8 @@ Item {
                 onTextEdited: App.setFilter("search", text)
                 Keys.onDownPressed: list.forceActiveFocus()
                 Keys.onReturnPressed: list.forceActiveFocus()
-                Keys.onEscapePressed: { if (text !== "") { text = ""; App.setFilter("search", "") } else list.forceActiveFocus() }
+                Keys.onShortcutOverride: function(e) { e.accepted = e.key === Qt.Key_Escape && text !== "" }      // before "Esc = back"
+                Keys.onEscapePressed: { text = ""; App.setFilter("search", "") }
             }
         }
         Drop { id: dLeague; width: Math.min(natural, filt.cap); label: "LEAGUE"; value: pg.f.league || ""; options: pg.f.options ? pg.f.options.league : []; onPicked: (v) => App.setFilter("league", v) }
