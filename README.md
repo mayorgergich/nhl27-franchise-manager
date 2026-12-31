@@ -1,23 +1,20 @@
 # NHL 27 Franchise Manager
 
-A desktop app for Franchise Mode and Be a Pro saves of NHL 27, for people who play the PS5 version on PC with
-[Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator.
+A desktop app for your NHL 27 saves, for people who play the PS5 version on PC with
+[Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator. It has three modes; click the
+name next to NHL27 at the top left to switch:
+
+- [**Franchise**](#franchise-mode): see what the game keeps from you, and change your franchise.
+- [**Be a Pro**](#be-a-pro): get more out of your career. It only reads.
+- [**Rosters**](#roster-editor): edit rosters for the game and for new franchises.
+
+**Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
+
+## Franchise Mode
 
 It opens your save and shows what the game keeps from you: trade values, growth and ceilings, contract demands, cap years,
 line chemistry, morale, the draft board, the owner's goals, the whole league. You can also change things: ratings, potential,
-names and looks, trades, signings, league rules, custom rosters.
-
-**Be a Pro** (click the mode next to the NHL27 name at the top left) shows your career: which trait point helps most, the EXP
-to the next rating, your line score and what moves it, the week's energy, and what every conversation answer does. It only
-reads; it never changes a Be a Pro save. So far it has been tried with forwards. Goalies and defensemen are read by the same
-rules, and the pages say so.
-
-**Rosters** (in the same menu) edits custom rosters. Start from the default roster of your own copy of the game or from a
-custom roster you saved: change ratings, potential and single fields, move players between the clubs of every league, add
-new players. It always saves a new custom roster (the game has room for 11) and never changes one that is there. A roster
-made this way on Linux, with changed ratings, moves and new players, has been loaded in the game, played with, and used to
-start a new franchise. Rosters the game downloads are encrypted and can't be opened, and free agents can't be signed to a
-club.
+names and looks, trades, signings and league rules.
 
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
@@ -27,10 +24,70 @@ club.
 | ![Team page: lines with their chemistry, cap and top scorers](docs/team.jpg) | ![Player page: every rating, the growth target and the labels](docs/player.jpg) |
 | ![Draft board: what a prospect can become, where they go and who is a steal](docs/draft.jpg) | ![Contracts: cap hits, clauses and the years ahead](docs/contracts.jpg) |
 
-In these pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
 <!-- /pictures -->
 
-**Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
+## Be a Pro
+
+Save in the game, press **REFRESH** in the app, and see where your career stands and what to do next.
+
+| Page | What it shows |
+|---|---|
+| **Home** | The three best trait points to buy next, the ratings closest to going up, your line and form, this week's energy |
+| **Ratings** | Every rating: at the start, now and projected, with its EXP and how much is missing for the next point |
+| **Skill Points** | Every node you can buy now, which ratings it raises and how much it helps per point, and a plan for 3 to 40 trait points |
+| **Conversations** | What each tone usually brings, and what every answer does in the talks with your coach, GM, agent, teammates and the media |
+| **Line & Grades** | Your line score, how far the next line or the NHL is, how close you are to moving down, and the EXP for each game grade |
+| **Energy** | A weekly plan: choose how you spend your energy and see the trait points, X-Factor points and health after some weeks |
+
+<!-- pictures -->
+![Be a Pro home: the next trait point, your line and form, the week's energy and the ratings closest to going up](docs/beapro-home.jpg)
+
+| | |
+|---|---|
+| ![Ratings: every rating with its EXP and the way to the next point](docs/beapro-ratings.jpg) | ![Skill Points: the nodes you can buy, ordered by what they bring, and a plan](docs/beapro-skill-points.jpg) |
+| ![Line and Grades: the line score, the limits of every line and the EXP for each grade](docs/beapro-line.jpg) | ![Energy: the weekly plan and what it brings](docs/beapro-energy.jpg) |
+
+<!-- /pictures -->
+
+- It never changes a Be a Pro save.
+- Numbers marked **UNVERIFIED** or **ESTIMATE** were worked out from the game and not yet confirmed in a played career.
+- So far it has been tried with forwards only. Goalies and defensemen are read by the same rules, and the pages say so.
+
+## Roster Editor
+
+Start from the default roster of your own copy of the game or from a custom roster you saved.
+
+- **Find anyone:** search by name or team, or filter by league, club and position. The organisation view shows a club with
+  its farm team, the players it holds the rights to and its contract count.
+- **Ratings and potential:** change single ratings, or set the overall and let the app raise or lower the ratings that move it
+  most.
+- **Next season:** see how likely a player is to grow in the first year of a new franchise, set a target, and see which change
+  makes it likely.
+- **Moves:** put a player on any club in the NHL, AHL, ECHL, PWHL, junior or Europe, or swap two players. A
+  spare takes the free place in the old club's lines.
+- **New players:** copy a similar player, then choose the name, the club and whether to keep the X-Factors.
+- **All fields:** every value the roster holds for a player, with a search. Most of them can be changed.
+- **Save:** check the list of your edits, take single ones out, and save them as a new custom roster.
+
+<!-- pictures -->
+![Players: the default roster with a changed player, ratings, potential and next season](docs/roster-players.jpg)
+
+| | |
+|---|---|
+| ![Organisation: a club, its farm team and the players it holds the rights to](docs/roster-organisation.jpg) | ![Save: the list of edits and the name of the new roster](docs/roster-save.jpg) |
+
+<!-- /pictures -->
+
+- It always saves a **new** custom roster (the game has room for 11) and never changes one that is there. The game shows only
+  the number, such as "Custom Roster 2"; the app tells you which one is yours.
+- To use it, load it in the game. A new franchise can then start with it (choose Custom).
+- A roster made this way on Linux, with changed ratings, moves and new players, has been loaded in the game, played with, and
+  used to start a new franchise.
+- Rosters the game downloads are encrypted and can't be opened, and free agents can't be signed to a club.
+
+<!-- pictures -->
+In all pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
+<!-- /pictures -->
 
 ## Start
 
