@@ -189,7 +189,7 @@ Window {
         Text {
             id: pageTitle
             x: 65; y: 124; text: win.full ? "" : win.pageNames[win.page] || ""; color: "white"
-            font.family: "Archivo"; font.variableAxes: ({ "wdth": 125, "wght": 900 }); font.pixelSize: 50
+            font.family: "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
         }
         Tag {          // this page's numbers rest on a setting value nobody has proven yet
             readonly property var lines: (App.settingsStrip.flags || {})[win.page] || []

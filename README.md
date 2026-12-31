@@ -7,13 +7,18 @@ It opens your save and shows what the game keeps from you: trade values, growth 
 line chemistry, morale, the draft board, the owner's goals, the whole league. You can also change things: ratings, potential,
 names and looks, trades, signings, league rules, custom rosters.
 
-**Status: test version.** Linux works. Windows is written but has not been tried on a Windows PC yet.
+**Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
 
 ## Start
 
-1. Install [Python](https://www.python.org/) 3.12 or newer.
-2. In this folder: `python -m pip install -r requirements.txt`
-3. Linux: `./nhl27-franchise-manager`. Windows: `py app\main.py`
+**Windows 10 or 11 (64-bit):** unpack the zip and double-click `NHL 27 Franchise Manager.cmd`. Nothing to install.
+
+**Linux:** Python 3.12 or newer, then in this folder:
+
+```
+python -m pip install -r requirements.txt
+./nhl27-franchise-manager
+```
 
 The first start asks for two folders:
 
@@ -43,4 +48,8 @@ on your PC. It is a fan project, not connected to EA SPORTS, the NHL or the NHLP
 `python -m unittest` runs without a game or a save. With `NHL27FM_TEST_GAME` set to the game folder it also reads the
 game's tables.
 
-Fonts: Archivo, Barlow Condensed and Noto Sans, under the SIL Open Font License (`app/fonts`).
+`python tools/build_windows.py` builds the Windows zip on any system. It puts the app next to its own copy of Python and Qt;
+their licences are in the zip's `licenses` folder.
+
+Fonts: Archivo (five fixed widths made from the variable font), Barlow Condensed, Noto Sans and one symbol of Noto Sans Symbols, under
+the SIL Open Font License; 17 symbols of DejaVu Sans under its own licence. The texts are in `app/fonts`.

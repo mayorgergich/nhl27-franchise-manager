@@ -1128,10 +1128,10 @@ class ShotRunner(QObject):
         shown = self.i > 0 and self._in_part(self.i - 1)
         if shown:
             name = self.steps[self.i - 1][0]
+            img = self.win.grabWindow()                      # also arranges the page, which the layout check needs
             if self.check_layout:
                 self._check(name)
         if shown and not name.startswith("."):
-            img = self.win.grabWindow()
             path = self.out / f"{self.i:02d}-{name}.png"
             img.save(str(path))
             scr = self.win.screen()

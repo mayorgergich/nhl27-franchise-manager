@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import Q_ARG, QMetaObject, QTimer, QUrl
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
 
+from nhl27core import gamedata, store
 from app.backend import Backend
 from app.contracts import ContractsBoard
 from app.roster_page import RosterBoard
@@ -35,6 +36,9 @@ HERE = Path(__file__).resolve().parent
 
 
 def open_window(app, args, home, save_dir) -> int:
+    if gamedata.unresolved:                    # loaded before the game's texts were read: the pages would show placeholders
+        raise RuntimeError(f"texts of the game are missing in {', '.join(sorted(gamedata.unresolved))}")
+    home = store.Home(home.root)
     # the franchise picker is the first screen; --slot and the shot scripts (except "picker") open a slot directly
     use_picker = not args.slot and (not args.shot or args.shot_script == "picker")
     backend = Backend(save_dir, home, args.slot, picker=use_picker)

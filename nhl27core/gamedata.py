@@ -12,6 +12,7 @@ from pathlib import Path
 
 SHIPPED = Path(__file__).resolve().parent / "data"
 APP = "nhl27-franchise-manager"
+unresolved: set[str] = set()                            # files loaded while the game's texts were still missing in them
 
 
 def user_dir(kind: str = "data") -> Path:
@@ -49,4 +50,7 @@ def path(name: str) -> Path:
 
 
 def load(name: str):
-    return json.loads(path(name).read_text(encoding="utf-8"))
+    text = path(name).read_text(encoding="utf-8")
+    if "@loc:" in text:
+        unresolved.add(name)
+    return json.loads(text)

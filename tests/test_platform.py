@@ -3,6 +3,7 @@ import json
 import os
 import random
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -194,6 +195,26 @@ class GameData(Tmp):
             self.make("game/Data/layout.toc", text="x")
             self.assertFalse(gamedata.ready(self.d / "game"))            # the game was updated since
             self.assertTrue(gamedata.ready(self.d / "not plugged in"))
+
+
+    def test_the_start_program_loads_nothing_of_the_game(self):
+        """It runs before the player's game has been read: anything loaded then would keep its placeholders."""
+        code = "import sys, app.main; from nhl27core import gamedata as g; print(sorted(g.unresolved), 'nhl27core.ratings' in sys.modules)"
+        out = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r}); {code}"], capture_output=True, text=True,
+                             env={**os.environ, "NHL27FM_GAMEDATA": str(self.d)})
+        self.assertEqual(out.stdout.strip(), "[] False", out.stderr)
+
+
+class Fonts(unittest.TestCase):
+    def test_every_symbol_on_the_pages_is_in_a_shipped_font(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtGui import QGuiApplication, QRawFont
+        app = QGuiApplication.instance() or QGuiApplication([])          # noqa: F841 (fonts need it)
+        fonts = [QRawFont(str(f), 20) for f in (ROOT / "app/fonts").glob("*.ttf")]
+        self.assertTrue(fonts and all(f.isValid() for f in fonts))
+        for p in sorted((ROOT / "app").rglob("*.qml")):
+            missing = {c for c in p.read_text(encoding="utf-8") if ord(c) > 126 and not any(f.supportsCharacter(ord(c)) for f in fonts)}
+            self.assertEqual(missing, set(), p.name)
 
 
 class Tables(unittest.TestCase):

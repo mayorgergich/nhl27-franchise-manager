@@ -27,7 +27,7 @@ Rectangle {
     Panel {
         x: 410; y: 250 + win.extra / 2; width: 1100; height: 560; color: "#F2141216"; border.color: "#40FFFFFF"
         Text {
-            x: 40; y: 34; color: "white"; font.family: "Archivo"; font.variableAxes: ({ "wdth": 125, "wght": 900 }); font.pixelSize: 36
+            x: 40; y: 34; color: "white"; font.family: "Archivo W125"; font.weight: Font.Black; font.pixelSize: 36
             text: dlg.a.state === "working" ? "APPLYING…" : dlg.a.state === "done" ? "APPLIED" : dlg.a.state === "failed" ? "NOT APPLIED"
                 : "APPLY " + dlg.a.ratings + " CHANGE" + (dlg.a.ratings === 1 ? "" : "S") + " TO…"
         }

@@ -28,7 +28,7 @@ Item {
         Rectangle { anchors.fill: parent; color: "#171B24"; visible: tb.open === "mode" || bma.containsMouse }
         Text { id: nm; x: 22; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.StyledText; color: "white"
                text: "NHL<font color=\"" + String(tb.accent) + "\">27</font>"
-               font.family: "Archivo"; font.variableAxes: ({ "wdth": 118, "wght": 800 }); font.pixelSize: 22 }
+               font.family: "Archivo W118"; font.weight: Font.ExtraBold; font.pixelSize: 22 }
         Txt { id: md; x: nm.x + nm.implicitWidth + 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; color: "#A9B0BF"
               text: win.fr ? "FRANCHISE" : "ROSTERS" }
         Chevron { x: md.x + md.implicitWidth + 7; anchors.verticalCenter: parent.verticalCenter }

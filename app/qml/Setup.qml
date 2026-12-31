@@ -43,7 +43,7 @@ Window {
         width: parent.width; height: 92; color: "#10131A"
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#232936" }
         Text { x: 48; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.StyledText; color: "white"; text: "NHL<font color=\"#2F7DE1\">27</font>  FRANCHISE MANAGER"
-               font.family: "Archivo"; font.variableAxes: ({ "wdth": 125, "wght": 900 }); font.pixelSize: 30 }
+               font.family: "Archivo W125"; font.weight: Font.Black; font.pixelSize: 30 }
     }
     Column {
         x: 48; y: 132; spacing: 16

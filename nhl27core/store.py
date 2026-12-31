@@ -14,15 +14,15 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import sys
 import threading
 import time
 from pathlib import Path
 
-from . import emulator, gamedata
+from . import emulator
 from .container import read_param
 from .identity import FIELDS, decide, identity_of, label
+from .settings import Settings, atomic_write_json, fsync_dir as _fsync_dir
 from .franchise import (ACC_KEY, CEILING, PLAYER_CHUNK, TARGET_KEY, TIER_KEY, FranchiseSave, is_backup_pool, is_writable_slot,
                         rating_part)
 
@@ -79,17 +79,6 @@ def slot_hash(slot: Path) -> str:
     return tree_hash(read_tree(slot))[0]
 
 
-def _fsync_dir(d: Path):
-    try:
-        fd = os.open(d, os.O_RDONLY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-    except OSError:
-        pass
-
-
 def move(src: Path, dst: Path) -> None:
     """Rename a folder. On Windows a virus scanner or the search index can hold a file open for a moment: try again."""
     for wait in (0.1, 0.3, 0.6, 1, 2, None):
@@ -126,45 +115,20 @@ def verify_tree(dst: Path, files: dict) -> None:
         raise SafetyError(f"verification of {dst} failed: the copy differs from the source")
 
 
-def atomic_write_json(path: Path, obj) -> None:
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(obj, fh, indent=1, ensure_ascii=False)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, path)
-    _fsync_dir(path.parent)
-
-
 def stamp() -> str:
     return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
 # ---------------------------------------------------------------- the manager's folder
-class Home:
+class Home(Settings):
     def __init__(self, root: Path | None = None):
-        self.root = Path(root or gamedata.user_dir())
+        super().__init__(root)
         for sub in ("snapshots", "backups", "staging", "drafts", "cache", "franchises"):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
         self._ident_cache: dict[str, dict] = {}
 
     def sub(self, name: str) -> Path:
         return self.root / name
-
-    # settings ----------------------------------------------------
-    def settings(self) -> dict:
-        try:
-            return json.loads((self.root / "settings.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-
-    def save_settings(self, **kw) -> dict:
-        s = self.settings()
-        s.update(kw)
-        atomic_write_json(self.root / "settings.json", s)
-        return s
 
     def log(self, event: dict) -> None:
         event = {"time": datetime.datetime.now().isoformat(timespec="seconds"), **event}

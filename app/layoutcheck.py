@@ -165,4 +165,5 @@ def check(win, stage_k: float, origin, stage_size=(1920, 1080)) -> list[str]:
                              f"{ov.width():.0f}x{ov.height():.0f}")
     if os.environ.get("NHL27FM_LAYOUT_DEBUG"):
         probs.append(f"DEBUG texts={len(texts)} boxes={len(boxes)} panels={len(panels)}")
+    probs += [f"PLACEHOLDER: '{_label(t)}'" for t, *_ in texts if "@loc:" in _label(t).lower()]
     return probs

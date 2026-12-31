@@ -21,7 +21,7 @@ Rectangle {
         MouseArea { anchors.fill: parent }           // clicks on the card don't close it
         Text {
             x: 40; y: 30; color: "white"; text: ec.e.title || ""
-            font.family: "Archivo"; font.variableAxes: ({ "wdth": 125, "wght": 900 }); font.pixelSize: 40
+            font.family: "Archivo W125"; font.weight: Font.Black; font.pixelSize: 40
         }
         Row {
             x: 40; y: 86; spacing: 12

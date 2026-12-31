@@ -24,7 +24,7 @@ Rectangle {
     Text {
         visible: !bd.hasLogo
         anchors.centerIn: parent; text: parent.abbr; color: "white"
-        font.family: "Archivo"; font.variableAxes: ({ "wdth": 110, "wght": 900 })
+        font.family: "Archivo W110"; font.weight: Font.Black
         font.pixelSize: Math.round(parent.size * (parent.abbr.length > 3 ? 0.19 : 0.245))
     }
 }

@@ -19,12 +19,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from PySide6.QtCore import Qt, QtMsgType, qInstallMessageHandler  # noqa: E402
-from PySide6.QtGui import QFontDatabase, QGuiApplication, QIcon  # noqa: E402
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 
-from nhl27core import gamedata, store  # noqa: E402
+from nhl27core import gamedata                          # noqa: E402
+from nhl27core.settings import Settings                 # noqa: E402  (nothing here may load the game's data yet)
 
 HERE = Path(__file__).resolve().parent
+SYMBOLS = ["Manager Symbols", "Manager Search"]        # the fonts with the symbols the text fonts lack
 FOLDERS = 64                                           # exit code: choose the folders again
 
 
@@ -82,8 +84,10 @@ def _qt_app():
     app.setApplicationDisplayName("NHL 27 Franchise Manager")
     app.setDesktopFileName("nhl27-franchise-manager")
     app.setWindowIcon(QIcon(str(HERE / "icon.svg")))
-    for f in sorted((HERE / "fonts").glob("*.ttf")):
-        QFontDatabase.addApplicationFont(str(f))
+    families = {n for f in sorted((HERE / "fonts").glob("*.ttf"))
+                for n in QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(f)))}
+    for n in families - set(SYMBOLS):                  # arrows, check marks ...: the same on every computer
+        QFont.insertSubstitutions(n, SYMBOLS)
     return app
 
 
@@ -98,7 +102,7 @@ def main(argv=None):
     args = parse_args(argv)
     if args.home:
         os.environ["NHL27FM_HOME"] = str(Path(args.home).expanduser().resolve())
-    home = store.Home()
+    home = Settings()
     LOG = home.root / "app.log"
 
     def folders():
@@ -134,5 +138,24 @@ def _flags() -> list[str]:
     return ["-I"] if sys.flags.isolated else []
 
 
+def _failed(text: str) -> None:
+    """The program could not start: say so. Without a console (Windows) nobody would see it."""
+    if sys.stderr:
+        print(text, file=sys.stderr)
+    log = gamedata.user_dir() / "app.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "a", encoding="utf-8") as fh:
+        fh.write(text + "\n")
+    if sys.platform == "win32" and not sys.stderr:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, f"{text.strip().splitlines()[-1]}\n\nDetails: {log}", "NHL 27 Franchise Manager", 0x10)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    except Exception:                                  # noqa: BLE001
+        import traceback
+        _failed(traceback.format_exc())
+        code = 1
+    sys.exit(code)

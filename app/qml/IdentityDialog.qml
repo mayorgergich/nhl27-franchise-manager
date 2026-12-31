@@ -84,8 +84,8 @@ Rectangle {
         x: 410; y: 170 + win.extra / 2; width: 1100; height: 720; color: "#F2141216"; border.color: "#40FFFFFF"
         MouseArea { anchors.fill: parent }
         Text {
-            x: 40; y: 30; width: 1020; elide: Text.ElideRight; color: "white"; font.family: "Archivo"
-            font.variableAxes: ({ "wdth": 125, "wght": 900 }); font.pixelSize: 34
+            x: 40; y: 30; width: 1020; elide: Text.ElideRight; color: "white"; font.family: "Archivo W125"
+            font.weight: Font.Black; font.pixelSize: 34
             text: "IDENTITY · " + (idd.cur.name || "")
         }
         Column {
