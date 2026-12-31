@@ -201,6 +201,35 @@ class ShotRunner(QObject):
             print(f"CLICK {'ok  ' if ok else 'FAIL'} {what}: {got!r}" + ("" if ok else f", expected {expected!r}"), flush=True)
         return at, move, click, want
 
+    def _rating_steps(self, where, edits):
+        """Esc in a rating box puts the old number back and keeps the page. `edits` returns the pending changes."""
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        w, (_at, move, _click, want), keep = self.win, self._mouse(), {}
+
+        def boxes(root):
+            for c in root.childItems():
+                if c.isVisible():
+                    if c.property("maximumLength") == 2 and c.property("readOnly") is False and 200 < c.mapToScene(c.boundingRect().center()).y() / self.k() < 940:
+                        yield c
+                    yield from boxes(c)
+
+        def type_in():
+            box = next(boxes(w.contentItem()))
+            keep.update(box=box, was=box.property("text"), page=w.property("page"), edits=repr(edits()))
+            pt = box.mapToScene(box.boundingRect().center()).toPoint()
+            move(pt)
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(pt))
+            keep["new"] = "41" if keep["was"] != "41" else "42"
+            for c in keep["new"]:
+                QTest.keyClick(w, c)
+
+        def state():
+            return w.property("page"), keep["box"].property("text") if w.property("page") == keep["page"] else "", repr(edits()) == keep["edits"]
+        return [(".r", type_in), (".r", lambda: want(f"{where}: a rating is typed", state(), (keep["page"], keep["new"], True))),
+                (".r", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
+                (".r", lambda: want(f"{where}: Esc puts the rating back", state(), (keep["page"], keep["was"], True)))]
+
     def _click_steps(self, nav):
         """The menu, Home and the player page driven with a real mouse: every click is checked for where it leads."""
         from PySide6.QtCore import QPoint, Qt
@@ -248,7 +277,10 @@ class ShotRunner(QObject):
             (".z3", lambda: want("the search takes the letters", (b.filters["search"], b.filters["count"] != keep["n"]), ("mc", True))),
             (".z4", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".z5", lambda: want("Esc clears the search", (page(), b.filters["search"], b.filters["count"]), ("players", "", keep["n"]))),
             (".z6", lambda: want("the search field is empty", bool(at("⌕  SEARCH ALL PLAYERS")), True)),
-            (".z7", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".z8", lambda: want("Esc in an empty search goes back", page() != "players", True)),
+            (".z7", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".z8", lambda: want("Esc in an empty search goes back", page(), "player")),
+            *self._rating_steps("player page", lambda: b.draft.changes),
+            (".z9", lambda: nav("players")), *self._rating_steps("Players", lambda: b.draft.changes),
+            (".za0", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".za1", lambda: want("the next Esc goes back", page() != "players", True)),
             (".za", lambda: (nav("team"), tb.setTab("overview"))), (".zb", lambda: click("GOALIES", ymin=430, ymax=470)),
             (".zc", lambda: want("line tab GOALIES", next(t["key"] for t in tb.lines["tabs"] if t["on"]), "G")),
             (".zd", lambda: (keep.update(p=tb.scorers["rows"][0]), click(keep["p"]["name"], xmin=1400, ymin=430))),
@@ -1162,6 +1194,7 @@ class ShotRunner(QObject):
                 (".o", lambda: click("−", ymin=340, ymax=390)), (".o", lambda: want("overall -1", rm.card["ovr"], keep["p"]["ovr"] - 1)),
                 (".s", lambda: key(Qt.Key.Key_Slash)), (".s", lambda: typed("connor m")), (".s", lambda: want("the search takes a space", rm.info["search"], "connor m")),
                 (".s", lambda: key(Qt.Key.Key_Escape)), (".s", lambda: want("Esc clears the search", rm.info["search"], "")),
+                *self._rating_steps("Rosters", lambda: rm._edits),
                 (".t", lambda: (keep.update(m=best(3)), click(keep["m"]["name"], ymin=270, xmin=90))), (".t", lambda: click("TEAM", ymin=290, ymax=340)),
                 (".t", lambda: click("CHOOSE A TEAM")), (".t", lambda: typed("new j")), (".t", lambda: key(Qt.Key.Key_Return)),
                 (".t", lambda: (keep.update(dst=rm.card["dst"]), want("typing finds the team", keep["dst"], "NEW JERSEY DEVILS · NHL"))),

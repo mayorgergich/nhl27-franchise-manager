@@ -34,6 +34,8 @@ Rectangle {
         onAccepted: { box.commit(); selectAll() }
         Keys.onUpPressed: if (!box.locked && box.shown === "") { box.commit(); box.target.bumpRating(box.code, 1); selectAll() }
         Keys.onDownPressed: if (!box.locked && box.shown === "") { box.commit(); box.target.bumpRating(box.code, -1); selectAll() }
+        Keys.onShortcutOverride: function(ev) {      // a typed number first, then "Esc = back"
+            ev.accepted = ev.key === Qt.Key_Escape && box.shown === "" && input.text !== String(box.value) }
         Keys.onPressed: function(ev) {
             if (box.shown !== "") return
             if (ev.key === Qt.Key_PageUp) { box.commit(); box.target.bumpRating(box.code, 5); ev.accepted = true }
