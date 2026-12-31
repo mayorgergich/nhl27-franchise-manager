@@ -27,6 +27,8 @@ draft class, and the trades.
 | ![Team page: lines with their chemistry, cap and top scorers](docs/team.jpg) | ![Player page: every rating, the growth target and the labels](docs/player.jpg) |
 | ![Draft board: what a prospect can become, where they go and who is a steal](docs/draft.jpg) | ![Contracts: cap hits, clauses and the years ahead](docs/contracts.jpg) |
 
+![History: the season book with the champion, the final, the division winners, your season and the awards](docs/history.jpg)
+
 <!-- /pictures -->
 
 ## Be a Pro
@@ -51,6 +53,7 @@ Save in the game, press **REFRESH** in the app, and see where your career stands
 |---|---|
 | ![Ratings: every rating with its EXP and the way to the next point](docs/beapro-ratings.jpg) | ![Skill Points: the nodes you can buy, ordered by what they bring, and a plan](docs/beapro-skill-points.jpg) |
 | ![Line and Grades: the line score, the limits of every line and the EXP for each grade](docs/beapro-line.jpg) | ![Energy: the weekly plan and what it brings](docs/beapro-energy.jpg) |
+| ![Career: the overall over time, the coach's goals, season totals and every game](docs/beapro-career.jpg) | ![Sim Check: what to settle before you simulate and how far you can go](docs/beapro-sim.jpg) |
 
 <!-- /pictures -->
 
