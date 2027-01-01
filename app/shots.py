@@ -717,6 +717,10 @@ class ShotRunner(QObject):
         sb, w, was, idle = self.scorebug, self.win, [], [(".tw0", lambda: None)]
         own = sb.game()
 
+        def made():
+            """The folder a match is played from; on Windows the player picks it in Faceoff, and START knows only the game's own."""
+            return sb.folder() if GF.state(sb.folder()) else sb.root()
+
         def keys(text):
             for c in text:
                 QTest.keyClick(w, c)
@@ -730,7 +734,7 @@ class ShotRunner(QObject):
                 return P.image(*(decompress(g._range(x), zstd()) for x in locs[-2:]))[2]
 
         def spot():
-            with GameFiles(sb.root(), SB.COLLECTOR) as g:
+            with GameFiles(made(), SB.COLLECTOR) as g:
                 return tuple(int(x) for x in re.search(rb'"x": (\d+)\.0,\s+"y": (\d+)\.0', g.read(SB.LAYOUT)[g.read(SB.LAYOUT).index(b"NewScoreClock"):]).groups())
 
         def saved():
@@ -772,14 +776,14 @@ class ShotRunner(QObject):
             (".tk", lambda: click("scorebugTop", name=True)), ("scorebug-design-low", lambda: want("no strip", design()["top"], False)),
             (".tl", lambda: (click("scorebugTop", name=True))), (".tl2", lambda: click("scorebugCut", name=True)), (".tl3", lambda: click("scorebugClubs", name=True)),
             (".tm", lambda: click("scorebugUse", name=True)), *idle,
-            ("scorebug-own-used", lambda: (was.append(front(sb.root())), want("in the second folder", (sb.info["inUse"], sb.info["stale"], sb.root() == sb.folder(), was[0] != front(own)), (True, False, True, True)))),
+            ("scorebug-own-used", lambda: (was.append(front(made())), want("in the second folder", (sb.info["inUse"], sb.info["stale"], made() == sb.folder(), was[0] != front(own)), (True, False, True, True)))),
             (".tn", lambda: click("swatch#1E7A46", name=True)), ("scorebug-own-changed", lambda: want("a change waits", sb.info["stale"], True)),
-            (".to", lambda: click("scorebugUse", name=True)), *idle, (".tp", lambda: want("and goes in", (sb.info["stale"], front(sb.root()) != was[0]), (False, True))),
+            (".to", lambda: click("scorebugUse", name=True)), *idle, (".tp", lambda: want("and goes in", (sb.info["stale"], front(made()) != was[0]), (False, True))),
             (".tq", lambda: click("scorebugPng", name=True)), ("scorebug-png", lambda: want("saved as a PNG", (QImage(str(saved())).width(), sb.info["ok"]), (2 * C.SIZE[0], True))),
             (".tr", lambda: sb.importFile(str(saved()))), *idle, ("scorebug-whole", lambda: want("a finished picture", (sb.info["name"], design()["whole"], design()["art"]), ("MY-SCOREBUG-TNT", True, True))),
             (".ts", lambda: sb.importFile(os.environ["NHL27FM_TEST_LOGO"])), (".tt", lambda: want("another size is refused", sb.info["ok"], False)),
-            (".tu", lambda: (was.append(front(sb.root())), click("scorebugUse", name=True))), *idle,
-            ("scorebug-whole-used", lambda: want("the same picture comes out", max(abs(a - b) for a, b in zip(front(sb.root())[3::4], was[1][3::4])) < 40, True)),
+            (".tu", lambda: (was.append(front(made())), click("scorebugUse", name=True))), *idle,
+            ("scorebug-whole-used", lambda: want("the same picture comes out", max(abs(a - b) for a, b in zip(front(made())[3::4], was[1][3::4])) < 40, True)),
             (".v1", lambda: sb.pick("MY SCOREBUG TNT")), (".v2", lambda: click("scorebug-layout-line", name=True)), (".v3", lambda: click("scorebugGold", name=True)), (".v4", lambda: click("scorebug-team-full", name=True)), (".v4b", lambda: click("scorebugFrame", name=True)),
             ("scorebug-line", lambda: want("one line, gold score", [design()[k] for k in ("layout", "score", "team", "frame")], ["line", "gold", "full", False])),
             (".v5", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-line-used", lambda: want("one line in the second folder", (sb.info["inUse"], sb.info["stale"], len(GF.state(sb.folder())["pictures"]) if "pictures" in GF.state(sb.folder()) else 6), (True, False, 6))),

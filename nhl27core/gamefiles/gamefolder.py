@@ -3,6 +3,7 @@
 The installed game is never written to. Only a folder made here (it holds MARK) is ever replaced or taken away."""
 from __future__ import annotations
 
+import glob
 import json
 import os
 import shutil
@@ -22,14 +23,40 @@ def _own(folder: Path) -> bool:
     return folder.is_dir() and not folder.is_symlink() and (folder / MARK).is_file()
 
 
+def _clear(folder: Path) -> None:
+    """All of a folder made here, its mark last: what is left after an error is still known as made here."""
+    for p in list(folder.iterdir()):
+        if p.name != MARK:
+            shutil.rmtree(p) if p.is_dir() and not p.is_symlink() else p.unlink()
+    shutil.rmtree(folder)
+
+
+def _sweep(folder: Path) -> None:
+    """Folders put aside by `remove`. Windows keeps a file that another program reads, the game's too as they are linked: then the next time."""
+    for p in folder.parent.glob(glob.escape(folder.name) + ".old*"):
+        if _own(p):
+            try:
+                _clear(p)
+            except OSError:
+                pass
+
+
 def remove(folder) -> None:
-    """Takes a folder made here away; the installed game is only linked to and stays."""
+    """Takes a folder made here away, whole or not at all; the installed game is only linked to and stays."""
     folder = Path(folder)
+    _sweep(folder)
     if not os.path.lexists(folder):
         return
     if not _own(folder):
         raise FolderError(f"{folder.name} was not made by this app: not touched")
-    shutil.rmtree(folder)
+    n = 1
+    while os.path.lexists(aside := folder.with_name(f"{folder.name}.old{n}")):
+        n += 1
+    try:
+        folder.rename(aside)
+    except PermissionError as e:
+        raise FolderError("the second game folder is in use: close Faceoff and NHL 27 first") from e
+    _sweep(folder)
 
 
 def _link(src: Path, dst: Path) -> None:
