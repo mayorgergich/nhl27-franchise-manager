@@ -49,6 +49,8 @@ ALONE_FOR = 30.0                    # seconds: after the introduction the game c
 LEFT_GAP, LEFT_END = 2.0, 1.5       # seconds: a match that was left has its next whistle song by then; without a menu song for so long it is heard again
 DIP, DIP_IN, DIP_OUT = .7, .15, .8       # the music while a horn sounds (a line can say it: under_horn); seconds down and up again
 FADE_OUT = 1.5                      # seconds, in the arena: a song ends so softly before the puck is dropped, or when the game's own song is over
+NO_PUCK = 20.0                      # seconds after the time of the puck: it does not come, the music goes on
+PROBE, PROBE_EVERY = .6, 1.0        # seconds: a song of the game that asks for no sound for so long is paused; how often to look
 SETTLE = 4.0                        # seconds after the puck is dropped: the game goes on with its songs for about two, then pauses or ends them
 LAST_MINUTES = 120                  # on the game's clock
 FLOW = 2.0                          # seconds a song of the player goes on without a listener, when the game's song ran to its end
@@ -222,6 +224,7 @@ class Voice:
         self.behind = False                     # a match that was left goes on below the menu: not heard
         self.fresh = 0                          # where in this song of the game ours began, in frames
         self.leaving = False                    # it fades out, and no more of it is sent
+        self.probe, self.runs = 0, False        # when the game was asked whether its song still runs, and whether it does
         self.early, self.before = False, None   # the game has only made it ready, it does not run yet; the song that had the sound before
         self.expect(self.sent)
 
@@ -273,6 +276,7 @@ class Manager:
         self.load_songs()
         self.no_facts()
         self.begins = False                     # no face-off yet in this period
+        self.stood = 0                          # when the game last went on after it had stood still
         self.drop, self.dropped, self.songs_now = 0, 0, {}      # when the puck will be dropped, and when it was; the game's songs of the arena that run: voice -> (song, length)
         self.goal = 0                           # until when a goal song can come
         self.swap, self.swapped = {}, set()     # songs that are switched off -> what plays instead; those of them where it does so now
@@ -660,8 +664,8 @@ class Manager:
     def send_popup(self):
         """Title and artist of the own song that can be heard now, for the pop-up of the game. None: the game's own text."""
         text = None
-        for voice, v in self.voices.items():
-            if v.source.voice == voice and not v.paused and not v.wait and not v.event.single:
+        for voice, v in self.voices.items() if not self.puck_in_play() else ():     # nobody hears the music then, and the game would show it in the middle of the play
+            if v.source.voice == voice and not v.paused and not v.wait and not v.leaving and not v.event.single:
                 text = v.source.text
         text = tuple(clip(t) for t in text) if text and clip(text[0]) else None
         if self.conn and text != self.popup:
@@ -1042,8 +1046,25 @@ class Manager:
 
     def on_need(self, voice, frames):
         v = self.voices.get(voice)
-        if v is None or v.behind or v.leaving:
+        if v is None or v.behind:
             return
+        if v.leaving:
+            if v.source.voice is None and self.puck_in_play():     # another song had the sound and is over: this one stays silent until the whistle
+                v.source.voice = voice
+            if v.source.voice == voice:
+                v.runs = True
+            if v.source.voice == voice or self.puck_in_play():
+                return
+            v.leaving = False
+        if v.source.voice == voice and v.paused and self.puck_in_play():     # no whistle: the game's song runs on below the play, not heard
+            v.leaving, v.waited, v.paused, v.probe, v.runs = True, True, False, time.monotonic(), True
+            self.ask(voice, v)
+            return
+        now = time.monotonic()
+        if self.drop and v.source.voice == voice and not v.owed and now > v.due:       # the whole game stood still, and the puck comes later by so much
+            long = now - (v.due - PAUSE)
+            self.drop += max(0, long - max(0, self.stood - (v.due - PAUSE)))       # not once more for every song
+            self.stood = now
         if v.source.voice != voice:             # another song has the sound; this one is asked again when that is over
             v.paused, owner = False, self.voices.get(v.source.voice)
             if owner and not owner.paused:
@@ -1237,6 +1258,9 @@ class Manager:
                 if v.source.voice == voice and v.event.base in BACKGROUND and (v.leaving or unheard and not v.paused):
                     self.rearm(voice, v)        # also one that the game began while the puck was in play, where nobody hears it
 
+    def puck_in_play(self):
+        return bool(self.dropped and self.now.get("Game_IsClockRunning"))
+
     def fades(self, v):
         return not (v.paused or v.behind or v.leaving) and v.event.base in (*ARENA, "my-goal", "player-goal", "broadcast")
 
@@ -1251,7 +1275,7 @@ class Manager:
 
     def rearm(self, voice, v):
         """The song that faded out is paused in the game by now: a new one for the next whistle."""
-        v.leaving, v.paused, self.opening = False, True, False
+        v.leaving, v.paused, v.probe, self.opening = False, True, 0, False
         self.event(event="pause", voice=voice)
         self.reseat()
         if self.voices.get(voice) is v:
@@ -1260,16 +1284,23 @@ class Manager:
                 v.source.set_busy(False)
 
     def before_drop(self, now):
-        """Songs are over when the puck is dropped. True: this voice needs nothing else."""
+        """Songs are over when the puck is dropped."""
+        if self.drop and now > self.drop + NO_PUCK:       # no puck after all
+            self.drop = 0
+            for voice, v in self.voices.items():
+                if v.leaving and v.source.voice == voice:
+                    v.leaving = v.waited = False; self.ask(voice, v)
         for voice, v in list(self.voices.items()):
             if v.source.voice != voice:
                 continue
             if v.leaving:
                 if self.dropped and now > self.dropped + SETTLE and v.event.base in BACKGROUND:
-                    self.rearm(voice, v)
-                elif not self.dropped and now > self.drop + 20:       # no puck after all
-                    v.leaving = False; self.ask(voice, v)
-            elif self.drop and self.fades(v) and now >= self.drop - max(.08, v.event.fade_out):
+                    if not self.puck_in_play() or v.probe and not v.runs and now > v.probe + PROBE:
+                        self.rearm(voice, v)
+                    elif not v.probe or v.runs and now > v.probe + PROBE_EVERY:       # does the game's song still run? Then it asks at once
+                        v.probe, v.runs = now, False
+                        self.ask(voice, v)
+            elif self.drop and self.fades(v) and now >= self.drop - max(.08, v.event.fade_out) and (v.owed or now <= v.due):       # else the game stands still
                 self.leave(voice, v, max(.08, min(v.event.fade_out, self.drop - now)))
 
     def shape(self, v, data):
