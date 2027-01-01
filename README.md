@@ -163,9 +163,8 @@ Good to know:
   can't be changed yet.
 - Your own music from the [Music](#music) mode starts together with the presets.
 - On Windows the app adds one option to Faceoff's settings for NHL 27 while it waits for **PLAY**, and takes it out again when the game runs.
-- Played with so far, on Linux: both included presets, decimals made on the Tuning page, and **Bouncy puck** together with own music. They were
-  started in another way than with the button here: with presets, **START NHL 27** has not been tried in a match yet. Whole numbers and on/off settings have not been
-  played with either.
+- Played with so far, on Linux: both included presets, decimals made on the Tuning page, **Bouncy puck** together with own music, and **Puck hops**
+  switched on, started with **START NHL 27** together with own music. Whole numbers have not been played with yet.
 
 <!-- pictures -->
 In all pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
