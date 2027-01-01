@@ -145,7 +145,8 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 
 Good to know:
 
-- For offline play only. For online play start the game in Faceoff, without this page.
+- For offline play only. For online play start the game in Faceoff, without this page. On Windows the app asks before it starts with presets when
+  Faceoff has an online ID.
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.
 - A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.

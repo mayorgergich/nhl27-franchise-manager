@@ -483,6 +483,9 @@ class ShotRunner(QObject):
                 (".uc", lambda: want("kept, no longer tested", (len(tu.draft["rows"]), tu.draft["tested"]), (1, False))), (".ud", lambda: click("draftNew")), (".ue", lambda: click("askDiscard")), (".uf", lambda: want("discarded", tu.draft["rows"], [])),
                 (".ug", lambda: many()), ("tuning-many", lambda: None), (".uh", lambda: (tu.new(), tu.discard(True), QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "presets")))),
                 ("presets-press-play", lambda: (setattr(pr, "_state", "play"), pr.changed.emit())), (".va", lambda: click("cancelPlay")), (".vb", lambda: want("cancel waiting", (pr._state, pr.info["canStart"]), ("", True))),
+                (".vba", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())), ("presets-offline-ask", lambda: want("asks before presets", (pr.info["ask"], pr.info["canStart"]), (True, False))),
+                (".vbz", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".vby", lambda: want("Esc closes the question", (pr._state, w.property("page")), ("", "presets"))), (".vbx", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())),
+                (".vbb", lambda: click("askCancel")), (".vbc", lambda: want("cancel the question", (pr._state, pr.info["canStart"]), ("", True))),
                 (".vc", lambda: pr.chooseFaceoff(str(self.out))), ("presets-no-faceoff", lambda: want("wrong folder", (pr.info["error"], pr.info["canStart"]), ("NO FACEOFF IN THIS FOLDER", True))), (".vd", lambda: pr.chooseFaceoff(str(fo))),
                 ("presets-running", lambda: running(True, ["Presets: Bouncy puck", "Music Manager"])),
                 ("presets-nothing-loaded", lambda: running(False, []))]

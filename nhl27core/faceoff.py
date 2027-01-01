@@ -19,6 +19,7 @@ from .settings import atomic_write_json
 WINDOWS = sys.platform == "win32"
 PATCH = "nhl27-manager-mods.json"
 MUSIC = "nhl27-music.json"                                  # the patch file of the NHL 27 Music Manager, which looks after its own option
+ONLINE_ID = "crosscrease-identity.json"                      # made by Faceoff for online play; only looked for, never opened
 OPTION = re.compile(r'\s*--game-patch(?:\s+|=)("[^"]*"|\S+)')
 APPLIED = "Successfully applied cheat: "
 
@@ -94,6 +95,16 @@ def _write(path: Path, d: dict) -> None:
         os.replace(tmp, path)
     except OSError as e:
         raise Problem("Faceoff's settings cannot be changed") from e
+
+
+def online_id(faceoff: Path) -> bool:
+    """Is there an online ID in this Faceoff? Its app then goes online by itself when it can."""
+    return (faceoff / ONLINE_ID).is_file()
+
+
+def trust_files(faceoff: Path) -> list[Path]:
+    """The patch files for online play that come with the builds of this Faceoff."""
+    return sorted((*faceoff.glob("builds/*/assets/crosscrease/*trust*.json"), *faceoff.glob("assets/crosscrease/*trust*.json")))
 
 
 def named_patch(options: str) -> Path | None:

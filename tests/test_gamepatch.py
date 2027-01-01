@@ -285,6 +285,56 @@ class BoardTests(unittest.TestCase):
                     self.wait(lambda: not b._state)
                 self.assertEqual((b.info["error"], cfg.is_file()), ("DOES NOT START", False))
 
+    def test_asks_before_presets_when_faceoff_can_go_online(self):
+        b, FO = self.board, self.P.FO
+        b._presets, b.game_dir = [{**preset("Mine"), "key": "k", "error": ""}], self.dir
+        b.b.home.save_settings(presets_on=["k"])
+        went, opened = [], []
+        b._go = lambda: went.append(1)
+        for windows, online, on, asks in ((True, True, True, True), (True, False, True, False), (False, True, True, False), (True, True, False, False)):
+            (self.fo / FO.ONLINE_ID).unlink(missing_ok=True)
+            if online:
+                (self.fo / FO.ONLINE_ID).write_text("not read")
+            b.b.home.save_settings(presets_on=["k"] if on else [])
+            went.clear()
+            with self.subTest(windows=windows, online=online, on=on), mock.patch.object(FO, "WINDOWS", windows), \
+                    mock.patch.object(self.P.emulator, "find_emulators", lambda: []), mock.patch.object(FO, "start", lambda *a: opened.append(a)):
+                b.start()
+                self.assertEqual((b._state, len(went)), ("ask", 0) if asks else ("", 1))
+                if asks:
+                    b.toggle("k")                                                    # nothing changes under the question
+                    self.assertEqual(b.info["on"], ["MINE"])
+                    for what, goes in (("", 0), ("online", 0), ("offline", 1)):
+                        b._state = "ask"
+                        b.answer(what)
+                        self.assertEqual((b._state, len(went)), ("", goes), what)
+                    self.assertEqual([a[2] for a in opened], [None])                 # Faceoff was opened once, without a patch
+                    b.answer("offline")                                              # no question open: nothing
+                    self.assertEqual(len(went), 1)
+        self.assertEqual((self.fo / FO.ONLINE_ID).read_text(), "not read")
+
+    @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
+    def test_presets_hold_the_places_of_online_play(self):
+        b, FO, g = self.board, self.P.FO, GP.Game(GAME)
+        at = 0x4c05900
+        def trust(name, **kw):
+            p = self.fo / f"builds/{name}/assets/crosscrease/nhl27-crosscrease-trust.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"id": g.title, "version": g.version, "process": "eboot.bin", "mods": [{"name": "trust", "memory": [
+                {"offset": f"{at:x}", "off": g.read(at, 8).hex(), "on": "11" * 8}]}], **kw}))
+            return p
+        good = trust("rc9")
+        trust("rc8", version="01.000.000")
+        trust("rc7").write_text("{broken")
+        b._presets = [{**preset("Mine"), "key": "k", "error": ""}]
+        with mock.patch.object(FO, "music_patch", lambda *a: None):
+            made = json.loads(b.build(b._presets, False).read_text())
+        last = made["mods"][0]["memory"][-1]
+        self.assertEqual((last["offset"], last["off"], last["on"]), (f"{at:x}", g.read(at, 8).hex(), g.read(at, 8).hex()))
+        self.assertEqual(len(made["mods"][0]["memory"]), len(GP.make(g, b._presets)["mods"][0]["memory"]) + 1)
+        with self.assertRaises(GP.Refused):                                          # the two together
+            GP.join(g, [made, json.loads(good.read_text())])
+
     @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
     def test_the_music_managers_patch_is_joined(self):
         b, FO = self.board, self.P.FO

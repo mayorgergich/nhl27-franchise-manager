@@ -566,6 +566,27 @@ def file_stem(name) -> str:
     return stem + "-preset" if re.fullmatch(r"con|prn|aux|nul|com\d|lpt\d", stem) else stem      # names Windows keeps for itself
 
 
+def keep_offline(game: Game, made: dict, online) -> int:
+    """Adds the places that Faceoff's online play changes (`online` = its patch files) to a patch of presets, unchanged: the
+    same bytes go in that are there. Alone, this does nothing. A Faceoff that takes several patch files refuses two that
+    change the same place, so presets and online play never run together. Returns the number of places."""
+    places = {}
+    for path in online:
+        try:
+            d = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+            if (d["id"], d["version"], d["process"]) != (game.title, game.version, "eboot.bin"):
+                continue                                    # this one cannot be used with this game
+            for e in (e for mod in d["mods"] for e in mod["memory"]):
+                at = int(e["offset"], 16)
+                old = game.read(at, len(bytes.fromhex(e["off"])))
+                if any(old):                                # Faceoff takes zeros for new memory
+                    places[at] = max(old, places.get(at, b""), key=len)
+        except (OSError, KeyError, TypeError, ValueError, AttributeError, Refused):
+            continue
+    made["mods"][0]["memory"] += [{"offset": f"{at:x}", "off": old.hex(), "on": old.hex()} for at, old in sorted(places.items())]
+    return len(places)
+
+
 def _file(game, mods):
     return {"id": game.title, "version": game.version, "process": "eboot.bin", "mods": mods}
 

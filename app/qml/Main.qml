@@ -109,6 +109,7 @@ Window {
     // Esc: this shortcut comes before any Keys handler, so the dialogs are closed here, the one on top first
     function back() {
         if (confirm.visible) { confirm.visible = false; return }
+        if (mods && Presets.info.ask) { Presets.answer(""); return }
         if (App.txInfo.state && App.txInfo.state !== "idle") { App.txClose(); return }
         if (App.applyInfo.state && App.applyInfo.state !== "idle") { App.closeApply(); return }
         if (fr && identityRec >= 0) { identityRec = -1; return }
