@@ -88,6 +88,30 @@ class Clock(unittest.TestCase):
         end = next(i for i, s in enumerate(steps) if s[2] == 0x68 and time.word(s[3]) == "bgProps")
         self.assertEqual((steps[end - 1][3], [s[3] for s in steps[end - 4:end - 1] if s[2] == 0x24], time.words[steps[end - 5][3]]), (7, [9, 0], b"rb"))
 
+    def test_line(self):
+        """Everything on one line: where the parts hang, the texts' colours, and every jump still ends at an instruction."""
+        new = C.skin(self.swf, front=True, back=True, logos=True, inks={"_teamScore": 0xF6C324}, boxed=False, apart=((24, 8), (90, 4)),
+                     places={"_homeTeamMount": (199, 0), "_mainPostGoalMount": (80, 48), "_logoMount": (0, 48)}, messages={"_homeMessageMount": (199, 46)})
+        S.check(new, self.swf)
+        self.assertIsNotNone(S.fit(new, len(self.swf)))
+        code = {c.name: c for c in self.codes(new)}
+
+        def hangs(c, name):
+            steps = c.steps("_configUI")
+            at = next(i for i, s in enumerate(steps) if s[2] in (0x61, 0x68) and c.word(s[3]) == name)
+            self.assertEqual((c.b[steps[at - 1][1] - 1], steps[at - 2][2]), (2, 0x55))
+            return [s[3] for s in steps[at - 2 - 2 * steps[at - 2][3]:at - 2] if s[2] in (0x24, 0x25)]
+        clock = code["ScoreclockWdgt"]
+        self.assertEqual([hangs(clock, n) for n in ("_homeTeamMount", "_mainPostGoalMount", "_logoMount", "_awayTeamMount")], [[199, 0], [80, 48], [0, 48], [80, 0]])
+        self.assertEqual(hangs(code["ScoreclockMessageSubwdgt"], "_homeMessageMount"), [199, 46])
+        for name, method in (("ScoreclockTeamSubwdgt", "setData"), ("ScoreclockTimeSubwdgt", "setData")):
+            c = code[name]
+            steps = c.steps(method)
+            for at, end, op, _ in steps:
+                if 0x0C <= op <= 0x1A:
+                    self.assertIn(end + int.from_bytes(c.b[at + 1:at + 4], "little", signed=True), {s[0] for s in steps})
+        self.assertRaises(S.ScorebugError, C.skin, self.swf, places={"_nobody": (0, 0)})
+
     def test_refused(self):
         for styles in ({"Team": {"nothing": {"x": 1}}}, {"Team": {"bgGlow": {"nothing": 1}}}, {"Nobody": {}}):
             self.assertRaises(S.ScorebugError, C.skin, self.swf, styles=styles)

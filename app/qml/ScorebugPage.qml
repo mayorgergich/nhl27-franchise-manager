@@ -10,6 +10,7 @@ Item {
     readonly property var d: i.design || ({})
     readonly property bool own: d.name !== undefined
     readonly property bool parts: own && !d.whole      // made here from a logo, colours and texts
+    readonly property bool line: sp.d.layout === "line"
     readonly property string pick: i.pick || ""
     function fill() { nameField.text = own ? d.name : ""; leftField.text = own ? d.left : ""; rightField.text = own ? d.right : "" }
     onPickChanged: fill()
@@ -67,6 +68,8 @@ Item {
             Line {
                 label: "NAME"
                 Field { id: nameField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugName"; width: 420; onTyped: function(t) { Scorebug.set("name", t) } }
+                Item { width: 10; height: 1 }
+                Pick { what: "layout"; choices: [["rows", "TWO ROWS"], ["line", "ONE LINE"]] }
             }
             Line {
                 visible: sp.parts; label: "LOGO"
@@ -74,12 +77,12 @@ Item {
                 Chip { objectName: "scorebugCut"; visible: !!sp.d.art; text: "CUT OUT BACKGROUND"; primary: !!sp.d.cut; onClicked: Scorebug.set("cut", !sp.d.cut) }
             }
             Line {
-                visible: sp.parts; label: "STRIP"
-                Chip { objectName: "scorebugTop"; width: 74; text: sp.d.top ? "ON" : "OFF"; primary: !!sp.d.top; onClicked: Scorebug.set("top", !sp.d.top) }
-                ColourRow { objectName: "scorebugStrip"; visible: !!sp.d.top; y: 2; colours: sp.d.strips || []; value: sp.d.strip || ""; onChosen: function(c) { Scorebug.set("strip", c) } }
+                visible: sp.parts; label: sp.line ? "BAR" : "STRIP"
+                Chip { objectName: "scorebugTop"; visible: !sp.line; width: 74; text: sp.d.top ? "ON" : "OFF"; primary: !!sp.d.top; onClicked: Scorebug.set("top", !sp.d.top) }
+                ColourRow { objectName: "scorebugStrip"; visible: sp.line || !!sp.d.top; y: 2; colours: sp.d.strips || []; value: sp.d.strip || ""; onChosen: function(c) { Scorebug.set("strip", c) } }
             }
             Line {
-                visible: sp.parts && !!sp.d.top; label: "STRIP TEXT"
+                visible: sp.parts && !sp.line && !!sp.d.top; label: "STRIP TEXT"
                 Field { id: leftField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugLeft"; width: 420; hint: "LEFT"; onTyped: function(t) { Scorebug.set("left", t) } }
                 Field { id: rightField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugRight"; width: 420; hint: "RIGHT"; onTyped: function(t) { Scorebug.set("right", t) } }
             }
@@ -98,6 +101,7 @@ Item {
                 Pick { what: "team"; choices: [["full", "FULL COLOUR"], ["fade", "FADE"], ["bar", "BAR"]] }
                 Item { width: 10; height: 1 }
                 Chip { objectName: "scorebugClubs"; text: "LOGOS"; primary: !!sp.d.clubs; onClicked: Scorebug.set("clubs", !sp.d.clubs) }
+                Chip { objectName: "scorebugGold"; text: "GOLD SCORE"; primary: sp.d.score === "gold"; onClicked: Scorebug.set("score", sp.d.score === "gold" ? "white" : "gold") }
             }
         }
         Column {

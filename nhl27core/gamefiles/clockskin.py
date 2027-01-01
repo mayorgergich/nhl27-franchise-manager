@@ -207,6 +207,28 @@ class Code:
             raise SB.ScorebugError("this score clock cannot take pictures")
         self.put.append((*end[:2], b"".join(b"\x2c" + _num(self.text(k)) + _push(v) for k, v in more.items()) + b"\x55" + _num(end[3] + len(more))))
 
+    def last(self, method: str, code: bytes) -> None:
+        """`code` at the end of a method."""
+        _, _, _, start, size = self.bodies[self.methods[method]]
+        if self.b[start + size - 1] != 0x47:
+            raise SB.ScorebugError("this score clock cannot take pictures")
+        self.put.append((start + size - 1,) * 2 + (code,))
+
+    def part(self, name: str) -> bytes:
+        """Puts a part of the class at hand."""
+        return b"\xd0\x66" + _num(self.named(name, name))
+
+    def value(self, method: str, style: str, v: int) -> None:
+        """In a method: a number in place of a value of the style class. The code keeps its length, so its jumps stay right."""
+        steps, n = self.steps(method), 0
+        for a, b, c in zip(steps, steps[1:], steps[2:]):
+            if a[2] == 0xD0 and b[2] == c[2] == 0x66 and self.word(b[3]) == "_ss" and self.word(c[3]) == style:
+                new = _push(v)
+                self.put.append((a[0], c[1], new + b"\2" * (c[1] - a[0] - len(new))))
+                n += 1
+        if not n:
+            raise SB.ScorebugError("this score clock cannot take pictures")
+
     def done(self) -> bytes:
         """The piece with everything in `put` and the new words and names."""
         put = list(self.put)
@@ -257,32 +279,102 @@ def _places(code: Code, x: int, y: int) -> None:
     code.put += [(s[0], s[1], size) for s in empty]
 
 
+def _move(code: Code, places: dict[str, tuple[int, int]]) -> None:
+    """Where the parts named in `places` hang: each is made with a list of values, or with none."""
+    steps = code.straight("_configUI")
+    for name, (x, y) in places.items():
+        at = next(i for i, s in enumerate(steps) if s[2] in (0x61, 0x68) and code.word(s[3]) == name)
+        make = max(i for i in range(at) if steps[i][2] == 0x4A)
+        many, lst = code.b[steps[make][1] - 1], steps[make - 1]
+        if many == 1:                                       # no list yet
+            new = b"".join(b"\x2c" + _num(code.text(k)) + _push(v) for k, v in (("x", x), ("y", y))) + b"\x55\2\x4a" + _num(steps[make][3]) + b"\2"
+            code.put.append((*steps[make][:2], new))
+            continue
+        if many != 2 or lst[2] != 0x55:
+            raise SB.ScorebugError("this score clock cannot take pictures")
+        first, missing = max(i for i in range(make) if steps[i][2] in (0x66, 0x60, 0x68)), b""
+        more = 0
+        for k, v in (("x", x), ("y", y)):
+            key = next((i for i in range(first, make) if steps[i][2] == 0x2C and code.words[steps[i][3]] == k.encode()), None)
+            if key is None:
+                missing, more = missing + b"\x2c" + _num(code.text(k)) + _push(v), more + 1
+            else:
+                end = next(i for i in range(key + 1, make) if steps[i][2] in (0x2C, 0x55))
+                code.put.append((steps[key + 1][0], steps[end][0], _push(v)))
+        if more:
+            code.put.append((*lst[:2], missing + b"\x55" + _num(lst[3] + more)))
+
+
 def _logos(code: Code) -> None:
     """ScoreclockTeamSubwdgt: the line under a club's row shows the club's logo instead."""
-    end = code.steps("setData")[-1]
-    if end[2] != 0x47:
-        raise SB.ScorebugError("this score clock cannot take pictures")
-    line, away, show = code.named("_bgHighlight", "_bgHighlight"), code.named("_isAway", "_isAway"), code.named("updateImage", space="")
+    line, away, show = code.part("_bgHighlight"), code.part("_isAway"), code.named("updateImage", space="")
     one, two = (code.named(n, space="") for n in ("logoPathAway", "logoPathHome"))
     ask = b"\xd1\x66" + _num(one)                           # no logo in the data (the game's first, empty data): nothing happens
-    call = lambda n: b"\xd0\x66" + _num(line) + b"\xd1\x66" + _num(n) + b"\x4f" + _num(show) + b"\1"                       # noqa: E731
+    call = lambda n: line + b"\xd1\x66" + _num(n) + b"\x4f" + _num(show) + b"\1"                                         # noqa: E731
     jump = lambda op, n: bytes([op]) + struct.pack("<i", n)[:3]                                                            # noqa: E731
     first, second = call(one), call(two)
-    both = b"\xd0\x66" + _num(away) + jump(0x12, len(first) + 4) + first + jump(0x10, len(second)) + second
-    code.put.append((end[0], end[0], ask + jump(0x12, len(both)) + both))
+    both = away + jump(0x12, len(first) + 4) + first + jump(0x10, len(second)) + second
+    code.last("setData", ask + jump(0x12, len(both)) + both)
 
 
-def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None) -> bytes:
+def _inks(code: Code, inks: dict[str, int]) -> None:
+    """ScoreclockTeamSubwdgt: these texts in a colour of ours; the game takes the club's, which may be dark."""
+    util = next(s for s in code.steps("setData") if s[2] == 0x46 and code.word(s[3]) == "set")
+    out = b""
+    for name, c in inks.items():
+        number = _push(c >> 16) + b"\x24\x10\xa5" + _push(c >> 8 & 255) + b"\x24\x08\xa5\xa9" + _push(c & 255) + b"\xa9"
+        t = _num(code.named("TinDisplayUtil", "TinDisplayUtil"))
+        out += b"\x5d" + t + b"\x66" + t + code.part(name) + b"\x2c" + _num(code.text("color")) + number + b"\x55\1\x46" + _num(util[3]) + b"\2\x29"
+    code.last("setData", out)
+
+
+def _unboxed(code: Code) -> None:
+    """ScoreclockLogoSubwdgt: no box of its own behind the league's logo; behind a club's logo it stays."""
+    seen = _num(code.named("visible", "visible"))
+    code.last("setType", code.part("_bgMount") + b"\xd1\x61" + seen + code.part("_bgTextureMount") + b"\x27\x61" + seen)
+
+
+TIMER = ("_timerMinutesLabel", "_timerSecondsLabel", "_lastMinuteTimerSecondsLabel", "_lastMinuteTimerDecimalLabel", "_lastMinuteTimerTenthSecondsLabel")
+COLONS = ("_timerColonLabel", "_lastMinuteTimerColonLabel")
+
+
+def _apart(code: Code, period: tuple[int, int], time: tuple[int, int]) -> None:
+    """ScoreclockTimeSubwdgt: the period and the time side by side, each (its middle, its height), without a box. The card of a goal's
+    scorer uses the same style class, so that one stays as it is."""
+    code.value("setData", "TEXT_PADDING", 2 * period[0])
+    code.value("_timerLabelsStabilizer", "TEXT_PADDING", 2 * time[0])
+    y, seen = _num(code.named("y", "x")), _num(code.named("visible", "visible"))
+    out = b"".join(code.part(n) + _push(v) + b"\x61" + y for n, v in (("_periodLabel", period[1]), *((n, time[1]) for n in TIMER), *((n, time[1] - 3) for n in COLONS)))
+    code.last("setData", out + b"".join(code.part(n) + b"\x27\x61" + seen for n in ("_bgMount", "_bgTextureMount", "_dividerMount")))
+
+
+def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None) -> bytes:
     """The score clock `swf` with the layers `front` and `back` at `at` (from the clock's upper left corner), the clubs' logos in their
-    rows, and `styles`: {part such as "Team": {list: {value: number or font}}}; the values under "+" are new in their list."""
+    rows, and `styles`: {part such as "Team": {list: {value: number or font}}}; the values under "+" are new in their list.
+    inks: {text of a club's row: 0xRRGGBB}; boxed=False: no box behind the league's logo; places, messages: {part: (x, y)} of the clock
+    and of its messages; apart: (period, time), see `_apart`."""
     version, body = SB.unpack(swf)
-    todo = {f"{k}SubwdgtStyle": v for k, v in (styles or {}).items()}
-    todo = {f"Scoreclock{k}": (lambda c, v=v: [c.add(p, x) if key == "+" else c.set(p, key, x) for p, d in v.items() for key, x in d.items()]) for k, v in todo.items()}
+    todo = {}
+
+    def plan(name, *changes):
+        todo.setdefault(name, []).extend(changes)
+    for k, v in (styles or {}).items():
+        plan(f"Scoreclock{k}SubwdgtStyle", *(lambda c, p=p, x=x, key=key: c.add(p, x) if key == "+" else c.set(p, key, x) for p, d in v.items() for key, x in d.items()))
     if front or back:
-        todo["ScoreclockWdgtData"] = lambda c: _layers(c, {"front": front, "back": back})
-        todo["ScoreclockWdgt"] = lambda c: _places(c, *at)
+        plan("ScoreclockWdgtData", lambda c: _layers(c, {"front": front, "back": back}))
+        plan("ScoreclockWdgt", lambda c: _places(c, *at))
     if logos:
-        todo["ScoreclockTeamSubwdgt"] = _logos
+        plan("ScoreclockTeamSubwdgt", _logos)
+    if inks:
+        plan("ScoreclockTeamSubwdgt", lambda c: _inks(c, inks))
+    if not boxed:
+        plan("ScoreclockLogoSubwdgt", _unboxed)
+    if places:
+        plan("ScoreclockWdgt", lambda c: _move(c, places))
+    if messages:
+        plan("ScoreclockMessageSubwdgt", lambda c: _move(c, messages))
+    if apart:
+        plan("ScoreclockTimeSubwdgt", lambda c: _apart(c, *apart))
     out, last = bytearray(), 0
     for kind, start, a, b in SB.parts(body):
         if kind != SB.CODE:
@@ -291,11 +383,12 @@ def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles
         if PLACE.encode() not in body[head:b]:
             continue
         code = Code(body[head:b])
-        change = todo.pop(code.name, None)
-        if change is None:
+        changes = todo.pop(code.name, None)
+        if changes is None:
             continue
         try:
-            change(code)
+            for change in changes:
+                change(code)
         except (StopIteration, KeyError, IndexError, ValueError) as e:
             raise e if isinstance(e, SB.ScorebugError) else SB.ScorebugError("this score clock cannot take pictures") from e
         piece = body[a:head] + code.done()

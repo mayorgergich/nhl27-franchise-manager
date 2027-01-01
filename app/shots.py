@@ -591,6 +591,10 @@ class ShotRunner(QObject):
             (".ts", lambda: sb.importFile(os.environ["NHL27FM_TEST_LOGO"])), (".tt", lambda: want("another size is refused", sb.info["ok"], False)),
             (".tu", lambda: (was.append(front(sb.root())), click("scorebugUse", name=True))), *idle,
             ("scorebug-whole-used", lambda: want("the same picture comes out", max(abs(a - b) for a, b in zip(front(sb.root())[3::4], was[1][3::4])) < 40, True)),
+            (".v1", lambda: sb.pick("1.clock")), (".v2", lambda: click("scorebug-layout-line", name=True)), (".v3", lambda: click("scorebugGold", name=True)), (".v4", lambda: click("scorebug-team-full", name=True)),
+            ("scorebug-line", lambda: want("one line, gold score", [design()[k] for k in ("layout", "score", "team")], ["line", "gold", "full"])),
+            (".v5", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-line-used", lambda: want("one line in the second folder", (sb.info["inUse"], sb.info["stale"], len(GF.state(sb.folder())["pictures"]) if "pictures" in GF.state(sb.folder()) else 6), (True, False, 6))),
+            (".v6", lambda: click("scorebug-layout-rows", name=True)), (".v7", lambda: want("and back", design()["layout"], "rows")),
             (".tv", lambda: sb.pick("")), (".tw", lambda: click("scorebugUse", name=True)), *idle, (".tx", lambda: want("the game's own back", (sb.root(), GF.state(sb.folder())), (own, None))),
         ]
 

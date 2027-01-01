@@ -183,7 +183,10 @@ class ScorebugBoard(QObject):
             if what == "name" and not value.strip():
                 return
         if value != d[what]:
-            self._keep(key, {**d, what: value})
+            new = {**d, what: value}
+            if what == "layout" and d["strip"] == (CA.SILVER if value == "rows" else CA.NEW["strip"]):
+                new["strip"] = CA.NEW["strip"] if value == "rows" else CA.SILVER
+            self._keep(key, new)
             self._msg = ""
             self._draw()
             self.changed.emit()

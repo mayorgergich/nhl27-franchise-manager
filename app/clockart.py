@@ -9,17 +9,23 @@ import re
 import struct
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 
 from nhl27core.gamefiles import clockskin as C, pictures as P
 from nhl27core.gamefiles.archive import GameFiles, decompress, zstd
 
-NEW = {"name": "MY SCOREBUG", "left": "STANLEY CUP PLAYOFFS", "right": "", "strip": "#28629E", "box": "#0E0F12", "top": True, "clubs": True, "cut": True, "whole": False, "corner": 5, "solid": 100, "team": "full"}
-CHOICES = {"corner": (0, 5, 14), "solid": (100, 85, 65), "team": ("full", "fade", "bar")}
-STRIPS = ("#28629E", "#14305C", "#C8102E", "#7A1C2B", "#E8590C", "#F2B705", "#1E7A46", "#0F7C86", "#5B2A86", "#3A3F4A", "#0E0F12", "#E9EBEF")
+NEW = {"name": "MY SCOREBUG", "left": "STANLEY CUP PLAYOFFS", "right": "", "strip": "#28629E", "box": "#0E0F12", "top": True, "clubs": True, "cut": True, "whole": False, "corner": 5, "solid": 100, "team": "full", "layout": "rows", "score": "white"}
+CHOICES = {"corner": (0, 5, 14), "solid": (100, 85, 65), "team": ("full", "fade", "bar"), "layout": ("rows", "line"), "score": ("white", "gold")}
+STRIPS = ("#28629E", "#14305C", "#C8102E", "#7A1C2B", "#E8590C", "#F2B705", "#1E7A46", "#0F7C86", "#5B2A86", "#3A3F4A", "#0E0F12", "#B9BEC6", "#E9EBEF")
 BOXES = ("#0E0F12", "#1C1F26", "#2E323C", "#0E1E3C", "#123322", "#3A0F16", "#2A1440", "#3B2A12")
 AT = (-20, -34)                                             # where the picture in front of the clock begins
 WIDE, TALL, STRIP = 423, 80, 31
+LINE_AT = (-8, -40)                                         # the same, with everything on one line
+BAR = (-8, -4, 600, 48)
+HOLES = ((0, 0, 131, 40), (137, 0, 56, 40), (199, 0, 131, 40), (336, 0, 56, 40))       # the clubs' names and scores
+PERIOD, CLOCK, END = (398, 0, 48, 40), (452, 0, 72, 40), (530, 0, 56, 40)               # the period, the time, the logo
+BELOW = 48                                                  # what is as high as the whole clock hangs under the line
+SILVER, GOLD = "#B9BEC6", 0xF6C324
 ROW = {"teamAbbrProps": {"x": 58, "y": 4, "style": "FONT_HEADER_6"}, "bgHighlight": {"x": 2, "y": -6, "width": 52, "height": 52, "alpha": 1}}
 TIME = {"periodLabelProps": {"y": 10, "style": "FONT_HEADER_6"},
         **{k: {"y": 41} for k in ("timerMinutesLabelProps", "timerSecondsLabelProps", "lastMinuteTimerSecondsLabelProps", "lastMinuteTimerDecimalLabelProps", "lastMinuteTimerTenthSecondsLabelProps")},
@@ -141,16 +147,60 @@ def _shape(x, y, w, h, r, lt=False, rt=False, rb=False, lb=False) -> QPainterPat
     return p
 
 
+def at(d: dict) -> tuple[int, int]:
+    """Where the picture in front of the clock begins."""
+    return LINE_AT if d["layout"] == "line" else AT
+
+
+def _seen(d: dict) -> QColor:
+    c = QColor(dark(d["box"]))
+    c.setAlpha(round(2.55 * d["solid"]))
+    return c
+
+
+def _put_logo(q: QPainter, art: QImage, x, y, wide, tall) -> None:
+    """The player's logo around (x, y)."""
+    if not art.isNull():
+        k = min(wide / art.width(), tall / art.height())
+        q.drawImage(QRectF(x - art.width() * k / 2, y - art.height() * k / 2, art.width() * k, art.height() * k), art)
+
+
+def _back(q: QPainter, d: dict) -> None:
+    """On one line: the boxes behind the period and the time; the clock's own one is hidden."""
+    for box in (PERIOD, CLOCK):
+        q.fillRect(QRectF(*box), _seen(d))
+
+
+def _line(q: QPainter, d: dict, art: QImage) -> None:
+    """On one line: a bar with a shine, open where the clock's parts show through."""
+    r, bar = min(d["corner"], 5), QColor(colour(d["strip"], SILVER))
+    way = _shape(*BAR, d["corner"], True, True, True, True)
+    for box in (*HOLES, PERIOD, CLOCK, END):
+        way = way.subtracted(_shape(*box, r, True, True, True, True))
+    fill = QLinearGradient(0, BAR[1], 0, BAR[1] + BAR[3])
+    for to, c in ((0, bar.lighter(118)), (.12, bar.lighter(108)), (.5, bar.darker(112)), (1, bar.darker(175))):
+        fill.setColorAt(to, c)
+    q.fillPath(way, fill)
+    q.setPen(QPen(bar.darker(190), 1))
+    q.drawPath(_shape(BAR[0] + .5, BAR[1] + .5, BAR[2] - 1, BAR[3] - 1, d["corner"], True, True, True, True))
+    q.setPen(Qt.PenStyle.NoPen)
+    q.fillPath(_shape(*END, r, True, True, True, True), _seen(d))
+    for x, y, w, h in (*HOLES, PERIOD, CLOCK, END):         # glass: a light upper half
+        q.fillPath(_shape(x, y, w, h / 2, r, lt=True, rt=True), QColor(255, 255, 255, 26))
+    _put_logo(q, art, END[0] + END[2] / 2, 20, 52, 34)
+
+
 def _front(q: QPainter, d: dict, art: QImage, kit: Kit) -> None:
     """What lies in front of the clock: the logo's box, the strip and thin lines; the clock's own parts stay free."""
     if d.get("whole"):
-        q.drawImage(QRectF(*AT, *C.SIZE), art)
+        q.drawImage(QRectF(*at(d), *C.SIZE), art)
+        return
+    if d["layout"] == "line":
+        _line(q, d, art)
         return
     box, strip, top = QColor(dark(d["box"])), QColor(colour(d["strip"], NEW["strip"])), bool(d["top"])
     r = d["corner"]
-    see = QColor(box)
-    see.setAlpha(round(2.55 * d["solid"]))
-    q.fillPath(_shape(AT[0], 0, 80 - AT[0], TALL, r, lt=not top, lb=True), see)
+    q.fillPath(_shape(AT[0], 0, 80 - AT[0], TALL, r, lt=not top, lb=True), _seen(d))
     lines = QColor(box).lighter(100)
     lines.setHsl(max(box.hslHue(), 0), box.hslSaturation() // 2, min(255, box.lightness() + 62))
     for line in ((79, 0, 1, 80), (273, 0, 1, 80), (323, 0, 1, 80), (274, 27, 49, 1), (274, 52, 49, 1)):
@@ -169,10 +219,7 @@ def _front(q: QPainter, d: dict, art: QImage, kit: Kit) -> None:
         y = -STRIP / 2 + m.capHeight() / 2
         q.drawText(QPointF(AT[0] + 12, y), d["left"])
         q.drawText(QPointF(WIDE - 12 - m.horizontalAdvance(d["right"]), y), d["right"])
-    if not art.isNull():
-        k = min(92 / art.width(), 70 / art.height())
-        w, h = art.width() * k, art.height() * k
-        q.drawImage(QRectF(30 - w / 2, 40 - h / 2, w, h), art)
+    _put_logo(q, art, 30, 40, 92, 70)
 
 
 def _canvas(w, h, scale):
@@ -189,30 +236,38 @@ def _plain(w, h, c, solid=255) -> bytes:
     return bytes((c.red(), c.green(), c.blue(), solid)) * (w * h)
 
 
-def _strength(team: str, x: float) -> int:
+def _strength(d: dict, x: float) -> int:
     """How solid the club's colour is, `x` pixels into its row."""
+    team, line = d["team"], d["layout"] == "line"
+    if line and x >= 134:                                   # the score has a box of its own
+        return 0
     if team == "bar":
         return 255 if x < 6 else 0
     if team == "fade":
-        return round(255 - 225 * min(1, max(0, (x - 30) / 150)))
-    return 255 if x < 122 else 150                          # darker under the score
+        return round(255 - 225 * min(1, max(0, (x - 30) / (90 if line else 150))))
+    return 255 if line or x < 122 else 150                          # darker under the score
 
 
 def pictures(d: dict, art: QImage, kit: Kit) -> dict[str, bytes]:
     """{the game's picture: RGBA pixels}"""
-    im, q = _canvas(*C.SIZE, 4)
-    q.translate(-AT[0], -AT[1])
-    _front(q, d, art, kit)
-    q.end()
-    im = im.scaled(*C.SIZE, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_RGBA8888)
-    return {C.FRONT[0]: bytes(im.constBits()), C.HEX: _plain(16, 80, dark(d["box"]), round(2.55 * d["solid"])),
-            C.GLOW: b"".join(bytes((255, 255, 255, _strength(d["team"], x))) for x in range(196)) * 40, C.SHADE: bytes(4 * 4 * 40), C.LOGO: bytes(4 * 64 * 64)}
+    def layer(draw):
+        im, q = _canvas(*C.SIZE, 4)
+        q.translate(-at(d)[0], -at(d)[1])
+        draw(q)
+        q.end()
+        im = im.scaled(*C.SIZE, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_RGBA8888)
+        return bytes(im.constBits())
+    out = {C.FRONT[0]: layer(lambda q: _front(q, d, art, kit)), C.HEX: _plain(16, 80, dark(d["box"]), round(2.55 * d["solid"])),
+           C.GLOW: b"".join(bytes((255, 255, 255, _strength(d, x))) for x in range(196)) * 40, C.SHADE: bytes(4 * 4 * 40), C.LOGO: bytes(4 * 64 * 64)}
+    if d["layout"] == "line":
+        out[C.BACK[0]] = layer(lambda q: _back(q, d))
+    return out
 
 
 def template(d: dict, art: QImage, kit: Kit, scale=2) -> QImage:
     """The picture in front of the clock alone, twice as big: to go on with in another program, and to import again."""
     im, q = _canvas(*C.SIZE, scale)
-    q.translate(-AT[0], -AT[1])
+    q.translate(-at(d)[0], -at(d)[1])
     _front(q, d, art, kit)
     q.end()
     return im
@@ -222,24 +277,36 @@ def _row(d: dict) -> dict:
     return {**ROW, "bgHighlight": {**ROW["bgHighlight"], "x": 7 if d["team"] == "bar" else 2}}
 
 
+def _inks(d: dict) -> dict:
+    """The colours of a row's texts where the club's own could be dark on our dark boxes."""
+    c, line = GOLD if d["score"] == "gold" else 0xFFFFFF, d["layout"] == "line"
+    out = {"_teamScore": c} if line or d["team"] != "full" or c == GOLD else {}
+    return {**out, "_teamAbbr": 0xFFFFFF} if d["team"] == "bar" else out
+
+
 def clock(own: bytes, d: dict) -> bytes:
     """The game's own score clock `own`, arranged for the pictures. Its boxes lose their shine, and the last one gets the corners."""
     flat = {"bgGradientProps": {"alpha": 0}}
+    team = {"Team": _row(d)} if d["clubs"] else {}
+    if d["layout"] == "line":
+        high = {"_mainShootoutMount": (0, BELOW), "_goalMount": (0, BELOW), "_mainPostGoalMount": (80, BELOW), "_logoMount": (0, BELOW)}
+        return C.skin(own, front=True, back=True, at=LINE_AT, logos=bool(d["clubs"]), inks=_inks(d), boxed=False, apart=((PERIOD[2] // 2, 8), (CLOCK[0] - PERIOD[0] + CLOCK[2] // 2, 4)),
+                      styles={**team, "Time": {"periodLabelProps": {"style": "FONT_HEADER_7"}}, "Logo": flat},
+                      places={**high, "_awayTeamMount": (0, 0), "_homeTeamMount": (199, 0), "_timeMount": (PERIOD[0], 0), "_statsMount": (-3000, 0), "_gameStipulationMount": (PERIOD[0], 45)},
+                      messages={"_awayMessageMount": (0, 46), "_homeMessageMount": (199, 46), "_commonMessageMount": (PERIOD[0], 45)})
     whole_side = d["whole"] or d["top"]                     # the strip lies on the upper right corner
-    styles = {"Time": {**TIME, **flat, "bgProps": {"+": {"rb": d["corner"], "rt": 0 if whole_side else d["corner"]}}},
-              "Stats": flat, "Logo": {**flat, "bgProps": {"+": {"alpha": 0}}}}
-    if d["clubs"]:
-        styles["Team"] = _row(d)
-    return C.skin(own, front=True, at=AT, logos=bool(d["clubs"]), styles=styles)
+    styles = {**team, "Time": {**TIME, **flat, "bgProps": {"+": {"rb": d["corner"], "rt": 0 if whole_side else d["corner"]}}}, "Stats": flat, "Logo": flat}
+    return C.skin(own, front=True, at=AT, logos=bool(d["clubs"]), styles=styles, inks=_inks(d), boxed=bool(d["whole"]))
 
 
-def preview(d: dict, art: QImage, kit: Kit, scale=2.6) -> QImage:
-    """The whole clock as the game will draw it, on ice."""
-    im, q = _canvas(470, 120, scale)
-    q.fillRect(0, 0, 470, 120, QColor("#D5D9DD"))
-    q.translate(33.5 - (AT[0] + 20), 35)
-    box = QColor(dark(d["box"]))
-    box.setAlpha(round(2.55 * d["solid"]))
+def preview(d: dict, art: QImage, kit: Kit, scale=1.0) -> QImage:
+    """The whole clock as the game will draw it, on ice: 1222 x 312 pixels."""
+    line = d["layout"] == "line"
+    k = 1.97 if line else 2.6
+    im, q = _canvas(1222 / k, 312 / k, k * scale)
+    q.fillRect(QRectF(0, 0, 1222 / k, 312 / k), QColor("#D5D9DD"))
+    q.translate(18 if line else 33.5, 59 if line else 35)
+    box = _seen(d)
 
     def text(t, x, y, style, kind="text", centre=None, c="white"):
         size, room = SIZES[style]
@@ -248,31 +315,33 @@ def preview(d: dict, art: QImage, kit: Kit, scale=2.6) -> QImage:
         m = QFontMetricsF(q.font())
         x = centre - m.horizontalAdvance(t) / 2 if centre is not None else x
         q.drawText(QPointF(x + 2, y + 2 + size * kit.up[kind]), t)
-        return m.horizontalAdvance(t)
-    for y, (name, c, score, club) in zip((0, 40), SAMPLE):
+    if line:
+        _back(q, d)
+    for (x0, y), (name, c, score, club) in zip(((0, 0), (199, 0)) if line else ((80, 0), (80, 40)), SAMPLE):
         q.save()
-        q.setClipRect(QRectF(80, y, 193, 40))
-        q.fillRect(QRectF(80, y, 193, 40), box)
-        for x in range(193):
-            side = QColor(c)
-            side.setAlpha(_strength(d["team"], x))
-            q.fillRect(QRectF(80 + x, y, 1, 40), side)
+        q.setClipRect(QRectF(x0, y, 193, 40))
+        q.fillRect(QRectF(x0, y, 193, 40), box)
+        tint = QImage(bytes(b for x in range(193) for b in (*QColor(c).getRgb()[:3], _strength(d, x))), 193, 1, 4 * 193, QImage.Format.Format_RGBA8888)
+        q.drawImage(QRectF(x0, y, 193, 40), tint)
         if d["clubs"] and club in kit.logos:
-            q.drawImage(QRectF(80 + _row(d)["bgHighlight"]["x"], y - 6, 52, 52), kit.logos[club])
+            q.drawImage(QRectF(x0 + _row(d)["bgHighlight"]["x"], y - 6, 52, 52), kit.logos[club])
         if d["clubs"]:
-            text(name, 138, y + 4, 6)
+            text(name, x0 + 58, y + 4, 6)
         else:
-            text(name, 90, y + 8, 7, "wide")
-        size, room = SIZES[5]
-        w = QFontMetricsF(kit.font("score", size, room)).horizontalAdvance(score)
-        text(score, 80 + 193 - w / 2 - 31, y + 2, 5, "score")
+            text(name, x0 + 10, y + 8, 7, "wide")
+        w = QFontMetricsF(kit.font("score", *SIZES[5])).horizontalAdvance(score)
+        text(score, x0 + 193 - w / 2 - 31, y + 2, 5, "score", c=QColor(_inks(d).get("_teamScore", 0xFFFFFF)))
         q.restore()
-    q.fillPath(_shape(273, 0, 150, TALL, d["corner"], rt=not (d["top"] or d["whole"]), rb=True), box)
-    text("13", 0, 5, 7, centre=296)
-    text("SOG", 0, 31, 9, centre=296)
-    text("19", 0, 50, 7, centre=296)
-    text("2ND", 0, 10, 6, centre=371)
-    text("6:12", 0, 41, 6, centre=371)
+    if line:
+        text("2ND", 0, 8, 7, centre=PERIOD[0] + PERIOD[2] / 2 - 2)
+        text("6:12", 0, 4, 6, centre=CLOCK[0] + CLOCK[2] / 2 - 2)
+    else:
+        q.fillPath(_shape(273, 0, 150, TALL, d["corner"], rt=not (d["top"] or d["whole"]), rb=True), box)
+        text("13", 0, 5, 7, centre=296)
+        text("SOG", 0, 31, 9, centre=296)
+        text("19", 0, 50, 7, centre=296)
+        text("2ND", 0, 10, 6, centre=371)
+        text("6:12", 0, 41, 6, centre=371)
     _front(q, d, art, kit)
     q.end()
     return im
