@@ -46,7 +46,7 @@ class Code:
     """One piece of program code with one class in it: its words, its names and the instructions of its methods."""
 
     def __init__(self, b: bytes):
-        self.b, self.p, self.put = b, 4, []                 # put: [(from, to, new bytes)]
+        self.b, self.p, self.put, self.deep = b, 4, [], 6    # put: [(from, to, new bytes)]; deep: how much more room new code needs for its values
         num = self.num
         for _ in range(2):
             for _ in range(num() - 1):
@@ -58,8 +58,9 @@ class Code:
             n = num()
             self.words.append(b[self.p:self.p + n])
             self.p += n
-        self._words_end = self.p
+        self._words_end = self._spaces_at = self.p
         self.spaces = [(0, 0)] + [(self.u8(), num()) for _ in range(num() - 1)]
+        self._spaces_end = self.p
         for _ in range(num() - 1):
             for _ in range(num()):
                 num()
@@ -70,7 +71,7 @@ class Code:
             if k == 29:
                 num(), [num() for _ in range(num())]
         self._names_end = self.p
-        self._new_words, self._new_names = [], []
+        self._new_words, self._new_names, self._new_spaces = [], [], []
         for _ in range(num()):
             n = num()
             num(), [num() for _ in range(n)], num()
@@ -90,7 +91,9 @@ class Code:
                 num()
             [num() for _ in range(num())]
             self.methods[""] = num()
+            self._members = self.p
             self._traits()
+            self._members_end = self.p
         for _ in range(count):
             num(), self._traits()
         for _ in range(num()):
@@ -132,6 +135,8 @@ class Code:
                     self.u8()
             elif k & 15 == 1:
                 self.methods[self.word(name)] = v
+            elif k & 15 == 3:                               # what runs when a value is set from outside
+                self.methods["set " + self.word(name)] = v
             if k & 0x40:
                 [self.num() for _ in range(self.num())]
 
@@ -158,6 +163,21 @@ class Code:
             self.names.append(new)
             self._new_names.append(b"\7" + _num(at) + _num(new[2]))
         return self.names.index(new)
+
+    def known(self, s: str) -> int:
+        """The number of a name the piece uses already, whatever its kind."""
+        return next(i for i, n in enumerate(self.names) if n[0] in (7, 9) and self.words[n[2]] == s.encode())
+
+    def package(self, name: str) -> None:
+        """A package the piece did not know: after this, `named` finds names in it."""
+        self.spaces.append((0x16, self.text(name)))
+        self._new_spaces.append(b"\x16" + _num(self.spaces[-1][1]))
+
+    def members(self, *names: str) -> None:
+        """New values the class keeps, each of any kind and empty at first."""
+        self.p = self._members
+        n = self.num()
+        self.put += [(self._members, self.p, _num(n + len(names))), (self._members_end, self._members_end, b"".join(_num(self.named(x, space="")) + b"\0\0\0\0" for x in names))]
 
     def steps(self, method: str) -> list[tuple[int, int, int, int]]:
         """[(start, end, instruction, its first number)] of a method."""
@@ -242,7 +262,7 @@ class Code:
     def done(self) -> bytes:
         """The piece with everything in `put` and the new words and names."""
         put = list(self.put)
-        for at, end, new in ((self._words_at, self._words_end, self._new_words), (self._names_at, self._names_end, self._new_names)):
+        for at, end, new in ((self._words_at, self._words_end, self._new_words), (self._spaces_at, self._spaces_end, self._new_spaces), (self._names_at, self._names_end, self._new_names)):
             if new:
                 self.p = at
                 n = self.num()
@@ -251,7 +271,7 @@ class Code:
             mine = [x for x in self.put if start <= x[0] and x[1] <= start + size]
             if mine:
                 self.p = most
-                put += [(most, after, _num(self.num() + 6)), (size_at, start, _num(size + sum(len(n) - b + a for a, b, n in mine)))]
+                put += [(most, after, _num(self.num() + self.deep)), (size_at, start, _num(size + sum(len(n) - b + a for a, b, n in mine)))]
         out, at = bytearray(), 0
         for a, b, new in sorted(put, key=lambda x: x[:2]):
             if a < at:
@@ -259,6 +279,13 @@ class Code:
             out += self.b[at:a] + new
             at = b
         return bytes(out + self.b[at:])
+
+
+def reworded(piece: bytes, change) -> bytes:
+    """A piece of program code with other words: `change` gets each and gives the one to take."""
+    code = Code(piece)
+    words = [change(w) for w in code.words[1:]]
+    return piece[:code._words_at] + _num(len(words) + 1) + b"".join(_num(len(w)) + w for w in words) + piece[code._words_end:]
 
 
 def _layers(code: Code, layers) -> None:

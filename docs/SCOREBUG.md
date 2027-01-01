@@ -49,6 +49,24 @@ The **FULL BAR**, with its texts at both sides and the clock in the middle:
 
 ![A scorebug along the whole lower edge of the screen](scorebug-bar.jpg)
 
+## A scorebug for each club
+
+Give a scorebug to clubs, and the game shows it when one of them plays. It changes from match to match by itself: no restart, and nothing to do between two games of a franchise.
+
+![A scorebug that belongs to two clubs, and another one for all other matches](scorebug-clubs.jpg)
+
+1. Pick the scorebug for **all other matches** and click **USE**. To keep the game's own there, skip this step.
+2. Pick the scorebug for a club, click **CLUBS** and choose one or more clubs. **DONE** brings its settings back.
+3. Do the same with the others, then click **USE** (or **USE THE CHANGES**). All of them go into the game folder together.
+
+- When both clubs have a scorebug, the home club's shows.
+- The list says which clubs a scorebug belongs to, and **ALL OTHERS** for the one of the remaining matches.
+- A club has one scorebug: choosing it for another one moves it there.
+- Up to eight scorebugs beside the one for all others, fewer when many are on one line, show the shots on one line or are a **FULL BAR**. The page says so when they do not fit.
+- When they are not all in the same place, none of them fades when players skate behind it.
+- Scorebugs from another tool (`.swf`, `.nhl27mod`) can only be the one for all others.
+- The clubs are not part of an exported file.
+
 ## Draw it in another program
 
 1. Make a scorebug in the app and click **SAVE AS PNG**. You get a picture of 1200 x 272 pixels. **SHOW THE FILE** opens its folder.
@@ -71,7 +89,7 @@ The **FULL BAR**, with its texts at both sides and the clock in the middle:
 - Changed one that is in use? Click **USE THE CHANGES**.
 - **The game's own scorebug:** pick **NHL 27** at the top of the list and click **USE**.
 - **After a game update** the page says **THE GAME WAS UPDATED: MAKE IT AGAIN**. Click **MAKE AGAIN**.
-- **NEW** starts as a copy of the scorebug you have picked. **REMOVE** is for the ones not in use.
+- **NEW** starts as a copy of the scorebug you have picked. **REMOVE** works for every scorebug except the one for all other matches.
 
 ## Windows: choose the second folder in Faceoff
 
@@ -87,8 +105,9 @@ On Linux the app does this by itself.
 - Your scorebugs are kept in folders of their own, `custom/scorebugs/<name>`.
 - Overtime with three against three uses the same pictures, so the scorebug there can look different.
 - With the **FULL BAR**, goals, penalties and the panel of a faceoff come above it, and it does not fade when players skate behind it. The search bar of the online menus and a bar in a THREES menu show parts of it.
+- Scorebugs for clubs borrow more pictures: some in the online, Ultimate Team and THREES menus look wrong while they are in use.
 - **BOTTOM LEFT** stands to the right of the panel with the players of the line, which the game shows in that corner. It can still lie over other things the game shows at the bottom.
-- Played with on Linux: two rows, one line and the full bar, with goals and the last minute of a period, and penalties on two rows. **BOTTOM LEFT** has not been seen in a match where it stands now. A penalty on one line has not been seen in a match yet, and the page has not been tried on a Windows PC.
+- Played with on Linux: two rows, one line and the full bar, with goals and the last minute of a period, and penalties on two rows. Scorebugs for clubs too, several matches in a row, also beside the game's own. **BOTTOM LEFT** has not been seen in a match where it stands now. A penalty on one line has not been seen in a match yet, and the page has not been tried on a Windows PC.
 - Only use logos you have the right to use when you share pictures of your scorebug.
 
 The logo in the pictures is made up.

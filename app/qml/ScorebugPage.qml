@@ -13,8 +13,9 @@ Item {
     readonly property bool line: sp.d.layout === "line"
     readonly property bool full: sp.d.place === "full"      // a bar over the whole lower edge of the screen
     readonly property string pick: i.pick || ""
+    property bool clubs: false                         // the clubs of the picked one in place of its values
     function fill() { nameField.text = own ? d.name : ""; leftField.text = own ? d.left : ""; rightField.text = own ? d.right : "" }
-    onPickChanged: fill()
+    onPickChanged: { clubs = false; fill() }
     Component.onCompleted: { Presets.refresh(); if (pick) Scorebug.pick(pick); fill() }
 
     Card {
@@ -66,7 +67,7 @@ Item {
             }
         }
         Column {
-            visible: sp.own; x: 20; y: 342; spacing: 7
+            visible: sp.own && !sp.clubs; x: 20; y: 342; spacing: 7
             Line {
                 label: "NAME"
                 Field { id: nameField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugName"; width: 340; onTyped: function(t) { Scorebug.set("name", t) } }
@@ -115,6 +116,27 @@ Item {
                 Chip { objectName: "scorebugGold"; text: "GOLD SCORE"; primary: sp.d.score === "gold"; onClicked: Scorebug.set("score", sp.d.score === "gold" ? "white" : "gold") }
             }
         }
+        Grid {
+            visible: sp.own && sp.clubs; x: 23; y: 346; columns: 8; spacing: 6
+            Repeater {
+                model: sp.clubs ? sp.i.teams || [] : []
+                Rectangle {
+                    id: tl
+                    required property var modelData
+                    objectName: "scorebugClub-" + modelData.club
+                    width: 147; height: 78; radius: 3; activeFocusOnTab: true
+                    color: modelData.mine ? Qt.alpha(App.header.accent, 0.3) : tma.containsMouse ? "#1F2531" : "#171B24"
+                    border.width: activeFocus ? 3 : modelData.mine ? 2 : 0; border.color: activeFocus ? "white" : App.header.accent
+                    Keys.onReturnPressed: Scorebug.club(modelData.club)
+                    Keys.onSpacePressed: Scorebug.club(modelData.club)
+                    Logo { x: 12; y: tl.modelData.other ? 8 : 17; size: 44; source: tl.modelData.logo }
+                    Txt { x: 68; y: tl.modelData.other ? 18 : 27; text: tl.modelData.club; font.pixelSize: 20 }
+                    Txt { visible: text !== ""; x: 10; y: 54; width: parent.width - 20; elide: Text.ElideRight; text: tl.modelData.other; font.pixelSize: 14; font.weight: Font.DemiBold; color: "#8D95A6" }
+                    MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; enabled: !sp.i.busy; cursorShape: Qt.PointingHandCursor; onClicked: Scorebug.club(tl.modelData.club) }
+                    Hint { anchors.fill: parent; tip: tl.modelData.name + (tl.modelData.other ? "\n" + tl.modelData.other : "") }
+                }
+            }
+        }
         Column {
             visible: !sp.own; x: 20; y: 18; spacing: 14
             Repeater {
@@ -126,9 +148,11 @@ Item {
         }
         Row {
             x: 20; y: sp.own ? 696 : 210; spacing: 10
-            Chip { objectName: "scorebugUse"; readonly property bool can: (!sp.i.inUse || !!sp.i.stale) && !sp.i.busy && !sp.i.running
+            Chip { objectName: "scorebugUse"; readonly property bool can: !!sp.i.can && !sp.i.busy && !sp.i.running
                    text: sp.i.stale ? "USE THE CHANGES" : sp.i.old && sp.i.pick ? "MAKE AGAIN" : "USE"; primary: can; enabled_: can; onClicked: Scorebug.use() }
-            Chip { objectName: "scorebugRemove"; visible: !!sp.i.pick; text: "REMOVE"; enabled_: !sp.i.inUse && !sp.i.busy; onClicked: Scorebug.remove() }
+            Chip { objectName: "scorebugRemove"; visible: !!sp.i.pick; text: "REMOVE"; enabled_: !sp.i.default && !sp.i.busy; onClicked: Scorebug.remove() }
+            Chip { objectName: "scorebugClubsOf"; visible: sp.own; text: sp.clubs ? "DONE" : sp.i.clubs ? "CLUBS: " + sp.i.clubs : "CLUBS"; primary: sp.clubs; onClicked: sp.clubs = !sp.clubs
+                   Hint { anchors.fill: parent; tip: "The clubs this scorebug belongs to. It shows when one of them plays; the home club's comes first." } }
             Chip { objectName: "scorebugPng"; visible: sp.parts && !(sp.line && !sp.full && sp.d.shots); text: "SAVE AS PNG"; enabled_: !sp.i.busy; onClicked: Scorebug.saveTemplate() }
             Chip { objectName: "scorebugExport"; visible: sp.own; text: "EXPORT"; enabled_: !sp.i.busy; onClicked: Scorebug.exportFile(false) }
             Chip { visible: !!sp.i.saved; text: "SHOW THE FILE"; onClicked: App.openFolder(sp.i.saved) }

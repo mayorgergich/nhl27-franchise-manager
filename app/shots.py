@@ -510,7 +510,7 @@ class ShotRunner(QObject):
             return self._unlock_steps(click, want, keys, left)
         if self.script == "files":
             return self._files_steps(click, want, keys, left)
-        if self.script in ("ownbug", "placebug"):
+        if self.script in ("ownbug", "placebug", "clubbug"):
             return self._own_scorebug_steps(click, want)
         if self.script == "scorebug":
             return self._scorebug_steps(click, want)
@@ -603,6 +603,7 @@ class ShotRunner(QObject):
     def _guide_steps(self, nav):
         """The pictures of docs/SCOREBUG.md and docs/HEADSHOTS.md. NHL27FM_TEST_LOGO, NHL27FM_TEST_PHOTO: made-up ones, these pictures are public."""
         import os
+        from PySide6.QtQuick import QQuickItem
         from nhl27core import emulator
         emulator.find_emulators = lambda *a: []
         sb, rm, h, idle = self.scorebug, self.rosters, self.heads, [(".gw", lambda: None)]
@@ -621,7 +622,8 @@ class ShotRunner(QObject):
                     (".gf", lambda: sb.new()), *idle, (".gg", lambda: (sets(name="ONE LINE", layout="line", strip="#B9BEC6", box="#0E0F12", solid=100, corner=5, team="full", score="gold", frame=False), page("presets"))), (".gg2", lambda: page("scorebug")),
                     ("guide-line", lambda: None), (".gh", lambda: sb.use()), *idle, *idle, ("guide-used", lambda: None),
                     (".gi", lambda: sb.new()), *idle, (".gj", lambda: (sets(name="FULL BAR", clubs=False, strip="#14305C", place="full", shots=True, light=True, joined=True, left="FRIDAY NIGHT HOCKEY", right="GAME 1"), sb.logo(os.environ["NHL27FM_TEST_LOGO"]), page("presets"))), (".gj2", lambda: page("scorebug")),
-                    *idle, *idle, *idle, *idle, ("guide-bar", lambda: None)]
+                    *idle, *idle, *idle, *idle, ("guide-bar", lambda: None),
+                    (".gk", lambda: (sb.club("NJD"), sb.club("SEA"))), (".gl", lambda: next(x for x in self.win.findChildren(QQuickItem) if x.objectName() == "scorebugClubsOf").clicked.emit()), (".gm", lambda: sb.use()), *idle, *idle, *idle, *idle, ("guide-clubs", lambda: None)]
         return [(".ga", lambda: (rm.refresh(), rm.openRoster("base"), nav("rplayers"))), *idle,
                 (".gb", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Sam"), rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))), (".gc", lambda: rm.addNew()),
                 (".gd", lambda: rm.setName("My players")), (".gd2", lambda: rm.save()), *idle, *idle, (".ge", lambda: (rm.setTab("ratings"), rm.setSearch("skaterson"), rm.selectName("Sam Skaterson"))), ("guide-card", lambda: None),
@@ -739,6 +741,35 @@ class ShotRunner(QObject):
 
         def saved():
             return Path(sb.info["saved"]) / "MY-SCOREBUG-TNT.png"
+        if self.script == "clubbug":                         # scorebugs that belong to clubs: a walk of its own
+            def copies():
+                """How many whole score clocks the game folder holds beside the game's own."""
+                with GameFiles(made(), SB.COLLECTOR) as g:
+                    body = SB.unpack(g.read(SB.NAME))[1]
+                return sum(f"widgets/scorecloc{i}/ScoreclockWdgt\0".encode() in body for i in range(1, 10))
+
+            def team(club):
+                return next((t["mine"], t["other"]) for t in sb.info["teams"] if t["club"] == club)
+
+            def subs():
+                return {r["name"]: (r["sub"], r["on"]) for r in sb.info["rows"] if r["key"]}
+            return [
+                (".c", lambda: click("SCOREBUG")), (".c1", lambda: click("scorebugNew", name=True)), *idle, (".c2", lambda: sb.set("name", "ONE")), (".c3", lambda: click("scorebugClubsOf", name=True)),
+                ("scorebug-clubs", lambda: want("every club, none chosen", (len(sb.info["teams"]), any(t["mine"] or t["other"] for t in sb.info["teams"]), sb.info["stale"]), (32, False, False))),
+                (".c4", lambda: click("scorebugClub-BOS", name=True)), (".c5", lambda: click("scorebugClub-TBL", name=True)), (".c6", lambda: click("scorebugClub-MTL", name=True)), (".c7", lambda: click("scorebugClub-MTL", name=True)),
+                (".c8", lambda: want("two clubs, a third taken back", (team("BOS"), team("TBL"), team("MTL"), subs()["ONE"]), ((True, ""), (True, ""), (False, ""), ("BOS TBL", False)))),
+                (".c9", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-clubs-used", lambda: want("beside the game's own", (copies(), sb.info["inUse"], sb.info["default"], sb.info["can"], sb.info["rows"][0]["on"], subs()["ONE"]), (2, True, False, False, True, ("BOS TBL", True)))),
+                (".d", lambda: click("scorebugClubsOf", name=True)), (".d1", lambda: want("the game's own logo stays for the others", C.LOGO in GF.state(sb.folder())["pictures"], False)),
+                (".d2", lambda: click("scorebugNew", name=True)), *idle, (".d3", lambda: sb.set("name", "SECOND WITH A LONG NAME")), (".d3b", lambda: click("swatch#C8102E", name=True)), (".d4", lambda: click("scorebugClubsOf", name=True)), (".d5", lambda: click("scorebugClub-BOS", name=True)), (".d6", lambda: click("scorebugClub-BOS", name=True)),
+                (".d7", lambda: want("a club taken over, then left", (team("BOS"), team("TBL"), sb.info["stale"]), ((False, ""), (False, "ONE"), False))),
+                (".d8", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-clubs-other", lambda: want("this one for all others", (copies(), sb.info["default"], sb.info["stale"], C.LOGO in GF.state(sb.folder())["pictures"], subs()), (2, True, False, True, {"ONE": ("TBL", True), "SECOND WITH A LONG NAME": ("ALL OTHERS", True)}))),
+                (".e", lambda: sb.pick("ONE")), (".e1", lambda: sb.set("box", "#0E1E3C")), ("scorebug-clubs-changed", lambda: want("a change waits", (sb.info["stale"], sb.info["can"], subs()["ONE"][1]), (True, True, False))),
+                (".e2", lambda: click("scorebugUse", name=True)), *idle, (".e3", lambda: want("and goes in; the other one stays in use", (sb.info["stale"], sb._used()), (False, "SECOND WITH A LONG NAME"))),
+                (".e4", lambda: sb.set("name", "RENAMED")), (".e5", lambda: sb.pick("SECOND WITH A LONG NAME")), (".e6", lambda: want("its clubs follow its name", subs().get("RENAMED"), ("TBL", True))),
+                (".e7", lambda: sb.pick("RENAMED")), (".e8", lambda: click("scorebugRemove", name=True)), (".e9", lambda: sb.pick("SECOND WITH A LONG NAME")), ("scorebug-clubs-removed", lambda: want("removed: its clubs are free", (sb.info["stale"], sb._clubs()), (True, {}))),
+                (".f", lambda: click("scorebugUse", name=True)), *idle, (".f1", lambda: want("one alone again", (copies(), sb.info["stale"]), (0, False))),
+                (".f2", lambda: sb.pick("")), (".f3", lambda: click("scorebugUse", name=True)), *idle, (".f4", lambda: want("the game's own back", (sb.root(), GF.state(sb.folder())), (own, None))),
+            ]
         if self.script == "placebug":                        # where on the screen it lies: a walk of its own
             return [
                 (".w", lambda: click("SCOREBUG")), (".wa", lambda: click("scorebugNew", name=True)), *idle, (".wb", lambda: sb.set("name", "MY SCOREBUG TNT")), (".wc", lambda: sb.logo(os.environ["NHL27FM_TEST_LOGO"])),
@@ -1424,7 +1455,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1451,7 +1482,7 @@ class ShotRunner(QObject):
             (lambda: self._guide_steps(nav)) if script in ("guidebug", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
-            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug", "placebug") else \
+            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug") else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -2315,7 +2346,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks", "heads", "guideheads") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "guidebug") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -2325,6 +2356,13 @@ class ShotRunner(QObject):
             self.steps = self._late()
         QTimer.singleShot(self.delay, self.step)
 
+    def _songs_due(self) -> bool:
+        """The music walk looks at a folder it has just chosen: its songs are counted by now, or ten looks were not enough."""
+        if self.i >= len(self.steps) or self.steps[self.i][0] != "line-folder" or self.music._lines.get("goal-home", {}).get("own_songs"):
+            return False
+        self._looks = getattr(self, "_looks", 0) + 1
+        return self._looks <= 10
+
     def step(self):
         if self.b._busy or self.b._get_loading()["on"] or self.b._picker.get("state") == "loading" or self.beapro._busy or \
                 (self.script == "editclicks" and self.pro_edit.info["save"]["state"] == "working") or \
@@ -2332,7 +2370,8 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
-                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "music" and self._songs_due()) or \
+                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)
