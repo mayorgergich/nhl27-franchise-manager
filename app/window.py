@@ -15,6 +15,7 @@ from app.contracts import ContractsBoard
 from app.roster_page import RosterBoard
 from app.scorebug_page import ScorebugBoard
 from app.headshots import HeadshotBoard
+from app.teams_page import TeamsEditor
 from app.draft import DraftBoard
 from app.freeagents_page import FreeAgentBoard
 from app.morale_page import MoraleBoard
@@ -47,7 +48,7 @@ from app.viewmode import ViewMode
 
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
-ROSTER_SCRIPTS = ("rosters", "rosterclicks", "heads", "guideheads")   # the same for the Rosters pages
+ROSTER_SCRIPTS = ("rosters", "rosterclicks", "heads", "guideheads", "teamedit")   # the same for the Rosters pages
 MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug")   # and for the MODS pages
 MUSIC_SCRIPTS = ("music",)                     # and for MUSIC
 
@@ -148,12 +149,14 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
     qmlRegisterSingletonInstance(ScorebugBoard, "Nhl27", 1, 0, "Scorebug", scorebug)
     heads = HeadshotBoard(backend, roster_mgr, scorebug)         # own photos as portraits, in that folder too
     qmlRegisterSingletonInstance(HeadshotBoard, "Nhl27", 1, 0, "Heads", heads)
+    team_edit = TeamsEditor(backend, roster_mgr, scorebug)       # colours and gear in the roster, names in that folder
+    qmlRegisterSingletonInstance(TeamsEditor, "Nhl27", 1, 0, "TeamEdit", team_edit)
 
     def unsaved() -> str:
         """What closing the window would lose or break off (a franchise's changes are kept as a draft)."""
         if backend._busy or roster_mgr._saving or unlock._saving or scorebug._busy or heads._busy or files._busy or pro_edit._save["state"] == "working":
             return "wait until the app has finished its work"
-        if roster_mgr._edits or roster_mgr._ops or unlock.info["pending"]:
+        if roster_mgr.pending() or unlock.info["pending"]:
             return "save or discard your roster edits first"
         if pro_edit._page.get("changes"):
             return "save or discard your Be a Pro edits first"
@@ -165,6 +168,7 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
     engine.addImageProvider("game", pictures)
     engine.addImageProvider("clock", scorebug.picture)
     engine.addImageProvider("heads", heads.picture)
+    engine.addImageProvider("gear", team_edit.picture)
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
     if not engine.rootObjects():
         sys.exit("QML failed to load")

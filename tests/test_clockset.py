@@ -1,6 +1,7 @@
 """Several scorebugs of the page in one game folder: their pictures."""
 import os
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtGui import QGuiApplication, QImage
@@ -45,6 +46,12 @@ class Set(unittest.TestCase):
     def test_short_names(self):
         names = [x for c in W.CLUBS for x in c[1:]]
         self.assertEqual((len(W.CLUBS), len(names)), (32, len(set(names))))
+
+    def test_new_name(self):
+        """A renamed club is known by its old names and the new one."""
+        with mock.patch.object(clockset.W, "join", side_effect=lambda own, clocks, clubs, *_: clubs) as _:
+            got = clockset.build(b"own", [b"own", b"own"], {"LAK": 1}, None, {"LAK": "TST", "BOS": "XXX"})[0]
+        self.assertEqual(got, {"LAK": 1, "LA": 1, "TST": 1})
 
     def test_too_many(self):                                  # 8 pictures in front and the one behind them, which they share
         self.assertRaises(SB.ScorebugError, clockset.build, self.own, [self.bug(layout="line", strip=f"#{i}{i}0000") for i in range(8)], {}, self.kit)

@@ -17,7 +17,7 @@ Window {
 
     property string page: "dashboard"
     property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves) | mods (gameplay presets) | music
-    readonly property var rosterPages: ["rlibrary", "rplayers", "rsave"]
+    readonly property var rosterPages: ["rlibrary", "rplayers", "rteams", "rsave"]
     readonly property var bapPages: ["bhome", "bpro", "bedit", "bskill", "bconvo", "bline", "benergy", "bsim", "bcareer"]
     readonly property var modPages: ["presets", "tuning", "jerseys", "scorebug", "files", "soundtrack", "mteams", "mplayers", "msongs"]
     property var history: []
@@ -30,7 +30,7 @@ Window {
     property int identityRec: -1               // the player whose identity editor is open
     readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", history: "HISTORY", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
-                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING", jerseys: "JERSEYS", scorebug: "SCOREBUG", files: "FILES", soundtrack: "SOUNDTRACK", mteams: "TEAMS", mplayers: "PLAYERS", msongs: "GAME SONGS",
+                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rteams: "TEAMS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING", jerseys: "JERSEYS", scorebug: "SCOREBUG", files: "FILES", soundtrack: "SOUNDTRACK", mteams: "TEAMS", mplayers: "PLAYERS", msongs: "GAME SONGS",
                                         bhome: "HOME", bpro: "RATINGS", bedit: "EDIT PRO", bskill: "SKILL POINTS", bconvo: "TALKS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
                                         bsim: "SIM CHECK", bcareer: "CAREER" })
     // The top menu, per mode. A menu's `tabs` are its pages (the drop-down, and the tab row under the bar); `tab` opens
@@ -185,7 +185,7 @@ Window {
     Shortcut { sequence: "Esc"; onActivated: if (topBar.open !== "") topBar.close(); else win.back() }
     Shortcut { sequence: "/"; enabled: !win.bp && !win.mods; onActivated: win.openSearch() }
     Shortcut { sequence: "/"; enabled: win.mus && win.page !== "soundtrack"; onActivated: pages.item.focusSearch() }
-    function openSearch() { win.go(win.fr ? "players" : "rplayers"); Qt.callLater(function() { if (pages.item && pages.item.focusSearch) pages.item.focusSearch() }) }
+    function openSearch() { win.go(win.fr ? "players" : win.page === "rteams" ? "rteams" : "rplayers"); Qt.callLater(function() { if (pages.item && pages.item.focusSearch) pages.item.focusSearch() }) }
 
     // ------------------------------------------------------------ backdrop (generated per team, fills the window; the
     // full-stage pages sit on plain dark)
@@ -252,7 +252,7 @@ Window {
             source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 || win.modPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", history: "HistoryPage.qml", trends: "DashboardPage.qml",
                        bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bedit: "beapro/BapEditPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
                        bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml", bsim: "beapro/BapSimPage.qml", bcareer: "beapro/BapCareerPage.qml",
-                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml", presets: "PresetsPage.qml", soundtrack: "MusicPage.qml", mteams: "MusicTeamsPage.qml", mplayers: "MusicPlayersPage.qml", msongs: "MusicSongsPage.qml", tuning: "TuningPage.qml", jerseys: "JerseysPage.qml", scorebug: "ScorebugPage.qml", files: "FilesPage.qml",
+                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rteams: "RosterTeamsPage.qml", rsave: "RosterSavePage.qml", presets: "PresetsPage.qml", soundtrack: "MusicPage.qml", mteams: "MusicTeamsPage.qml", mplayers: "MusicPlayersPage.qml", msongs: "MusicSongsPage.qml", tuning: "TuningPage.qml", jerseys: "JerseysPage.qml", scorebug: "ScorebugPage.qml", files: "FilesPage.qml",
                        players: "PlayersPage.qml", teams: "TeamsPage.qml", draft: "DraftPage.qml", contracts: "ContractsPage.qml", trades: "TradesPage.qml", freeagents: "FreeAgentsPage.qml", roster: "RosterPage.qml", morale: "MoralePage.qml", lines: "LinesPage.qml", staff: "StaffPage.qml", owner: "OwnerPage.qml", awards: "AwardsPage.qml", league: "LeaguePage.qml", expansion: "ExpansionPage.qml", rules: "RulesPage.qml", calendar: "CalendarPage.qml", talks: "TalksPage.qml", review: "ReviewPage.qml",
                        saves: "SavesPage.qml", picker: "PickerPage.qml" })[win.page] : ""
         }

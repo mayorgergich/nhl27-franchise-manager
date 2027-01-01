@@ -19,10 +19,10 @@ def _sized(rgba: bytes, w: int, h: int, to: tuple[int, int]) -> bytes:
     return bytes(im.constBits())
 
 
-def build(own: bytes, bugs: list[tuple[dict, QImage] | bytes], clubs: dict[str, int], kit) -> tuple[bytes, dict[str, bytes], tuple | None]:
+def build(own: bytes, bugs: list[tuple[dict, QImage] | bytes], clubs: dict[str, int], kit, shorts: dict[str, str] | None = None) -> tuple[bytes, dict[str, bytes], tuple | None]:
     """(the clock, its pictures, where it goes as `gamefolder.make` takes them). bugs: [(design, logo)], the first for every match without
     a club of `clubs` ({the club's short name in `CLUBS`: number in `bugs`}); the first may also be a finished clock, the game's own or an
-    imported one."""
+    imported one. shorts: {such a short name: the one the player gave the club}."""
     base = bugs[0] if isinstance(bugs[0], bytes) else None
     kinds = W.LAYER, W.WIDE, W.BOX if base is None else W.BOX[1:], W.GLOW if base is None else W.GLOW[1:]       # a finished clock needs the game's
     free, used, names = {id(x): list(k) for x, k in zip((W.LAYER, W.WIDE, W.BOX, W.GLOW), kinds)}, {}, []
@@ -53,5 +53,5 @@ def build(own: bytes, bugs: list[tuple[dict, QImage] | bytes], clubs: dict[str, 
     (x, y), fade = places[0]
     spots = [(a - x, b - y) for (a, b), _ in places]
     place = None if all(p == (HERE, None) for p in places) else ((x, y), fade if all(p == places[0] for p in places) else CA.OFF)
-    every = {short: clubs[c[1]] for c in W.CLUBS if c[1] in clubs for short in c[1:]}
+    every = {short: clubs[c[1]] for c in W.CLUBS if c[1] in clubs for short in (*c[1:], *([shorts[c[1]]] if c[1] in (shorts or {}) else []))}
     return W.join(base or own, [bug if bug is base else CA.clock(own, bug[0], not bug[1].isNull()) for bug in bugs], every, names, spots), pictures, place
