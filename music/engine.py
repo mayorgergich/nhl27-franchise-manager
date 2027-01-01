@@ -9,7 +9,7 @@ line back, {"ok": true, ...} or {"ok": false, "error": TEXT}. What can be done: 
 import argparse, json, os, random, secrets, shutil, socket, socketserver, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import ffmpeg, game_patch, game_songs, music_manager, player
+import ffmpeg, game_patch, game_songs, match_log, music_manager, player
 from events import ARENA, GO_ON, GROUPS, HINTS, LABELS, LINE_OF, TRIGGERS, label, team_name
 from sources import AUDIO, FRAME, RATE, Deck, GameDeck, find_tracks, title_and_artist
 from speakers import Speakers
@@ -117,6 +117,8 @@ class Engine:
         self.m = music_manager.Manager(os.path.join(folder, "config.json"))
         if port:
             self.m.conf["port"] = port
+        self.m.notes = match_log.MatchLog(os.path.join(folder, "match-logs"), self.m)
+        self.m.notes.switch(self.m.conf.get("match_log", False))
         self.events, self.off = dict(self.m.conf["events"]), set(self.m.conf.get("off", []))
         self.lock, self.work, self.listen = threading.RLock(), threading.Event(), Listen()
         self.before = None                      # the settings before one of the two big buttons
@@ -165,7 +167,7 @@ class Engine:
                 os.remove(note)
         except (OSError, ValueError, KeyError):
             pass
-        self.listen.stop(); self.flush(); self.m.reset()          # the player goes back to the speakers
+        self.listen.stop(); self.flush(); self.m.reset(); self.m.notes.close()          # the player goes back to the speakers
 
     def serve_game(self):
         while True:                             # the port can be taken by the Music Manager: again when that is closed
@@ -325,7 +327,8 @@ class Engine:
         with self.lock:
             return dict(groups=self.lines(team), list=id(m.songs), home_key=m.home or "", heard_song=dict(self.listen.song, at=round(self.listen.at, 1)) if self.listen.key else {}, error=m.error, connected=bool(m.conn), playing=now, reading=m.reading, songs=len(m.songs), root=m.root,
                         list_problem=m.list_problem, missing=list(m.missing), home=team_name(m.home) if m.home else "", players=[dict(id=x["id"], name=x["name"]) for x in self.players],
-                        player=m.conf["player"], heard=state.get("title", ""), undo=self.before is not None, listening=self.listen.key, used=self.used(), took_over=self.old)
+                        player=m.conf["player"], heard=state.get("title", ""), undo=self.before is not None, listening=self.listen.key, used=self.used(), took_over=self.old,
+                        match_log=self.m.notes.on)
 
     def used(self):
         return bool(self.off) or any(c.get("source", "game") != "game" for c in self.events.values())
@@ -412,6 +415,14 @@ class Engine:
         self.free()
         self.m.apply(str(id))
 
+    def do_log(self, on):
+        """The match log, on or off: from now on, also in the middle of a game."""
+        self.free()
+        with self.m.lock:
+            self.m.conf["match_log"] = bool(on)
+            self.m.notes.switch(on)
+        self.m.save()
+
     def do_hear(self, place, title="", artist="", seconds=0):
         """One song of a song list. The same once more: stop."""
         again = self.listen.key == place
@@ -468,7 +479,7 @@ class Engine:
             self.installer.start()
 
     def do_here(self):
-        return dict(pid=os.getpid())
+        return dict(pid=os.getpid(), version=self.m.notes.version)
 
     def do_end(self):
         self.ended.set()

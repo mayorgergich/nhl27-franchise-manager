@@ -10,6 +10,8 @@ import threading
 import time
 from pathlib import Path
 
+from .store import APP_VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
 WAIT = 20                          # seconds an engine may take to start
 
@@ -26,12 +28,18 @@ def command() -> list[str]:
     return [sys.executable, *(["-I"] if sys.flags.isolated else []), str(ROOT / "app/main.py"), "--music-engine"]
 
 
+def number(version) -> tuple:
+    """"0.13.2" -> (0, 13, 2). The engines up to 0.14.0 do not say theirs: ()."""
+    return tuple(int(x) for x in str(version or "").split(".") if x.isdigit())
+
+
 class Link:
     def __init__(self, folder: Path, port: int | None = None):
         self.folder, self.port = Path(folder), port          # port: for the game; tests have one of their own
         self._lock = threading.Lock()
         self._conn = self._file = None
         self._token = ""
+        self.old = False                                     # the engine is of an older version of the app: it was running when the app was updated
 
     def _open(self) -> bool:
         try:
@@ -42,7 +50,9 @@ class Link:
         conn.settimeout(60)
         self._conn, self._file, self._token = conn, conn.makefile("rb"), str(note["token"])
         try:
-            if self._say({"do": "here"}).get("ok"):
+            here = self._say({"do": "here"})
+            if here.get("ok"):
+                self.old = number(here.get("version")) < number(APP_VERSION)        # never a newer one: two apps would take turns for ever
                 return True
         except (OSError, ValueError):
             pass
@@ -64,6 +74,18 @@ class Link:
             time.sleep(.1)
         raise Problem("The music part does not start")
 
+    def _renew(self) -> None:
+        """After an update: the old engine ends and the new one starts with the same settings. Not in the middle of a game: when that is over."""
+        now = self._say({"do": "view"})
+        if now.get("connected") or now.get("reading") is not None:
+            return
+        self._say({"do": "end"})
+        self._shut()
+        end = time.monotonic() + 10
+        while (self.folder / "engine.json").exists() and time.monotonic() < end:
+            time.sleep(.05)
+        self._start()
+
     def _say(self, d: dict) -> dict:
         self._conn.sendall(json.dumps({**d, "token": self._token}).encode() + b"\n")
         line = self._file.readline()
@@ -78,6 +100,8 @@ class Link:
                 if self._conn is None and not self._open():
                     self._start()
                 try:
+                    if self.old:
+                        self._renew()
                     got = self._say({"do": do, **more})
                     break
                 except (OSError, ValueError) as e:

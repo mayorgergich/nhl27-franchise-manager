@@ -229,6 +229,8 @@ class MusicBoard(QObject):
             notes.append(f"Reading the game's songs: {v['reading']:.0%}")
         elif v.get("list_problem"):
             notes.append(v["list_problem"])
+        if v and self.link.old:
+            notes.append("Updated: the new music part starts when the game is closed")
         get = self._ffmpeg()
         notes += [get["about"] if x == "FFmpeg" and get else f"{x} is missing" for x in v.get("missing", [])]
         if self._error:
@@ -247,6 +249,7 @@ class MusicBoard(QObject):
                           "part": min(1, heard["at"] / heard["seconds"]) if heard.get("seconds") else 0} if heard else {},
                 "home": v.get("home", "").upper() if v.get("home_key") and v["home_key"] != self._team else "", "songs": v.get("songs", 0), "off": v.get("off", 0),
                 "ready": bool(v), "note": "  ·  ".join(notes).upper(), "title": title.upper(), "sub": sub.upper(), "connected": bool(v.get("connected")), "mine": bool(now and now["own"]),
+                "log": bool(v.get("match_log")), "canLog": "match_log" in v and not v.get("error"),          # the engine of an older version has none
                 "undo": bool(v.get("undo")), "listening": v.get("listening", ""), "used": bool(v.get("used")), "can": bool(v) and not v.get("error"),
                 "players": ["AUTOMATIC", *(n.upper() for n in names.values())], "player": "AUTOMATIC" if chosen == "auto" else names[chosen].upper(), "plays": [p[0] for p in PLAYS]}
 
@@ -564,6 +567,16 @@ class MusicBoard(QObject):
     @Slot(str)
     def player(self, name):
         self._do("player", id=next((p["id"] for p in self._view.get("players", []) if p["name"].upper() == name), "auto"))
+
+    @Slot()
+    def toggleLog(self):
+        self._do("log", on=not self._view.get("match_log"))
+
+    @Slot()
+    def openLogs(self):
+        folder = self.folder / "match-logs"
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     @Slot()
     def listen(self):
