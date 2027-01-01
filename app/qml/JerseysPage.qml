@@ -28,9 +28,10 @@ Item {
         Txt { anchors.right: parent.right; anchors.rightMargin: 78; y: 62; text: "JERSEYS"; font.pixelSize: 13; font.weight: Font.DemiBold; color: "#8D95A6" }
         Txt { anchors.right: parent.right; anchors.rightMargin: 16; y: 62; text: "HIDDEN"; font.pixelSize: 13; font.weight: Font.DemiBold; color: "#FF9A3C" }
         ListView {
-            id: tree
+            id: tree; objectName: "jerseyTree"
             readonly property var lines: Jerseys.tree
             onLinesChanged: { var y = contentY; model = lines; forceLayout(); contentY = Math.max(0, Math.min(y, contentHeight - height)) }      // keeps its place
+            Component.onCompleted: Qt.callLater(function() { tree.forceLayout(); tree.positionViewAtIndex(tree.lines.findIndex(t => t.on), ListView.Contain) })     // opened on a team far down
             x: 6; y: 84; width: 416; height: parent.height - 92; clip: true; boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
                 id: ln
@@ -42,7 +43,7 @@ Item {
                 Txt { visible: ln.modelData.kind === "league"; x: 12; anchors.verticalCenter: parent.verticalCenter; text: "▾"; rotation: ln.modelData.open ? 0 : -90; font.pixelSize: 15; color: "#8D95A6" }
                 Txt { id: lnn; x: ln.team ? 46 : ln.modelData.kind === "all" ? 12 : 30; width: 296 - x; anchors.verticalCenter: parent.verticalCenter; text: ln.modelData.name; elide: Text.ElideRight
                       font.pixelSize: ln.team ? 17 : 19; font.weight: ln.team ? Font.DemiBold : Font.Bold; color: ln.modelData.on || lma.containsMouse || !ln.team ? "white" : "#C6CBD6" }
-                Num { x: 294; width: 56; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: ln.modelData.count; font.pixelSize: 15; color: "#C6CCD8" }
+                Num { x: 294; width: 56; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: String(ln.modelData.count).replace(/(\d)(\d{3})$/, "$1,$2"); font.pixelSize: 15; color: "#C6CCD8" }
                 Num { x: 356; width: 50; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; text: ln.modelData.hidden || "–"; font.pixelSize: 15; color: ln.modelData.hidden ? "#FF9A3C" : "#4A5264" }
                 MouseArea { id: lma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Jerseys.choose(ln.modelData.key) }
                 Hint { anchors.fill: parent; tip: lnn.truncated ? ln.modelData.name : "" }

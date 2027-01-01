@@ -29,9 +29,12 @@ def norm(s) -> str:
     return unicodedata.normalize("NFC", (s or "").strip().lower())
 
 
+LETTERS = str.maketrans({"\u043e": "o", "ø": "o", "ł": "l", "æ": "ae", "ß": "ss"})     # the first is a Cyrillic o: the game's Malmö has one
+
+
 def plain(s) -> str:
     """For sorting and searching: lower case, without accents."""
-    return "".join(c for c in unicodedata.normalize("NFD", norm(s)) if not unicodedata.combining(c))
+    return "".join(c for c in unicodedata.normalize("NFD", norm(s)) if not unicodedata.combining(c)).translate(LETTERS)
 
 
 def open_game(folder) -> None:

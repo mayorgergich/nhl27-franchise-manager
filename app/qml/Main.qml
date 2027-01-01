@@ -96,9 +96,10 @@ Window {
         mode = m
         history = []
         fromTeam = false
+        presetsSeen = false
         if (m === "rosters") { Rosters.refresh(); page = "rlibrary" }
-        else if (m === "music") { Presets.refresh(); Music.enter(); page = "soundtrack" }
-        else if (m === "mods") { Presets.refresh(); page = "presets" }
+        else if (m === "music") { presetsSeen = true; Presets.refresh(); Music.enter(); page = "soundtrack" }
+        else if (m === "mods") page = modStart      // the presets are checked when their page opens
         else if (m === "beapro") { if (!BeAPro.info.ready) BeAPro.refresh(); page = "bhome" }
         else page = App.header.ready ? "dashboard" : "picker"
     }
@@ -122,7 +123,10 @@ Window {
         if (history.length > 0) page = history.pop()
     }
     property bool fromTeam: false              // the JERSEYS page was opened from a team page: Esc goes back there
-    function showJerseys(club, jersey) { Jerseys.show(club, jersey); setMode("mods"); page = "jerseys"; fromTeam = true }
+    function showJerseys(club, jersey) { Jerseys.show(club, jersey); modStart = "jerseys"; setMode("mods"); modStart = "presets"; fromTeam = true }
+    property string modStart: "presets"
+    property bool presetsSeen: false           // checked against the game since MODS was opened
+    onPageChanged: if (mods && page !== "jerseys" && !presetsSeen) { presetsSeen = true; Presets.refresh() }
 
     Connections {
         target: App
@@ -171,7 +175,7 @@ Window {
     Shortcut { sequence: "Ctrl+Y"; enabled: win.fr; onActivated: win.go("league") }
     Shortcut { sequence: "Ctrl+E"; enabled: win.fr; onActivated: win.go("expansion") }
     Shortcut { sequence: "Ctrl+U"; enabled: win.fr; onActivated: win.go("rules") }
-    Shortcut { sequence: "Ctrl+R"; onActivated: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : win.mods ? Presets.refresh() : Rosters.refresh() }
+    Shortcut { sequence: "Ctrl+R"; onActivated: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : win.page === "jerseys" ? undefined : win.mods ? Presets.refresh() : Rosters.refresh() }
     function refreshSaves() { if (win.page === "picker") App.refreshPicker(); else App.refresh() }   // REFRESH: the save folder again
     Shortcut { sequence: "Ctrl+G"; enabled: win.fr; onActivated: View.toggle() }       // GAME VIEW <-> TRUE VALUES
     Shortcut { sequence: "Ctrl+S"; enabled: !win.bp && !win.mods; onActivated: { if (!win.fr) win.go("rsave"); else if (win.page !== "review") win.go("review"); else if (App.header.canApply) App.prepareApply() } }

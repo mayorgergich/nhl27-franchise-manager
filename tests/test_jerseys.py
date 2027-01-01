@@ -98,6 +98,10 @@ class JerseyTests(unittest.TestCase):
         self.assertEqual([j["id"] for j in every if j["hidden"]], ["cup/owls/adidas/five", "cup/owls/rbk/special", "cup/larks/adidas/home"])
         self.assertEqual([jerseys._plain(f) for f in ("special_polarbear", "spengler_2", "wc_usa", "hc_kosice")], ["POLAR BEAR", "TEAM 2", "USA", "HC KOSICE"])
 
+    def test_plain_names(self):
+        self.assertEqual(media.plain("MALM\u04e6 Redhawks"), "malmo redhawks")           # the game's spelling, with a Cyrillic letter
+        self.assertEqual(media.plain("Växjö, Ærø, Łódź"), "vaxjo, aero, lodz")
+
     def test_picture_numbers(self):
         for kind, rest, want in (("jersey", "2_27_0_5_ui_textures_common_brt", "2_27_5"), ("jersey", "2_27_1_5_ui_textures_common_brt", ""),
                                  ("jersey", "2_27_0_5_arena_graphics_textures_brt", ""), ("face", "123_x", "123"), ("logo", "x_1", "")):

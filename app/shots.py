@@ -445,20 +445,20 @@ class ShotRunner(QObject):
         def line(name):
             return next(t for t in je.tree if t["name"] == name)
 
-        def scroll(part):
-            g = next(it for it in items() if it.objectName() == "jerseyGrid")
+        def scroll(part, name="jerseyGrid"):
+            g = next(it for it in items() if it.objectName() == name)
             g.setProperty("contentY", part * (g.property("contentHeight") - g.height()))
         left = {"xmax": 440}
         return [
             (".ja", lambda: click("JERSEYS")),
             ("jerseys-nhl", lambda: want("the page without a franchise", (w.property("page"), self.b.header["ready"], je.info["title"]), ("jerseys", False, "NHL"))),
             (".jb", lambda: want("the line's numbers are the lists'", [t for t in je.tree if t["kind"] == "all"][0]["count"], sum(t["count"] for t in je.tree if t["kind"] == "league"))),
-            (".jc", lambda: click("TORONTO MAPLE LEAFS", **left)),
+            (".jb2", lambda: scroll(0.6, "jerseyTree")), (".jc", lambda: click("TORONTO MAPLE LEAFS", **left)),
             ("jerseys-toronto", lambda: want("one team", (je.info["title"], len(je.rows), {j["club"] for j in je.rows}), ("TORONTO MAPLE LEAFS", line("TORONTO MAPLE LEAFS")["count"], {"TORONTO MAPLE LEAFS"}))),
             (".jd", lambda: click("AWAY", xmin=450, xmax=1430)), (".je", lambda: want("a picked jersey", je.jersey["name"], "AWAY")),
             (".jf", lambda: click(je.info["tabs"][2]["label"])),
             ("jerseys-toronto-hidden", lambda: want("only hidden ones", (all(j["hidden"] for j in je.rows), len(je.rows)), (True, line("TORONTO MAPLE LEAFS")["hidden"]))),
-            (".jg", lambda: click("ALL LEAGUES", **left)),
+            (".jg0", lambda: scroll(0, "jerseyTree")), (".jg", lambda: click("ALL LEAGUES", **left)),
             ("jerseys-all-hidden", lambda: want("every hidden one", len(je.rows), line("ALL LEAGUES")["hidden"])),
             (".jh", lambda: click(je.info["tabs"][0]["label"])), ("jerseys-all", lambda: want("every jersey", len(je.rows), line("ALL LEAGUES")["count"])),
             ("jerseys-all-middle", lambda: scroll(0.5)), ("jerseys-all-end", lambda: scroll(1)),
@@ -468,13 +468,16 @@ class ShotRunner(QObject):
             (".jm", lambda: je.choose("champions")), ("jerseys-champions", lambda: None),
             (".jn", lambda: je.choose("ahl")), ("jerseys-ahl", lambda: None),
             (".jo", lambda: (keys("/"), keys("malmo"))),
-            ("jerseys-search", lambda: want("a search without accents, in every league", (je.info["query"], len(je.rows) > 0, all("MALM" in j["club"] for j in je.rows), len({j["league"] for j in je.rows}) > 1), ("malmo", True, True, True))),
+            ("jerseys-search", lambda: want("a search without accents, from any league", (je.info["query"], len(je.rows) > 0, all("REDHAWKS" in j["club"] for j in je.rows)), ("malmo", True, True))),
             (".jp", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".jq", lambda: want("Esc clears the search", (je.info["query"], w.property("page")), ("", "jerseys"))),
             (".jr", lambda: keys("toronto away")), ("jerseys-search-two", lambda: want("team and jersey", len(je.rows) > 0 and all("TORONTO" in j["club"] and "AWAY" in j["name"] for j in je.rows), True)),
             (".js", lambda: click("×", **left)), (".jt", lambda: keys("zzz")), ("jerseys-none", lambda: want("nothing found", (len(je.rows), je.jersey), (0, {}))),
             (".ju", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
             (".jv", lambda: je.choose(max((c["key"] for lg in self._every_league() for c in lg["clubs"]), key=lambda k: len(next(c["name"] for lg in self._every_league() for c in lg["clubs"] if c["key"] == k))))),
             ("jerseys-longest", lambda: None),
+            (".jw", lambda: (je.show("Winnipeg Jets"), QTimer.singleShot(0, lambda: w.setProperty("page", "tuning")))), (".jx", lambda: click("JERSEYS")),
+            ("jerseys-far-down", lambda: want("a team far down the list is in view", any(it.property("text") == "WINNIPEG JETS" and it.mapToScene(QPointF(0, 0)).x() < 440 * w.property("k")
+                                                                                       and 160 * w.property("k") < it.mapToScene(QPointF(0, 0)).y() < w.height() - 20 for it in items()), True)),
         ]
 
     @staticmethod

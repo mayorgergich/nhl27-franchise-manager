@@ -118,7 +118,7 @@ Item {
                        Txt { objectName: "musicNow"; width: Math.min(implicitWidth, 560); elide: Text.ElideRight; text: Music.info.title || ""; font.pixelSize: 18; font.weight: Font.DemiBold; color: Music.info.connected ? "white" : "#A9B0BF" }
                        Txt { visible: text !== ""; text: Music.info.sub || ""; font.pixelSize: 14; font.weight: Font.DemiBold; color: Music.info.mine ? "#3DDC7A" : "#8D95A6" } } }
         TopBtn { readonly property bool fresh: win.bp ? !!BeAPro.info.diskChanged : win.fr && !!App.header.diskChanged    // the game has saved since the load
-                 visible: win.fr ? (App.header.ready || win.page === "picker") : !win.mus; anchors.verticalCenter: parent.verticalCenter
+                 visible: win.fr ? (App.header.ready || win.page === "picker") : !win.mus && win.page !== "jerseys"; anchors.verticalCenter: parent.verticalCenter
                  text: fresh ? "NEW SAVE · REFRESH" : "REFRESH"; primary: fresh
                  onClicked: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : win.mods ? Presets.refresh() : Rosters.refresh() }
         TopBtn { visible: win.fr && tb.ready; anchors.verticalCenter: parent.verticalCenter; primary: App.header.canApply; warn: App.header.conflicts > 0
