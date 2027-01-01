@@ -40,7 +40,7 @@ from then on.
 | A gameplay preset | Switch it on under **Mods**, then **START NHL 27** |
 | Your own scorebug or headshots | **START NHL 27** in **Mods**. On Windows first choose the second game folder in Faceoff ([how](SCOREBUG.md#windows-choose-the-second-folder-in-faceoff)) |
 | Music **and** a preset | The same button, in **Music** or **Mods**: it starts with both |
-| **Online play** | In **Faceoff** itself, not with this button. No own music, presets, scorebugs or headshots |
+| **Online play** | The same button, with an online ID in Faceoff. Own music works with Faceoff 0.73 or later. No presets, scorebugs or headshots |
 
 On Windows the button opens Faceoff: press **Play NHL 27** there, and keep the app open until the game runs. On Linux the game starts at once.
 
@@ -66,7 +66,7 @@ Every setting is explained in the [scorebug guide](SCOREBUG.md). Photos for your
 
 - **Music:** the dot at the top right turns green when the game is connected.
 - **Presets:** the Mods page shows what Faceoff loaded.
-- **Online:** your name shows in the game. If it doesn't, the game was started with own music or a preset.
+- **Online:** your name shows in the game. If it doesn't, the game was started offline: with a preset, or with own music in a Faceoff older than 0.73.
 
 ## Your saves
 

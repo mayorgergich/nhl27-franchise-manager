@@ -62,7 +62,7 @@ class ScorebugBoard(QObject):
         self._kit_error, self._designs, self._art = "", {}, {}
         self._done.connect(lambda f: f())
         self.heads = None                                    # app.headshots: pictures() and state()
-        presets.root = self.root
+        presets.root, presets.game = self.root, self.game
         presets.changed.connect(self.changed)
 
     # ------------------------------------------------------------ folders

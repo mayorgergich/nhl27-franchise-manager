@@ -13,13 +13,13 @@ Rectangle {
         x: 510; width: 900; height: 250; y: (win.stageH - height) / 2; color: "#F2141216"; border.color: "#40FFFFFF"
         Row { x: 40; y: 32; spacing: 12
               Big { text: "PLAY OFFLINE?"; font.pixelSize: 32 }
-              Info { anchors.verticalCenter: parent.verticalCenter; tip: "There is an online ID in this Faceoff, so it can go online by itself. Presets and own music change the running game and must stay out of online play. If the game doesn't start, Faceoff tried to go online with them." } }
-        Txt { x: 40; y: 92; width: parent.width - 80; elide: Text.ElideRight; color: "#FFB547"; text: "FACEOFF HAS AN ONLINE ID" }
+              Info { anchors.verticalCenter: parent.verticalCenter; tip: (ask.i.windows ? "There is an online ID in this Faceoff, so it goes online by itself. " : "ONLINE PLAY is on. ") + (ask.i.musicOnline ? "Presets change how the game plays and must stay out of online play. Your own music can go along." : "Presets and own music must stay out of online play here. From Faceoff 0.73 on, own music can go along.") } }
+        Txt { x: 40; y: 92; width: parent.width - 80; elide: Text.ElideRight; color: "#FFB547"; text: ask.i.windows ? "FACEOFF HAS AN ONLINE ID" : "ONLINE PLAY IS ON" }
         Txt { x: 40; y: 122; width: parent.width - 80; elide: Text.ElideRight; color: "#3DDC7A"; objectName: "askOn"; text: "ON: " + (ask.i.ownMusic ? ["OWN MUSIC"] : []).concat(ask.i.on || []).join(", ") }
         Row {
             anchors.right: parent.right; anchors.rightMargin: 40; y: parent.height - 68; spacing: 12
             Chip { id: askCancel; objectName: "askCancel"; text: "CANCEL"; onClicked: Presets.answer("") }
-            Chip { objectName: "askOnline"; text: "OPEN FACEOFF WITHOUT THEM"; onClicked: Presets.answer("online") }
+            Chip { objectName: "askOnline"; text: ask.i.musicOnline && ask.i.ownMusic ? "ONLINE WITH MUSIC ONLY" : ask.i.windows ? "OPEN FACEOFF WITHOUT THEM" : "ONLINE WITHOUT THEM"; onClicked: Presets.answer("online") }
             Chip { objectName: "askOffline"; text: "PLAY OFFLINE"; primary: true; onClicked: Presets.answer("offline") }
         }
     }

@@ -161,8 +161,8 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 
 Good to know:
 
-- For offline play only, the unlocked jerseys too. For online play start the game in Faceoff, without this app. On Windows the app asks before it starts with presets or own
-  music when Faceoff has an online ID.
+- For offline play only, the unlocked jerseys and scorebugs too. When the next start would go online, the app asks first: play offline, or go online
+  without the presets. Your own [music](#music) can go along.
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.
 - A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.
@@ -206,7 +206,8 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
 
 Good to know:
 
-- For offline play only, like the presets. For online play start the game in Faceoff itself.
+- **Online too**, with Faceoff 0.73 or later: what you hear is only on your PC. On Windows **START NHL 27** opens Faceoff, which goes online when it has an
+  online ID. On Linux switch on **ONLINE PLAY**. Presets stay out of online play. An older Faceoff plays your music offline only.
 - Start the game with the button here. Started in another way, it has its own music. You can close the app while you play: the music goes on, and ends
   with the game. On Windows wait with that until the game runs.
 - Own songs need FFmpeg, a free program by other people. When it is missing, a button at the top right gets it: on Windows **INSTALL FFMPEG** has

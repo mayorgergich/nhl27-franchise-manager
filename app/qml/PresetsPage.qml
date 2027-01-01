@@ -101,11 +101,7 @@ Item {
                          Txt { text: "OWN MUSIC"; font.pixelSize: 22 }
                          Info { anchors.verticalCenter: parent.verticalCenter; tip: "What is set in the MUSIC mode is loaded together with the presets. Without anything there, the game keeps its own music." } }
                    Toggle { objectName: "switch-music"; anchors.right: parent.right; on: !!pp.i.music; onClicked: Presets.toggleMusic() } }
-            Item { width: parent.width; height: 34
-                   Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
-                         Txt { text: "PLAY"; font.pixelSize: 22 }
-                         Info { anchors.verticalCenter: parent.verticalCenter; tip: (pp.i.windows ? "Opens Faceoff. Press PLAY there and keep this window open until the game runs. " : "Starts the game with Faceoff's own settings. ") + "Presets are for offline play only. For online play start the game in Faceoff without this button." } }
-                   Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "OFFLINE"; color: "#A9B0BF" } }
+            OnlineRow {}
             Item { width: parent.width; height: 34
                    Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
                          Txt { text: "FACEOFF"; font.pixelSize: 22 }

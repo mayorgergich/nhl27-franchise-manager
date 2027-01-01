@@ -423,6 +423,76 @@ class BoardTests(unittest.TestCase):
                 b.start()
                 self.assertEqual((b._state, len(went), b.info["ownMusic"]), ("ask", 0, True) if asks else ("", 1, False))
 
+    def test_own_music_goes_online_with_a_new_faceoff(self):
+        """Faceoff 0.73 takes several patch files: no question for music alone; with presets, only they stay out."""
+        b, FO = self.board, self.P.FO
+        cfg, online = self.windows([])
+        online.write_text("x")
+        b.music_used = lambda: True
+        went = []
+        for several, presets, asks in ((True, False, False), (True, True, True), (False, False, True)):
+            b.b.home.save_settings(presets_on=["k"] if presets else [], presets_music=True)
+            b._state = ""
+            went.clear()
+            with self.subTest(several=several, presets=presets), mock.patch.object(FO, "takes_several", lambda fo: several), \
+                    mock.patch.object(b, "_start_worker", lambda *a: went.append(a)):
+                b.start()
+                self.assertEqual(b._state == "ask", asks)
+                if several:
+                    if asks:
+                        b.answer("online")
+                    self.wait(lambda: went)
+                    self.assertEqual(went, [([], True, True)])
+                    b._state = "play"
+                    b.poll()                                                         # the ID is no reason to stop this start
+                    self.assertEqual(b._state, "play")
+                    self.assertFalse(b._locked)
+
+    def test_several_patches_are_read_from_the_emulator(self):
+        FO = self.P.FO
+        exe = self.fo / "kyty_emulator"
+        for text, yes in (("--game-patch <json>   cheat file.", False), ("--game-patch <json>   cheat file. Can be given more than once.", True)):
+            exe.write_text(text)
+            with mock.patch.object(FO, "WINDOWS", False):
+                self.assertEqual(FO.takes_several(self.fo), yes)
+        exe.unlink()
+        with mock.patch.object(FO, "WINDOWS", False):
+            self.assertFalse(FO.takes_several(self.fo))
+
+    @unittest.skipIf(sys.platform == "win32", "Linux")
+    def test_linux_goes_online(self):
+        """A made-up Faceoff package: its online.py makes the start file, the emulator gets both patch files, the file is gone afterwards."""
+        b, FO = self.board, self.P.FO
+        trust = self.fo / "assets/crosscrease/nhl27-crosscrease-trust.json"
+        trust.parent.mkdir(parents=True)
+        trust.write_text("{}")
+        (self.fo / "nhl27.env").write_text("SCREEN=1280x720\nA=1\n")
+        exe = self.fo / "kyty_emulator"
+        exe.write_text('#!/bin/sh\n# Can be given more than once\nprintf "%s\\n" "$@"; cat "$CROSSCREASE_ONLINE_CONFIG"; echo "$CROSSCREASE_ONLINE_CONFIG" > where\n')
+        exe.chmod(0o755)
+        script = self.fo / "online.py"
+        script.write_text("import sys\nopen(sys.argv[2], 'w').write('START FILE ' + sys.argv[3])\nprint('Player')\n")
+        ident = self.dir / "id.json"
+        music = self.dir / "music.json"
+        with mock.patch.object(FO, "WINDOWS", False), mock.patch.dict(os.environ, {"FACEOFF_IDENTITY": str(ident), "XDG_RUNTIME_DIR": str(self.dir)}):
+            self.assertFalse(FO.online_id(self.fo))
+            ident.write_text("x")
+            self.assertTrue(FO.online_id(self.fo) and FO.takes_several(self.fo))
+            b._found = self.fo
+            self.assertFalse(b._online())                                            # the switch is off at first
+            b.toggleOnline()
+            self.assertTrue(b._online())
+            self.assertEqual(FO.start(self.fo, self.dir, music, online=True).wait(20), 0)
+            said = (self.fo / "play_log.txt").read_text()
+            self.assertIn(f"--network-connected\n--user-name\nPlayer\n--game-patch\n{trust}", said)
+            self.assertIn(f"--game-patch\n{music}\n", said)
+            self.assertIn(f"START FILE {self.dir}", said)
+            self.assertFalse(Path((self.fo / "where").read_text().strip()).exists())
+            script.write_text("import sys\nprint('the online server cannot be reached', file=sys.stderr)\nsys.exit(1)\n")
+            with self.assertRaisesRegex(FO.Problem, "the online server cannot be reached"):
+                FO.start(self.fo, self.dir, music, online=True)
+            self.assertEqual(list(self.dir.glob("faceoff-online-*")), [])
+
     def test_an_online_id_after_a_start_with_music_only(self):
         b = self.board
         cfg, online = self.windows([])
@@ -538,6 +608,13 @@ class BoardTests(unittest.TestCase):
                 self.assertEqual(GP.join(g, [made]), made)
                 with self.assertRaises(GP.Refused):
                     GP.join(g, [made, json.loads(good.read_text())])
+                with mock.patch.object(FO, "takes_several", lambda fo: True):
+                    made = json.loads(b.build(on, True).read_text())
+                if on:
+                    with self.assertRaises(GP.Refused):                              # presets never go online
+                        GP.join(g, [made, json.loads(good.read_text())])
+                else:
+                    self.assertEqual(len(GP.join(g, [made, json.loads(good.read_text())])["mods"]), 2)
 
     @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
     def test_the_music_managers_patch_is_joined(self):

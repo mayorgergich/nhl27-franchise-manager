@@ -36,6 +36,7 @@ Panel {
                      Txt { text: "OWN MUSIC"; font.pixelSize: 22 }
                      Info { anchors.verticalCenter: parent.verticalCenter; tip: "From the next start of the game with this button. Off: the game's own music." } }
                Toggle { objectName: "switch-music"; anchors.right: parent.right; on: !!start.p.music; onClicked: Presets.toggleMusic() } }
+        OnlineRow {}
         Item { width: parent.width; height: 34
                Txt { anchors.verticalCenter: parent.verticalCenter; text: "PRESETS"; font.pixelSize: 22 }
                Txt { objectName: "toPresets"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 400); elide: Text.ElideRight

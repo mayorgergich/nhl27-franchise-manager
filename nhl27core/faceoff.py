@@ -2,8 +2,9 @@
 
 Windows: Faceoff's app and its script add the options of builds/<build>/cfg<title>.json ("extra_args") to those of cfgGlobal.json.
 `arm` puts --game-patch there, Faceoff's own PLAY starts the game, and `disarm` takes it out as soon as the game runs: the
-emulator refuses to start when the option is there twice, and Faceoff's online play uses it too. What was there before is
-kept in a note, so that it is put back even after a crash.
+emulator of a Faceoff before 0.73 refuses to start when the option is there twice, and Faceoff's online play uses it too. What was
+there before is kept in a note, so that it is put back even after a crash.
+Online play together with own music needs a Faceoff that takes several patch files (`takes_several`).
 Linux: Faceoff's start script takes no options, so the game is started from here the way that script does it."""
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from .settings import atomic_write_json
@@ -21,6 +23,7 @@ PATCH = "nhl27-manager-mods.json"
 MUSIC = "nhl27-music.json"                                  # the patch file of the NHL 27 Music Manager, which looks after its own option
 ONLINE_ID = "crosscrease-identity.json"                      # made by Faceoff for online play; only looked for, never opened
 OPTION = re.compile(r'\s*--game-patch(?:\s+|=)("[^"]*"|\S+)')
+SEVERAL = b"Can be given more than once"                     # in the help text of an emulator that takes several patch files
 APPLIED = "Successfully applied cheat: "
 
 
@@ -98,8 +101,31 @@ def _write(path: Path, d: dict) -> None:
 
 
 def online_id(faceoff: Path) -> bool:
-    """Is there an online ID in this Faceoff? Its app then goes online by itself when it can."""
-    return (faceoff / ONLINE_ID).is_file()
+    """Is there an online ID? Windows: in this Faceoff, whose app then goes online by itself when it can. Linux: the one of
+    Faceoff's online.py, which comes with its package since 0.73; without that script there is no online play."""
+    if WINDOWS:
+        return (faceoff / ONLINE_ID).is_file()
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return (faceoff / "online.py").is_file() and Path(os.environ.get("FACEOFF_IDENTITY") or base / "faceoff" / ONLINE_ID).is_file()
+
+
+_several: dict[tuple, bool] = {}
+
+
+def takes_several(faceoff: Path) -> bool:
+    """Does the emulator take more than one patch file (Faceoff 0.73)? Then own music and online play go together."""
+    try:
+        folder = build_folder(faceoff) if WINDOWS else faceoff
+        if folder is None:
+            return False
+        exe = folder / ("kyty_emulator.exe" if WINDOWS else "kyty_emulator")
+        st = exe.stat()
+        key = (str(exe), st.st_mtime_ns, st.st_size)
+        if key not in _several:
+            _several[key] = SEVERAL in exe.read_bytes()
+        return _several[key]
+    except OSError:
+        return False
 
 
 def trust_files(faceoff: Path) -> list[Path]:
@@ -247,8 +273,36 @@ def music_patch(faceoff: Path | None, title: str) -> Path | None:
 
 
 # ---------------------------------------------------------------------- start
-def start(faceoff: Path, game: Path, patch: Path | None) -> subprocess.Popen:
-    """Windows: opens Faceoff, whose PLAY starts the game. Linux: starts the game. Goes on when this app is closed."""
+def _sign_in(faceoff: Path, game: Path) -> tuple[str, list[str]]:
+    """Linux: (the file for one online start, the emulator's options), made by Faceoff's own online.py. The file holds the key of
+    the online ID: nothing of it is read here, and it is deleted when the game ends."""
+    trust = next(iter(faceoff.glob("assets/crosscrease/*trust*.json")), None)
+    if trust is None:
+        raise Problem("this Faceoff has no online play")
+    handle, out = tempfile.mkstemp(prefix="faceoff-online-", dir=os.environ.get("XDG_RUNTIME_DIR") or None)
+    os.close(handle)
+    try:
+        r = subprocess.run([sys.executable, "-I", str(faceoff / "online.py"), "start", out, str(game), str(trust)], cwd=faceoff,
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        name = r.stdout.strip()
+        if r.returncode or not name:
+            said = (r.stderr.strip().splitlines() or ["Faceoff could not sign in"])[-1]
+            raise Problem(f"Online play: {said}")
+    except (OSError, subprocess.SubprocessError) as e:
+        Path(out).unlink(missing_ok=True)
+        raise Problem("Online play: Faceoff could not sign in") from e
+    except Problem:
+        Path(out).unlink(missing_ok=True)
+        raise
+    return out, ["--network-connected", "--user-name", name, "--game-patch", str(trust)]
+
+
+UNTIL_THE_END = """f=$1; shift; trap 'rm -f "$f"' EXIT; trap : INT TERM HUP; "$@\""""        # runs the game, then deletes the file
+
+
+def start(faceoff: Path, game: Path, patch: Path | None, online: bool = False) -> subprocess.Popen:
+    """Windows: opens Faceoff, whose PLAY starts the game, online or not. Linux: starts the game. Goes on when this app is closed."""
+    secret = ""
     try:
         if WINDOWS:
             return subprocess.Popen([str(faceoff / "Faceoff.exe")], cwd=faceoff, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -257,10 +311,18 @@ def start(faceoff: Path, game: Path, patch: Path | None) -> subprocess.Popen:
         if log.is_file():
             os.replace(log, faceoff / "play_log_previous.txt")
         command = [str(faceoff / "kyty_emulator"), "--game", str(game), "--screen-width", width, "--screen-height", height]
+        more.pop("CROSSCREASE_ONLINE_CONFIG", None)
+        env = {k: v for k, v in os.environ.items() if k != "CROSSCREASE_ONLINE_CONFIG"} | more
+        if online:
+            secret, options = _sign_in(faceoff, game)
+            env["CROSSCREASE_ONLINE_CONFIG"] = secret
+            command = ["/bin/sh", "-c", UNTIL_THE_END, "sh", secret, *command, *options]
         with open(log, "wb") as out, open(faceoff / "play_log_errors.txt", "wb") as err:
-            return subprocess.Popen(command + (["--game-patch", str(patch)] if patch else []), cwd=faceoff, env={**os.environ, **more},
+            return subprocess.Popen(command + (["--game-patch", str(patch)] if patch else []), cwd=faceoff, env=env,
                                     stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
     except OSError as e:
+        if secret:
+            Path(secret).unlink(missing_ok=True)
         raise Problem(f"Faceoff does not start: {e.strerror or e}") from e
 
 

@@ -992,7 +992,7 @@ class ShotRunner(QObject):
 
         def ask():
             """The question before an offline start; on Windows by pressing START with an online ID in the folder. Nothing is started."""
-            pr._go, FO.start = lambda: went.append("presets"), lambda *a: went.append(a[2])
+            pr._go, FO.start = lambda without=False: went.append("online" if without else "presets"), lambda *a: went.append(a[2])
             if not FO.WINDOWS:
                 pr._state = "ask"
                 pr.changed.emit()
@@ -1063,7 +1063,7 @@ class ShotRunner(QObject):
                 (".vbz", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".vby", lambda: want("Esc closes the question", (pr._state, w.property("page")), ("", "presets"))), (".vbx", lambda: ask()),
                 (".vbb", lambda: click("askCancel")), (".vbc", lambda: want("cancel the question", (pr._state, pr.info["canStart"], went), ("", True, []))),
                 (".vbd", lambda: ask()), (".vbe", lambda: click("askOffline")), (".vbf", lambda: want("play offline", (pr._state, went), ("", ["presets"]))),
-                (".vbg", lambda: ask()), (".vbh", lambda: click("askOnline")), (".vbi", lambda: want("Faceoff without presets", (pr._state, went), ("", ["presets", None]))),
+                (".vbg", lambda: ask()), (".vbh", lambda: click("askOnline")), (".vbi", lambda: want("Faceoff without presets", (pr._state, went), ("", ["presets", None if FO.WINDOWS else "online"]))),
                 (".vbj", lambda: answered()), ("presets-online-now", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())), (".vbk", lambda: (setattr(pr, "_start_error", ""), pr.changed.emit())),
                 (".vc", lambda: pr.chooseFaceoff(str(self.out))), ("presets-no-faceoff", lambda: want("wrong folder", (pr.info["error"], pr.info["canStart"]), ("NO FACEOFF IN THIS FOLDER", True))), (".vd", lambda: pr.chooseFaceoff(str(fo))),
                 ("presets-running", lambda: running(True, ["Presets: Bouncy puck", "Music Manager"])),
