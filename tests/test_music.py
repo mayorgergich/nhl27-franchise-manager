@@ -124,8 +124,8 @@ class Engine(unittest.TestCase):
 
     def test_lines_are_set_and_saved(self):
         v = self.link.ask("view")
-        self.assertEqual([g["name"] for g in v["groups"]], ["Introductions", "Play", "Penalties", "Goals", "Breaks and end", "Menus and more"])
-        self.assertEqual((v["connected"], v["used"], v["error"], v["took_over"], sum(len(g["lines"]) for g in v["groups"])), (False, False, "", False, 37))
+        self.assertEqual([g["name"] for g in v["groups"]], ["Introductions", "Play", "Penalties", "Goals for", "Goals against", "Breaks and end", "Menus and more"])
+        self.assertEqual((v["connected"], v["used"], v["error"], v["took_over"], sum(len(g["lines"]) for g in v["groups"])), (False, False, "", False, 41))
         self.assertEqual(self.link.ask("patch", root=str(self.d))["path"], "")                     # nothing of one's own: the game stays as it is
         self.link.ask("set", key="organ", source="silent")
         self.link.ask("set", key="stoppage", source="player", share=.5, volume=1.2)
@@ -199,7 +199,7 @@ class Engine(unittest.TestCase):
         ask("set", key=me, source="song", path=str(self.d / "horn.wav"), start=3)
         ask("set", key="win:vancouver", source="silent")
         p = ask("page", team="vancouver")
-        self.assertEqual(([(m["name"], m["source"], m["start"]) for m in p["men"]], p["own"], sum(len(g["lines"]) for g in p["team"]), len(p["groups"])), ([("Alex Example", "song", 3)], {"vancouver": 1}, 26, 6))
+        self.assertEqual(([(m["name"], m["source"], m["start"]) for m in p["men"]], p["own"], sum(len(g["lines"]) for g in p["team"]), len(p["groups"])), ([("Alex Example", "song", 3)], {"vancouver": 1}, 30, 7))
         for bad in ("player-goal", "player-goal:Alex", "player-goal:Alex: Example"):
             with self.assertRaises(ML.Problem):
                 ask("set", key=bad, source="silent")

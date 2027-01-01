@@ -47,13 +47,18 @@ MOMENTS = [
     ("goal-lead", "Go-ahead goal", ("goal-home",), "The home team's goal that puts it in front, also the first of the game"),
     ("goal-power-play", "Power-play goal", ("goal-home",), "The home team's goal with more players on the ice"),
     ("goal-short-handed", "Short-handed goal", ("goal-home",), "The home team's goal with fewer players on the ice"),
+    ("goal-away-overtime", "Lost in overtime", ("goal-away",), "The visitors' goal in overtime"),
+    ("goal-away-tying", "They tie it", ("goal-away",), "The visitors' goal that ties the game"),
+    ("goal-away-lead", "They take the lead", ("goal-away",), "The visitors' goal that puts them in front, also the first of the game"),
+    ("goal-away-power-play", "Their power-play goal", ("goal-away",), "The visitors' goal with more players on the ice"),
 ]
 LINE_OF = {m[0]: m[2] for m in MOMENTS}         # moment -> the lines it is a part of
 # How the window shows them: a page for each part of the evening
 GROUPS = {"Introductions": ["broadcast", "team-intro", "anthem"],
           "Play": ["stoppage", "hype", "organ", "empty-net", "last-minutes", "overtime", "shootout", "fight", "x-factor"],
           "Penalties": ["penalty-home", "penalty-away", "power-play", "penalty-kill"],
-          "Goals": ["goal-horn", "goal-home", "goal-tying", "goal-lead", "goal-power-play", "goal-short-handed", "goal-overtime", "my-goal", "goal-away"],
+          "Goals for": ["goal-horn", "goal-home", "goal-tying", "goal-lead", "goal-power-play", "goal-short-handed", "goal-overtime", "my-goal"],
+          "Goals against": ["goal-away", "goal-away-tying", "goal-away-lead", "goal-away-power-play", "goal-away-overtime"],
           "Breaks and end": ["intermission", "highlights", "win", "loss", "cup-win"],
           "Menus and more": ["menu", "menu-theme", "bap-menu", "bap-scenes", "custom", "festival", "hut"]}
 HINTS = {"stoppage": "Between whistles, while the puck is not in play", "intermission": "Many intermissions use the songs of Whistles", "team-intro": "From the opening tune until the puck is dropped", "broadcast": "TV music. The opening tune has the song of Team intro, unless this line is set", **{m[0]: m[3] for m in MOMENTS},

@@ -183,9 +183,9 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
 <!-- /pictures -->
 
 - **SOUNDTRACK:** click a line, then choose **MY PLAYER** (the music player or browser that is open), **FILE**, **FOLDER**, **SILENCE** or **GAME**.
-  Goals, horns and other short moments take files only. The lines stand on six tabs, from the introductions to the menus.
+  Goals, horns and other short moments take files only. The lines stand on seven tabs, from the introductions to the menus.
 - **Moments within a line:** whistles in a home power play, on the penalty kill, in the last two minutes, in overtime, with a goalie pulled or
-  after a fight, and goals that tie the game, take the lead, or come on the power play, short-handed or in overtime. What you don't set plays as the line above it.
+  after a fight, and goals that tie the game, take the lead, or come on the power play, short-handed or in overtime; the same for goals against. What you don't set plays as the line above it.
 - **FADE IN** and **FADE OUT:** a song ends softly before the puck is dropped, and nothing plays while the puck is in play. **UNDER THE HORN:** how
   loud the intro song stays while the arena's horn sounds.
 - **TEAMS:** other music in one team's arena, for every team of the game. What you don't set there is **DEFAULT**: it plays as in SOUNDTRACK.

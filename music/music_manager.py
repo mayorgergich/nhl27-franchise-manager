@@ -1154,6 +1154,9 @@ class Manager:
         if not f or not f.get("score"):
             return False
         d = self.in_play; us, them = f["score"]             # a goal: the players on the ice when it was scored
+        if moment.startswith("goal-away-"):
+            us, them, moment = them, us, moment.replace("away-", "")
+            d = {**d, "Team_OnPowerPlay": both("Team_OnPowerPlay", d)[::-1]}
         if moment == "goal-overtime":
             return bool(d.get("Game_OTGame") or n.get("Game_OTGame"))
         if moment == "goal-tying":
