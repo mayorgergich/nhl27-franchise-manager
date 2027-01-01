@@ -11,6 +11,7 @@ import unittest
 import zipfile
 import zlib
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -129,6 +130,34 @@ class Files(unittest.TestCase):
             for bad in (d, d / "in", Path(t)):
                 with self.assertRaises(F.FolderError):
                     F.make(d, bad, swf())
+
+
+class Remove(unittest.TestCase):
+    def test_a_file_in_use(self):
+        """Windows does not delete a file that is open: the folder still goes as a whole, and the rest the next time."""
+        with tempfile.TemporaryDirectory() as t:
+            f, unlink = Path(t) / "game", Path.unlink
+
+            def fill(text):
+                (f / "Data").mkdir(parents=True)
+                for n in ("a", "Data/b", F.MARK):
+                    (f / n).write_text(text)
+            fill("1")
+            with mock.patch.object(Path, "unlink", lambda p, *a, **k: (_ for _ in ()).throw(PermissionError("in use")) if p.name == "a" else unlink(p, *a, **k)):
+                F.remove(f)
+                self.assertFalse(f.exists())
+                fill("2")                                   # the next one has its place at once
+                F.remove(f)
+                self.assertFalse(f.exists())
+                self.assertEqual(len(list(Path(t).iterdir())), 2)
+                self.assertTrue(all((p / F.MARK).is_file() for p in Path(t).iterdir()))
+            (Path(t) / "game.old9").mkdir()                 # not made by this app
+            F.remove(f)
+            self.assertEqual([p.name for p in Path(t).iterdir()], ["game.old9"])
+            fill("3")
+            with mock.patch.object(Path, "rename", side_effect=PermissionError("in use")), self.assertRaises(F.FolderError):
+                F.remove(f)
+            self.assertEqual((f / "a").read_text(), "3")    # nothing lost
 
 
 @unittest.skipUnless(GAME and (Path(GAME) / "Patch/Ps5").is_dir(), "set NHL27FM_TEST_GAME to an unpacked game folder")
