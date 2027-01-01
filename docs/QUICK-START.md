@@ -24,8 +24,8 @@ Click the name next to **NHL27** at the top left to switch between Franchise, Be
 1. **Choose the game folder**, the one that holds the folders `Data` and `Patch`. A packed game (with a file `ampr_zstd.index`) works
    too, from NHL 27 Manager 0.8.1 and Music Manager 0.3.4 on.
 2. Click **My player everywhere** to hear your music player in the whole game, or choose for each line.
-3. For your own files and goal horns, install FFmpeg first. Windows: open PowerShell and type `winget install Gyan.FFmpeg`.
-   Linux: install the package `ffmpeg`.
+3. Your own files and goal horns need FFmpeg. When it is missing, Music Manager 0.3.5 and newer show a button: on Windows **Install FFmpeg**
+   installs it, on Linux it copies the command for your system.
 
 ## 3. Start the game
 
