@@ -1140,6 +1140,8 @@ class Manager:
         n, f = self.now, self.facts
         if not n or n.get("Game_Clock") is None:
             return False
+        if n.get("Game_IsGameOver") and not moment.startswith("goal-"):
+            return False
         both = lambda name, d=n: [x or 0 for x in d.get(name) or (0, 0)]
         if moment == "shootout":
             return bool(n.get("Game_SOGame") or n.get("Game_IsPenaltyShot"))
