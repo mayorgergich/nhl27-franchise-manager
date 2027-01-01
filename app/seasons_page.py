@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import datetime
 
+import re
+
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from nhl27core import frontoffice as FO
@@ -290,7 +292,7 @@ class SeasonsBoard(QObject):
                     "now": self._club(now) if now is not None else None, "ovr": ov, "age": r["age"] if r["age"] is not None else "",
                     "n": r["ovr"]}
         rows = [row(p) for p in cl[y]]
-        best = sorted(rows, key=lambda r: (-r["n"] if r["ovr"].isdigit() else 0, r["pick"]))[:BEST_NOW]
+        best = sorted(rows, key=lambda r: (-int(re.match(r"\d*", r["ovr"])[0] or 0), r["pick"]))[:BEST_NOW]
         return {"years": len(years), "label": str(y), "prev": i > 0, "next": i < len(years) - 1, "count": len(rows),
                 "first": [r for r in rows if r["round"] == 1], "best": best, "mine": [r for r in rows if r["mine"]]}
 

@@ -44,7 +44,7 @@ Item {
         Rectangle { x: 0; y: 0; width: 4; height: parent.height; radius: 2; visible: !!bx.c.weak; color: "#FF5A5A" }
         Rectangle { visible: bx.changed; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 6
                     width: newT.implicitWidth + 12; height: 20; radius: 3; color: "#3DDC5A"
-                    Text { id: newT; anchors.centerIn: parent; text: "NEW"; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 13 } }
+                    Text { id: newT; anchors.centerIn: parent; text: "NEW"; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 14 } }
         Txt { x: 12; y: 8; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
               text: bx.c.short || ""; font.pixelSize: 26; color: bx.c.rec >= 0 ? "white" : "#80FFFFFF" }
         Row {
@@ -64,10 +64,10 @@ Item {
         Small { x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 8; width: (parent.width - 24) * (bx.moved ? 0.55 : 1); elide: Text.ElideRight
                 visible: bx.c.rec >= 0
                 text: bx.c.weak ? "WEAKEST · " + bx.c.weakWhy : "CHEM +" + (bx.c.share || 0)
-                color: bx.c.weak ? "#FF8A8A" : "#B9B9C0"; font.pixelSize: 13 }
+                color: bx.c.weak ? "#FF8A8A" : "#B9B9C0"; font.pixelSize: 14 }
         Small { anchors.right: parent.right; anchors.rightMargin: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 8
                 width: (parent.width - 24) * 0.43; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; visible: bx.moved
-                text: (lp.i.altLabel || "AUTO") + ": " + (bx.c.auto || ""); color: App.header.accent; font.pixelSize: 13 }
+                text: (lp.i.altLabel || "AUTO") + ": " + (bx.c.auto || ""); color: App.header.accent; font.pixelSize: 14 }
         MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; enabled: bx.c.rec >= 0
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: Lines.openPlayer(bx.c.rec) }
     }
@@ -128,7 +128,7 @@ Item {
                             Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 18; color: "#3DDC5A"
                                   visible: lp.bestReady && ur.modelData.gain > 0; text: lp.signed(ur.modelData.gain) }
                             Small { width: parent.width; horizontalAlignment: Text.AlignHCenter; visible: !!ur.modelData.capped
-                                    text: "CAPPED 99"; color: "#FFB547"; font.pixelSize: 13 }
+                                    text: "CAPPED 99"; color: "#FFB547"; font.pixelSize: 14 }
                         }
                         Rectangle {
                             x: 124; anchors.verticalCenter: parent.verticalCenter; width: 28; height: Math.min(parent.height, luP.boxH) - 20
@@ -146,7 +146,7 @@ Item {
     Panel {
         id: mvP
         visible: lp.i.tab === "lines" || lp.i.tab === undefined
-        x: 1296; y: 200; width: 600; height: 760 + lp.ex
+        x: 1296; y: 200; width: 590; height: 760 + lp.ex
         Row { x: 24; y: 22; spacing: 10
               Hdr { text: lp.best ? "BEST LINES" : "BEST SINGLE CHANGES" }
               Tag { anchors.verticalCenter: parent.verticalCenter; text: lp.i.mine ? "FIT HINT" : "CPU CLUB: SIM BOOST"; tint: "#B9B9C0"
@@ -226,7 +226,7 @@ Item {
             Column { Small { text: (scP.sc.skaters || 0) + " SKATERS ON LINES" } Txt { text: scP.sc.counts || ""; font.pixelSize: 20 } }
         }
         Row { x: 24; y: 140; spacing: 10
-              Hdr { text: "COACHING-STYLE TALK · A LOTTERY"; font.pixelSize: 15 }
+              Hdr { text: "COACHING-STYLE TALK · A LOTTERY" }
               Info { anchors.verticalCenter: parent.verticalCenter
                      tip: "The talk lands on a random style id inside the group's range. Expected = the roster mean over that lottery. NHL coach cards (201-232) can't be re-reached; players who bought in lose that fit. Which menu button is which range isn't confirmed yet." } }
         readonly property var gx: [24, 190, 290, 410, 530, 650]
@@ -249,7 +249,7 @@ Item {
                 }
             }
         }
-        Hdr { x: 24; y: 372; text: "BEST SINGLE STYLE IDS"; font.pixelSize: 15 }
+        Hdr { x: 24; y: 372; text: "BEST SINGLE STYLE IDS" }
         readonly property var tx: [24, 120, 290, 410]
         Repeater { model: ["ID", "GROUP", "MEAN", "GOOD / OKAY / POOR"]
                    Small { required property string modelData; required property int index; x: scP.tx[index]; y: 402; text: modelData; color: App.header.accent } }
@@ -297,7 +297,7 @@ Item {
                 }
             }
         }
-        Hdr { x: 24; y: 400; text: "HEAD COACHES BY FIT TO YOUR ROSTER"; font.pixelSize: 15 }
+        Hdr { x: 24; y: 400; text: "HEAD COACHES BY FIT TO YOUR ROSTER" }
         readonly property var hx: [24, 300, 380, 560]
         Repeater { model: ["COACH", "CLUB", "STYLE", "MEAN"]
                    Small { required property string modelData; required property int index; x: idP.hx[index]; y: 430; text: modelData; color: App.header.accent } }
@@ -354,7 +354,7 @@ Item {
                             Txt { x: 0; y: 0; text: modelData.v; font.pixelSize: 20; color: modelData.v === 5 ? "#B9B9C0" : "white" }
                             Rectangle { x: 26; y: 10; width: 150; height: 4; color: "#30FFFFFF"
                                         Rectangle { width: parent.width * modelData.v / 10; height: 4; color: App.header.accent } }
-                            Small { x: 0; y: 30; width: 186; elide: Text.ElideRight; text: modelData.effect; font.pixelSize: 12
+                            Small { x: 0; y: 30; width: 186; elide: Text.ElideRight; text: modelData.effect; font.pixelSize: 14
                                     color: modelData.v === 5 ? "#B9B9C0" : "#E2E2E8" }
                         }
                     }
@@ -383,7 +383,7 @@ Item {
                         required property var modelData
                         width: tcol.width; spacing: 4
                         Row { spacing: 8
-                              Small { text: modelData.label; color: App.header.accent; font.pixelSize: 13 }
+                              Small { text: modelData.label; color: App.header.accent; font.pixelSize: 14 }
                               Tag { visible: !!modelData.outside; text: "OUTSIDE PLAYBOOK"; tint: "#FFB547"; tip: "The club's stored option isn't in its playbook's menu." } }
                         Flow {
                             width: tcol.width; spacing: 6
@@ -405,7 +405,7 @@ Item {
                     required property var modelData
                     spacing: 4
                     Image { width: 190; height: 160; fillMode: Image.PreserveAspectFit; source: modelData.svg ? "strategy/" + modelData.svg : ""; smooth: true }
-                    Small { width: 190; elide: Text.ElideRight; text: modelData.label; font.pixelSize: 11 }
+                    Small { width: 190; elide: Text.ElideRight; text: modelData.label; font.pixelSize: 14 }
                 }
             }
         }

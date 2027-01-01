@@ -35,12 +35,12 @@ Item {
         // column heads
         Item {
             x: 0; y: 62; width: parent.width; height: 20
-            Small { x: coP.cx[0]; text: "ROLE"; font.pixelSize: 12 }
-            Small { x: coP.cx[1]; text: "COACH"; font.pixelSize: 12 }
+            Small { x: coP.cx[0]; text: "ROLE"; font.pixelSize: 14 }
+            Small { x: coP.cx[1]; text: "COACH"; font.pixelSize: 14 }
             Repeater {
                 model: ["OFF", "DEF", "PP", "PK", "TCH", "INF"]
                 Small { required property string modelData; required property int index
-                        x: coP.cx[2] + index * 104; text: modelData; font.pixelSize: 12 }
+                        x: coP.cx[2] + index * 104; text: modelData; font.pixelSize: 14 }
             }
         }
         // ---- staff rows
@@ -58,7 +58,7 @@ Item {
                     Column {
                         x: coP.cx[1]; anchors.verticalCenter: parent.verticalCenter; width: 300
                         Txt { width: 300; elide: Text.ElideRight; text: cr.modelData.name; font.pixelSize: 21; font.weight: Font.ExtraBold }
-                        Small { width: 300; elide: Text.ElideRight; font.pixelSize: 13
+                        Small { width: 300; elide: Text.ElideRight; font.pixelSize: 14
                                 text: (cr.modelData.cat ? "DEVELOPS " + cr.modelData.cat : "")
                                       + (cr.modelData.up ? "  ·  ▲ " + cr.modelData.up : "") + (cr.modelData.down ? "  ·  ▼ " + cr.modelData.down : "") }
                     }
@@ -70,7 +70,7 @@ Item {
                             x: coP.cx[2] + index * 104; width: 92; height: 64
                             Txt { y: 8; text: modelData.level; font.pixelSize: 26; font.weight: Font.ExtraBold
                                   color: modelData.level >= 9 ? "#3DDC5A" : modelData.level <= 3 ? "#FF5A5A" : "white" }
-                            Small { x: 34; y: 16; text: modelData.max ? "MAX" : "−" + modelData.toNext; font.pixelSize: 12 }
+                            Small { x: 34; y: 16; text: modelData.max ? "MAX" : "−" + modelData.toNext; font.pixelSize: 14 }
                             Rectangle { y: 46; width: 88; height: 4; radius: 2; color: "#30FFFFFF"
                                 Rectangle { width: parent.width * modelData.pct / 100; height: 4; radius: 2; color: App.header.accent } }
                         }
@@ -117,7 +117,7 @@ Item {
             Rectangle { width: parent.width; height: 1; color: "#30FFFFFF" }
             Row {
                 y: 14; spacing: 12
-                Hdr { text: "END-OF-PLAYOFFS XP"; font.pixelSize: 13 }
+                Hdr { text: "END-OF-PLAYOFFS XP"; sub: true }
                 Tag { text: "SCORE " + (sp.i.rankTerms > 0 ? "+" : "") + (sp.i.rankTerms || 0) + " + PLAYOFF BONUS"; tint: "#B9B9C0"
                       tip: "THE STAFF SCORE: FOUR LEAGUE RANKS (GOALS FOR / AGAINST, POWER-PLAY GOALS FOR / AGAINST) PLUS THE PLAYOFF ROUND" }
             }
@@ -139,7 +139,7 @@ Item {
             Row {             // heads of the XP-change columns
                 x: 520; y: 26; spacing: 0
                 Repeater { model: ["OFF", "DEF", "PP", "PK", "TCH", "INF"]
-                           Small { required property string modelData; width: 64; text: modelData; font.pixelSize: 11 } }
+                           Small { required property string modelData; width: 64; text: modelData; font.pixelSize: 14 } }
             }
             Column {          // XP change per case and coach (six attributes)
                 x: 440; y: 44; spacing: 6
@@ -152,7 +152,7 @@ Item {
                         Row {
                             spacing: 10; height: 22
                             Txt { text: cs.modelData.name; font.pixelSize: 16; font.weight: Font.ExtraBold }
-                            Small { text: "SCORE " + cs.modelData.score; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                            Small { text: "SCORE " + cs.modelData.score; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
                             Tag { visible: cs.modelData.unverified; text: "UNVERIFIED"; tint: "#B9B9C0"; tip: "THE CUP BONUS IS NOT PINNED YET" }
                         }
                         Repeater {
@@ -160,7 +160,7 @@ Item {
                             Row {
                                 required property var modelData
                                 spacing: 0; height: 17
-                                Small { width: 80; text: modelData.who; font.pixelSize: 12 }
+                                Small { width: 80; text: modelData.who; font.pixelSize: 14 }
                                 Repeater {
                                     model: modelData.deltas
                                     Txt { required property string modelData; width: 64; text: modelData; font.pixelSize: 14
@@ -187,11 +187,11 @@ Item {
         }
         Item {
             x: 24; y: 84; width: 622; height: 20
-            Small { text: "PLAYER"; font.pixelSize: 12 }
-            Small { x: 250; text: "AGE"; font.pixelSize: 12 }
-            Small { x: 300; text: "LABEL"; font.pixelSize: 12 }
-            Small { x: 480; text: "▲ RAISE"; font.pixelSize: 12 }
-            Small { x: 560; text: "▼ DROP"; font.pixelSize: 12 }
+            Small { text: "PLAYER"; font.pixelSize: 14 }
+            Small { x: 250; text: "AGE"; font.pixelSize: 14 }
+            Small { x: 300; text: "LABEL"; font.pixelSize: 14 }
+            Small { x: 480; text: "▲ RAISE"; font.pixelSize: 14 }
+            Small { x: 560; text: "▼ DROP"; font.pixelSize: 14 }
         }
         Txt { x: 24; y: 112; visible: !sp.s.anyChance; text: "NO NUDGE CHANCES FOR THIS COACH"; color: "#B9B9C0"; font.pixelSize: 19 }
         Column {
@@ -222,7 +222,7 @@ Item {
             Rectangle { width: parent.width; height: 1; color: "#30FFFFFF" }
             Row {
                 y: 14; spacing: 12
-                Hdr { text: "HOT SEAT"; font.pixelSize: 13 }
+                Hdr { text: "HOT SEAT"; sub: true }
                 Tag { text: "KEEP CHANCE BY SCORE"; tint: "#B9B9C0"; tip: "THE SEASON SCORE ITSELF IS NOT IN THE SAVE YET; FIRINGS ARE RARE" }
             }
             Row {
@@ -232,7 +232,7 @@ Item {
                     Column {
                         required property var modelData
                         width: 100
-                        Small { text: "SCORE " + modelData.score; font.pixelSize: 12 }
+                        Small { text: "SCORE " + modelData.score; font.pixelSize: 14 }
                         Txt { text: modelData.keep + " %"; font.pixelSize: 22
                               color: modelData.keep >= 100 ? "#3DDC5A" : modelData.keep <= 0 ? "#FF5A5A" : "#FFB547" }
                     }

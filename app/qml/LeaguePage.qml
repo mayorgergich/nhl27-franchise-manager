@@ -37,15 +37,15 @@ Item {
                 Chip { text: "AHL"; primary: lg.i.league === "ahl"; height: 32; fontSize: 15; onClicked: League.setLeague("ahl") }
             }
             Item {
-                x: 24; y: 58; width: 842; height: 16
-                Small { x: 330; text: "GP"; font.pixelSize: 12 }
-                Small { x: 380; text: "W"; font.pixelSize: 12 }
-                Small { x: 430; text: "L"; font.pixelSize: 12 }
-                Small { x: 480; text: "OTL"; font.pixelSize: 12 }
-                Small { x: 535; text: "PTS"; font.pixelSize: 12 }
-                Small { x: 595; text: "P%"; font.pixelSize: 12 }
-                Small { x: 660; text: "RW"; font.pixelSize: 12 }
-                Small { x: 715; text: "DIFF"; font.pixelSize: 12 }
+                x: 24; y: 54; width: 842; height: 18
+                Small { x: 330; text: "GP"; font.pixelSize: 15 }
+                Small { x: 380; text: "W"; font.pixelSize: 15 }
+                Small { x: 430; text: "L"; font.pixelSize: 15 }
+                Small { x: 480; text: "OTL"; font.pixelSize: 15 }
+                Small { x: 535; text: "PTS"; font.pixelSize: 15 }
+                Small { x: 595; text: "P%"; font.pixelSize: 15 }
+                Small { x: 660; text: "RW"; font.pixelSize: 15 }
+                Small { x: 715; text: "DIFF"; font.pixelSize: 15 }
             }
             ListView {
                 x: 0; y: 80; width: cp.width; height: cp.height - 90; clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -53,29 +53,29 @@ Item {
                 delegate: Item {
                     id: sr
                     required property var modelData
-                    width: cp.width; height: sr.modelData.kind === "cut" ? 8 : (sr.modelData.kind === "hdr" ? 32 : 28)
+                    width: cp.width; height: sr.modelData.kind === "cut" ? 8 : (sr.modelData.kind === "hdr" ? 34 : 34)
                     Rectangle { visible: sr.modelData.kind === "cut"; x: 24; y: 3; width: 842; height: 2; color: App.header.accent }
                     Small { visible: sr.modelData.kind === "hdr"; x: 24; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
-                            text: sr.modelData.name || ""; font.pixelSize: 13; color: App.header.accent }
+                            text: sr.modelData.name || ""; font.pixelSize: 16; color: App.header.accent }
                     Item {
                         visible: sr.modelData.kind === "club"; anchors.fill: parent
                         readonly property bool open: League.info.league === "nhl"        // an NHL club opens its team page
                         Rectangle { anchors.fill: parent; color: srm.containsMouse || sr.modelData.mine ? "#1AFFFFFF" : "transparent" }
                         MouseArea { id: srm; anchors.fill: parent; hoverEnabled: true; enabled: parent.open; cursorShape: Qt.PointingHandCursor
                                     onClicked: { Team.select(sr.modelData.row); win.go("team") } }
-                        Logo { x: 24; anchors.verticalCenter: parent.verticalCenter; size: 22; letters: false; source: sr.modelData.logo || "" }
-                        Txt { x: 54; anchors.verticalCenter: parent.verticalCenter; width: 262; elide: Text.ElideRight
-                              text: sr.modelData.name || ""; font.pixelSize: 16; font.weight: sr.modelData.mine ? Font.ExtraBold : Font.DemiBold
+                        Logo { x: 24; anchors.verticalCenter: parent.verticalCenter; size: 28; letters: false; source: sr.modelData.logo || "" }
+                        Txt { x: 62; anchors.verticalCenter: parent.verticalCenter; width: 278; elide: Text.ElideRight
+                              text: sr.modelData.name || ""; font.pixelSize: 19; font.weight: sr.modelData.mine ? Font.ExtraBold : Font.DemiBold
                               color: sr.modelData.mine ? App.header.accent : "white" }
-                        Txt { x: 354; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.gp ?? ""; font.pixelSize: 15 }
-                        Txt { x: 404; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.w ?? ""; font.pixelSize: 15 }
-                        Txt { x: 454; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.l ?? ""; font.pixelSize: 15 }
-                        Txt { x: 504; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.otl ?? ""; font.pixelSize: 15 }
-                        Txt { x: 559; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.pts ?? ""; font.pixelSize: 16; font.weight: Font.ExtraBold }
-                        Txt { x: 619; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.pct || ""; font.pixelSize: 15; color: "#B9B9C0" }
-                        Txt { x: 684; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.rw ?? ""; font.pixelSize: 15; color: "#B9B9C0" }
-                        Txt { x: 739; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.diff || ""; font.pixelSize: 15 }
-                        Small { x: 800; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.tag || ""; font.pixelSize: 13 }
+                        Txt { x: 354; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.gp ?? ""; font.pixelSize: 19 }
+                        Txt { x: 404; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.w ?? ""; font.pixelSize: 19 }
+                        Txt { x: 454; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.l ?? ""; font.pixelSize: 19 }
+                        Txt { x: 504; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.otl ?? ""; font.pixelSize: 19 }
+                        Txt { x: 559; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.pts ?? ""; font.pixelSize: 20; font.weight: Font.ExtraBold }
+                        Txt { x: 619; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.pct || ""; font.pixelSize: 19; color: "#B9B9C0" }
+                        Txt { x: 684; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.rw ?? ""; font.pixelSize: 19; color: "#B9B9C0" }
+                        Txt { x: 739; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.diff || ""; font.pixelSize: 19 }
+                        Small { x: 800; anchors.verticalCenter: parent.verticalCenter; text: sr.modelData.tag || ""; font.pixelSize: 15 }
                     }
                 }
             }
@@ -102,13 +102,13 @@ Item {
                             id: lr
                             required property var modelData
                             width: 546; height: 32
-                            Small { anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.rank; font.pixelSize: 14 }
+                            Small { anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.rank; font.pixelSize: 16 }
                             Txt { x: 34; anchors.verticalCenter: parent.verticalCenter; width: 340; elide: Text.ElideRight
-                                  text: lr.modelData.name; font.pixelSize: 17; font.weight: Font.DemiBold
+                                  text: lr.modelData.name; font.pixelSize: 20; font.weight: Font.DemiBold
                                   color: lr.modelData.mine ? App.header.accent : "white" }
-                            Txt { x: 390; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.club; font.pixelSize: 15; color: "#B9B9C0" }
+                            Txt { x: 390; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.club; font.pixelSize: 17; color: "#B9B9C0" }
                             Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.value
-                                  font.pixelSize: 19; font.weight: Font.ExtraBold }
+                                  font.pixelSize: 22; font.weight: Font.ExtraBold }
                         }
                     }
                 }
@@ -136,16 +136,16 @@ Item {
             delegate: Item {
                 id: xr
                 required property var modelData
-                width: tp.width; height: 30
-                Small { x: 24; anchors.verticalCenter: parent.verticalCenter; text: xr.modelData.date; font.pixelSize: 14 }
-                Txt { x: 110; anchors.verticalCenter: parent.verticalCenter; width: 140; elide: Text.ElideRight; text: xr.modelData.type
-                      font.pixelSize: 15; color: "#B9B9C0" }
-                Txt { x: 260; anchors.verticalCenter: parent.verticalCenter; text: xr.modelData.club; font.pixelSize: 15
+                width: tp.width; height: 36
+                Small { x: 24; anchors.verticalCenter: parent.verticalCenter; text: xr.modelData.date; font.pixelSize: 17 }
+                Txt { x: 110; anchors.verticalCenter: parent.verticalCenter; width: 210; elide: Text.ElideRight; text: xr.modelData.type
+                      font.pixelSize: 18; color: "#B9B9C0" }
+                Txt { x: 340; anchors.verticalCenter: parent.verticalCenter; text: xr.modelData.club; font.pixelSize: 18
                       color: xr.modelData.mine ? App.header.accent : "#B9B9C0"; font.weight: Font.DemiBold }
-                Txt { x: 330; anchors.verticalCenter: parent.verticalCenter; width: 380; elide: Text.ElideRight; text: xr.modelData.player
-                      font.pixelSize: 16; font.weight: Font.DemiBold; color: xr.modelData.mine ? App.header.accent : "white" }
-                Txt { x: 730; anchors.verticalCenter: parent.verticalCenter; width: 430; elide: Text.ElideRight; text: xr.modelData.detail
-                      font.pixelSize: 14; color: "#B9B9C0" }
+                Txt { x: 420; anchors.verticalCenter: parent.verticalCenter; width: 380; elide: Text.ElideRight; text: xr.modelData.player
+                      font.pixelSize: 19; font.weight: Font.DemiBold; color: xr.modelData.mine ? App.header.accent : "white" }
+                Txt { x: 830; anchors.verticalCenter: parent.verticalCenter; width: 330; elide: Text.ElideRight; text: xr.modelData.detail
+                      font.pixelSize: 17; color: "#B9B9C0" }
             }
         }
     }
@@ -164,9 +164,9 @@ Item {
                 Column {
                     id: trc
                     x: 24; width: 542; spacing: 2
-                    Small { text: tr.modelData.date; font.pixelSize: 13; color: tr.modelData.mine ? App.header.accent : "#B9B9C0" }
-                    Txt { width: 542; elide: Text.ElideRight; text: tr.modelData.a; font.pixelSize: 15 }
-                    Txt { width: 542; elide: Text.ElideRight; text: tr.modelData.b; font.pixelSize: 15 }
+                    Small { text: tr.modelData.date; font.pixelSize: 16; color: tr.modelData.mine ? App.header.accent : "#B9B9C0" }
+                    Txt { width: 542; elide: Text.ElideRight; text: tr.modelData.a; font.pixelSize: 18 }
+                    Txt { width: 542; elide: Text.ElideRight; text: tr.modelData.b; font.pixelSize: 18 }
                 }
             }
         }
@@ -184,14 +184,14 @@ Item {
             Chip { text: "MY ORGANISATION"; primary: lg.i.inj === "mine"; height: 32; fontSize: 15; onClicked: League.setInj("mine") }
         }
         Item {
-            x: 24; y: 64; width: 1740; height: 16
-            Small { text: "CLUB"; font.pixelSize: 12 }
-            Small { x: 80; text: "PLAYER"; font.pixelSize: 12 }
-            Small { x: 460; text: "POS"; font.pixelSize: 12 }
-            Small { x: 520; text: "INJURY"; font.pixelSize: 12 }
-            Small { x: 820; text: "SEVERITY"; font.pixelSize: 12 }
-            Small { x: 960; text: "DAYS LEFT"; font.pixelSize: 12 }
-            Small { x: 1070; text: "BACK"; font.pixelSize: 12 }
+            x: 24; y: 60; width: 1740; height: 18
+            Small { text: "CLUB"; font.pixelSize: 15 }
+            Small { x: 80; text: "PLAYER"; font.pixelSize: 15 }
+            Small { x: 460; text: "POS"; font.pixelSize: 15 }
+            Small { x: 520; text: "INJURY"; font.pixelSize: 15 }
+            Small { x: 820; text: "SEVERITY"; font.pixelSize: 15 }
+            Small { x: 960; text: "DAYS LEFT"; font.pixelSize: 15 }
+            Small { x: 1070; text: "BACK"; font.pixelSize: 15 }
         }
         ListView {
             x: 0; y: 86; width: ip.width; height: ip.height - 96; clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -199,16 +199,16 @@ Item {
             delegate: Item {
                 id: jr
                 required property var modelData
-                width: ip.width; height: 30
-                Txt { x: 24; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.club; font.pixelSize: 15
+                width: ip.width; height: 38
+                Txt { x: 24; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.club; font.pixelSize: 18
                       color: jr.modelData.mine ? App.header.accent : "#B9B9C0"; font.weight: Font.DemiBold }
                 Txt { x: 104; anchors.verticalCenter: parent.verticalCenter; width: 360; elide: Text.ElideRight; text: jr.modelData.name
-                      font.pixelSize: 16; font.weight: Font.DemiBold; color: jr.modelData.mine ? App.header.accent : "white" }
-                Txt { x: 484; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.pos; font.pixelSize: 15; color: "#B9B9C0" }
-                Txt { x: 544; anchors.verticalCenter: parent.verticalCenter; width: 280; elide: Text.ElideRight; text: jr.modelData.type; font.pixelSize: 15 }
-                Txt { x: 844; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.severity; font.pixelSize: 15; color: "#B9B9C0" }
-                Txt { x: 984; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.days; font.pixelSize: 16; font.weight: Font.ExtraBold }
-                Txt { x: 1094; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.back; font.pixelSize: 15 }
+                      font.pixelSize: 19; font.weight: Font.DemiBold; color: jr.modelData.mine ? App.header.accent : "white" }
+                Txt { x: 484; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.pos; font.pixelSize: 18; color: "#B9B9C0" }
+                Txt { x: 544; anchors.verticalCenter: parent.verticalCenter; width: 280; elide: Text.ElideRight; text: jr.modelData.type; font.pixelSize: 18 }
+                Txt { x: 844; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.severity; font.pixelSize: 18; color: "#B9B9C0" }
+                Txt { x: 984; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.days; font.pixelSize: 19; font.weight: Font.ExtraBold }
+                Txt { x: 1094; anchors.verticalCenter: parent.verticalCenter; text: jr.modelData.back; font.pixelSize: 18 }
                 Tag { x: 1200; anchors.verticalCenter: parent.verticalCenter; visible: jr.modelData.dtd; text: "DAY-TO-DAY"; tint: "#FFB547" }
             }
         }

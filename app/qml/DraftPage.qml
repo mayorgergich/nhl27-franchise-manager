@@ -242,7 +242,7 @@ Item {
             }
         }
         Small {
-            x: 24; y: parent.height - 30; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 13
+            x: 24; y: parent.height - 30; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 14
             visible: !dp.dday
             text: !dp.unlocked
                   ? "GAME VIEW = YOUR SCOUTS' REPORTS · ± FAIRLY ACCURATE, ±± SEMI-ACCURATE, ±±± NOT ACCURATE, ? UNKNOWN, NO MARK = ACCURATE · CSR = CENTRAL SCOUTING RANK (▲ CLIMBED) · NHL ETA = YEARS TO THE NHL"
@@ -256,7 +256,7 @@ Item {
         id: cardP
         x: 1296; y: 200; width: 590; height: 760 + dp.ex
         readonly property var c: Draft.card
-        visible: dp.ready && c.rec !== undefined && dp.i.side === "card"
+        visible: dp.ready && c.rec !== undefined && (dp.i.side === "card" || (dp.i.side === "plan" && !dp.dday))
         Txt { x: 24; y: 16; width: parent.width - 48; elide: Text.ElideRight; text: cardP.c.name || ""; font.weight: Font.ExtraBold; font.pixelSize: 34 }
         Row {       // tactics fit to your coach, at his best line
             id: dFit
@@ -308,18 +308,18 @@ Item {
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "POTENTIAL"; font.pixelSize: 14 }
                 Txt { text: cardP.c.spot || ""; font.pixelSize: 22; font.weight: Font.ExtraBold
                       color: cardP.c.spotScouted ? "white" : "#B9B9C0" }
-                Small { anchors.verticalCenter: parent.verticalCenter; text: cardP.c.spotWord || ""; font.pixelSize: 13 } }
+                Small { anchors.verticalCenter: parent.verticalCenter; text: cardP.c.spotWord || ""; font.pixelSize: 14 } }
             Row { spacing: 10
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "NHL ETA"; font.pixelSize: 14 }
                 Txt { text: cardP.c.eta >= 0 ? cardP.c.etaText : "–"
                       font.pixelSize: 20; font.weight: Font.DemiBold; color: cardP.c.eta >= 0 ? "white" : "#B9B9C0" }
-                Small { anchors.verticalCenter: parent.verticalCenter; text: cardP.c.etaWord || ""; font.pixelSize: 13 } }
+                Small { anchors.verticalCenter: parent.verticalCenter; text: cardP.c.etaWord || ""; font.pixelSize: 14 } }
             Row { spacing: 10
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "GEM / BUST"; font.pixelSize: 14 }
                 Txt { text: cardP.c.gem ? cardP.c.gem : (cardP.c.scouted ? "NEITHER" : "–")
                       font.pixelSize: 20; font.weight: Font.Bold
                       color: cardP.c.gem === "GEM" ? "#3DDC5A" : cardP.c.gem === "BUST" ? "#FF5A5A" : "#B9B9C0" }
-                Small { anchors.verticalCenter: parent.verticalCenter; text: cardP.c.gemWord || ""; font.pixelSize: 13 } }
+                Small { anchors.verticalCenter: parent.verticalCenter; text: cardP.c.gemWord || ""; font.pixelSize: 14 } }
             Row { spacing: 10; visible: !!cardP.c.drafted
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "DRAFTED"; font.pixelSize: 14 }
                 Txt { text: cardP.c.drafted || ""; font.pixelSize: 20; font.weight: Font.DemiBold } }
@@ -329,12 +329,12 @@ Item {
             Row { spacing: 10
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "POTENTIAL"; font.pixelSize: 14 }
                 Txt { text: (cardP.c.pot || "").toUpperCase(); font.pixelSize: 22; font.weight: Font.ExtraBold }
-                Small { anchors.verticalCenter: parent.verticalCenter; visible: !cardP.c.potOk; text: "LABEL NOT CONFIRMED IN-GAME"; color: "#FFB547"; font.pixelSize: 13 } }
+                Small { anchors.verticalCenter: parent.verticalCenter; visible: !cardP.c.potOk; text: "LABEL NOT CONFIRMED IN-GAME"; color: "#FFB547"; font.pixelSize: 14 } }
             Row { spacing: 10
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "CEILING"; font.pixelSize: 14 }
                 Txt { text: cardP.c.ceil === undefined ? "" : cardP.c.ceil + (cardP.c.ceilGap > 0 ? " (+" + cardP.c.ceilGap + ")" : ""); font.pixelSize: 20; font.weight: Font.DemiBold }
                 Small { anchors.verticalCenter: parent.verticalCenter; width: 330; elide: Text.ElideRight
-                        text: (cardP.c.ceilNote || "").toUpperCase(); font.pixelSize: 13 } }
+                        text: (cardP.c.ceilNote || "").toUpperCase(); font.pixelSize: 14 } }
             Row { spacing: 10
                 Small { anchors.verticalCenter: parent.verticalCenter; text: "ONE-SEASON FORECAST"; font.pixelSize: 14 }
                 Txt { text: cardP.c.fcst ? cardP.c.ovr + " → " + cardP.c.proj : "NONE IN THE SAVE YET"; font.pixelSize: 20; font.weight: Font.DemiBold
@@ -344,7 +344,7 @@ Item {
                 Txt { text: cardP.c.drafted || ""; font.pixelSize: 20; font.weight: Font.DemiBold } }
         }
         Rectangle { x: 24; y: 300; width: parent.width - 48; height: 1; color: "#30FFFFFF" }
-        Hdr { x: 24; y: 316; text: dp.tv ? "WHY HE RANKS HERE" : "YOUR SCOUTS' REPORT"; font.pixelSize: 13 }
+        Hdr { x: 24; y: 316; text: dp.tv ? "WHY HE RANKS HERE" : "YOUR SCOUTS' REPORT"; sub: true }
         Column {
             id: why
             x: 24; y: 342; width: parent.width - 48; spacing: 6
@@ -359,7 +359,7 @@ Item {
                 }
             }
         }
-        Hdr { id: catH; x: 24; y: why.y + why.height + 14; text: dp.tv ? "CATEGORIES" : "SKILL GRADES"; font.pixelSize: 13 }
+        Hdr { id: catH; x: 24; y: why.y + why.height + 14; text: dp.tv ? "CATEGORIES" : "SKILL GRADES"; sub: true }
         Small { x: 24; y: catH.y + 24; visible: !dp.tv && !(cardP.c.skills || []).length; font.pixelSize: 14
                 width: parent.width - 48; wrapMode: Text.Wrap
                 text: cardP.c.scouted ? (cardP.c.group === "G" ? "GOALIE GRADES ARE NOT DECODED YET" : "SKILL REPORT NOT FILED YET") : "NOT SCOUTED YET" }
@@ -426,7 +426,7 @@ Item {
                     Big { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 58; horizontalAlignment: Text.AlignHCenter
                           text: pr.t ? pr.t.become : ""; font.pixelSize: 30 }
                     Txt { x: 78; y: 3; width: parent.width - 200; elide: Text.ElideRight; text: pr.t ? pr.t.name : ""; font.pixelSize: 20 }
-                    Small { x: 78; y: 25; width: parent.width - 200; elide: Text.ElideRight; font.pixelSize: 13
+                    Small { x: 78; y: 25; width: parent.width - 200; elide: Text.ElideRight; font.pixelSize: 14
                             text: pr.t ? pr.t.pos + " · " + pr.t.pot + " · " + pr.t.range : "" }
                     Column {
                         anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
@@ -470,8 +470,8 @@ Item {
         Column {
             x: 24; y: lotOut.y + lotOut.height + 24; width: parent.width - 48; spacing: 3
             visible: !!lotP.lot.rows
-            Hdr { text: (dp.i.year || "") + " FIRST ROUND, LOTTERY PICKS"; font.pixelSize: 13 }
-            Small { text: lotP.lot.basis || ""; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
+            Hdr { text: (dp.i.year || "") + " FIRST ROUND, LOTTERY PICKS"; sub: true }
+            Small { text: lotP.lot.basis || ""; font.pixelSize: 14; width: parent.width; elide: Text.ElideRight }
             Txt { text: lotP.lot.mine || ""; visible: !!lotP.lot.mine; font.pixelSize: 20; font.weight: Font.ExtraBold; color: App.header.accent }
             Repeater {
                 model: lotP.lot.rows || []
@@ -482,7 +482,7 @@ Item {
                           color: modelData.mine ? App.header.accent : "white" }
                     Txt { x: 56; anchors.verticalCenter: parent.verticalCenter; text: modelData.club; font.pixelSize: 17; font.weight: Font.Bold
                           color: modelData.mine ? App.header.accent : "white" }
-                    Small { x: 120; anchors.verticalCenter: parent.verticalCenter; text: modelData.note; font.pixelSize: 13
+                    Small { x: 120; anchors.verticalCenter: parent.verticalCenter; text: modelData.note; font.pixelSize: 14
                             color: modelData.note.indexOf("WON") === 0 ? "#3DDC5A" : "#B9B9C0" }
                 }
             }

@@ -31,7 +31,7 @@ Item {
             Repeater {
                 model: ot.heads
                 Small { required property string modelData; required property int index
-                        x: ot.xs[index]; text: modelData; color: "#90FFFFFF"; font.pixelSize: 12 }
+                        x: ot.xs[index]; text: modelData; color: "#90FFFFFF"; font.pixelSize: 14 }
             }
         }
         Repeater {
@@ -67,7 +67,7 @@ Item {
                 }
             }
         }
-        Small { visible: ot.note !== ""; text: ot.note; color: "#B9B9C0"; font.pixelSize: 13; height: 24; verticalAlignment: Text.AlignVCenter }
+        Small { visible: ot.note !== ""; text: ot.note; color: "#B9B9C0"; font.pixelSize: 14; height: 24; verticalAlignment: Text.AlignVCenter }
     }
 
     // topic chips: green = offered today, grey = not offered, amber = depends on an input not read
@@ -87,7 +87,7 @@ Item {
     Panel {
         id: tlP
         visible: tp.tab === "tactics"
-        x: 96; y: 200; width: 1800; height: 760 + tp.ex
+        x: 96; y: 200; width: 1790; height: 760 + tp.ex
         //                      PLAYER POS  AGE  LINE OWN  FIT  BOUGHT OPENER L1   L2    L3    L4    PP·PK HINT
         readonly property var cx: [24,  250, 310, 370, 450, 570, 740,   870,   990, 1100, 1210, 1320, 1440, 1560]
         Row {
@@ -129,7 +129,7 @@ Item {
                     x: tlP.cx[5]; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                     Txt { width: 38; text: tr.modelData.fit; font.weight: Font.ExtraBold; font.pixelSize: 20 }
                     Rectangle { width: lt.implicitWidth + 12; height: 22; radius: 3; color: tr.modelData.labelColor; anchors.verticalCenter: parent.verticalCenter
-                        Text { id: lt; anchors.centerIn: parent; text: tr.modelData.label; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 13 } }
+                        Text { id: lt; anchors.centerIn: parent; text: tr.modelData.label; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 14 } }
                 }
                 Txt { x: tlP.cx[6]; anchors.verticalCenter: parent.verticalCenter; text: tr.modelData.bought || "–"; color: tr.modelData.bought ? "#3DDC5A" : "#80FFFFFF"; font.pixelSize: 18 }
                 Txt { x: tlP.cx[7]; anchors.verticalCenter: parent.verticalCenter; text: tr.modelData.opener; font.weight: Font.Bold; font.pixelSize: 19 }
@@ -188,7 +188,7 @@ Item {
         id: pdP
         visible: tp.tab === "players"
         readonly property var p: tp.tab === "players" ? (Talks.player || ({})) : ({})
-        x: 636; y: 200; width: 1260; height: 760 + tp.ex
+        x: 636; y: 200; width: 1250; height: 760 + tp.ex
         Row {
             x: 24; y: 22; spacing: 10
             Hdr { text: pdP.p.name || "" }
@@ -243,7 +243,7 @@ Item {
         id: chP
         visible: tp.tab === "coach"
         readonly property var c: tp.tab === "coach" ? (Talks.coach || ({})) : ({})
-        x: 96; y: 200; width: 1800; height: 760 + tp.ex
+        x: 96; y: 200; width: 1790; height: 760 + tp.ex
         Row {
             x: 24; y: 22; spacing: 10
             Hdr { text: "HEAD COACH · " + (tp.i.club || "") }

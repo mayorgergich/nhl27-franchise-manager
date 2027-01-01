@@ -189,7 +189,7 @@ Window {
     // full-stage pages sit on plain dark)
     Image {
         anchors.fill: parent; source: win.bp ? (BeAPro.info.bg || "") : App.header.bg; fillMode: Image.PreserveAspectCrop; smooth: true
-        visible: source != "" && !win.full; asynchronous: true
+        visible: source != "" && !win.full && (!win.fr || win.page === "picker"); asynchronous: true
     }
 
     Item {
@@ -235,7 +235,7 @@ Window {
         Text {
             id: pageTitle
             x: 65; y: 124; text: win.full ? "" : win.pageNames[win.page] || ""; color: "white"
-            font.family: "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
+            font.family: win.fr && win.page !== "picker" ? "Barlow Condensed" : "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
         }
         Tag {          // this page's numbers rest on a setting value nobody has proven yet
             readonly property var lines: (App.settingsStrip.flags || {})[win.page] || []
@@ -295,7 +295,7 @@ Window {
                     border.color: kind === "error" ? "#FF5A5A" : kind === "warn" ? "#FFB547" : kind === "ok" ? "#3DDC5A" : "#40FFFFFF"
                     Rectangle { width: 5; height: parent.height; radius: 2; color: parent.border.color }
                     Txt { id: tt; x: 18; y: 11; width: 720; wrapMode: Text.Wrap; text: parent.text.toUpperCase().replace(/BEAGM(\d+)/g, "BeAGM$1").replace(/ROSTERCUSTOM(\d+)/g, "RosterCustom$1"); font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Timer { running: true; interval: kind === "error" ? 12000 : 7000; onTriggered: toastModel.remove(index) }
+                    Timer { running: true; interval: kind === "error" ? 12000 : kind === "info" ? 3500 : 7000; onTriggered: toastModel.remove(index) }
                     MouseArea { anchors.fill: parent; onClicked: toastModel.remove(index) }
                 }
             }

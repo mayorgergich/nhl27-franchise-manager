@@ -1169,7 +1169,7 @@ class Backend(QObject):
             pal = palette.team_palette(t.primary, t.secondary)
             out.append({"row": t.row, "team": t.full_name, "abbr": t.abbr, "F": round(fa, 1), "D": round(da, 1), "G": g,
                         "score": round(0.5 * fa + 0.3 * da + 0.2 * g, 1), "badge": pal["badge"],
-                        "ring": pal["badgeRing"], "players": sum(len(v) for v in d.values()),
+                        "ring": pal["badgeRing"], "logo": MD.club_mark(t), "players": sum(len(v) for v in d.values()),
                         "mine": bool(self._team and t.row == self._team.row)})
         out.sort(key=lambda x: -x["score"])
         for k in ("F", "D", "G"):

@@ -33,7 +33,7 @@ Item {
         Column {
             x: tmBig.x + tmBig.width + 16; y: 56; spacing: 0
             Txt { text: mp.i.band || ""; color: mp.i.bandColor || "white"; font.pixelSize: 24 }
-            Small { text: mp.i.rank ? "RANK " + mp.i.rank : "AVERAGE OF " + (mp.i.n || 0) + " PLAYERS"; font.pixelSize: 13 }
+            Small { text: mp.i.rank ? "RANK " + mp.i.rank : "AVERAGE OF " + (mp.i.n || 0) + " PLAYERS"; font.pixelSize: 14 }
         }
         Row {
             x: 260; y: 54; spacing: 18
@@ -41,7 +41,7 @@ Item {
                 model: mp.i.parts || []
                 Column {
                     required property var modelData
-                    Small { text: modelData.name + " " + modelData.weight + " %"; font.pixelSize: 11 }
+                    Small { text: (({ "TEAM RESULTS": "TEAM", "HIS OWN PLAY": "OWN", "TEAMMATES": "MATES", "MANAGEMENT": "GM" })[modelData.name.toUpperCase()] || modelData.name) + " " + modelData.weight + " %"; font.pixelSize: 14 }
                     Txt { text: modelData.mean; font.pixelSize: 24 }
                 }
             }
@@ -54,11 +54,11 @@ Item {
                     required property var modelData
                     spacing: 5
                     Rectangle { width: 10; height: 10; radius: 5; y: 5; color: modelData.color }
-                    Small { text: modelData.word + " " + modelData.n; font.pixelSize: 13; color: "#C9C9D0" }
+                    Small { text: modelData.word + " " + modelData.n; font.pixelSize: 14; color: "#C9C9D0" }
                 }
             }
             Small { text: "·  WANTS OUT " + (mp.i.wantsOut || 0) + "  ·  NEAR A DEMAND " + (mp.i.atRisk || 0) + "  ·  LOSING RATINGS " + (mp.i.losing || 0)
-                    font.pixelSize: 13; color: (mp.i.wantsOut || 0) > 0 ? "#FF5A5A" : "#C9C9D0" }
+                    font.pixelSize: 14; color: (mp.i.wantsOut || 0) > 0 ? "#FF5A5A" : "#C9C9D0" }
         }
         Repeater {
             model: ["PLAYER", "POS", "OVR", "MORALE", "TEAM", "OWN", "MATES", "GM", "EFFECT"]
@@ -116,7 +116,7 @@ Item {
                         Rectangle { width: parent.width * Math.max(0, modelData.value) / 99; height: parent.height; radius: 2
                                     color: modelData.value < 36 ? "#FF5A5A" : modelData.value < 50 ? "#FFB547" : "#EDEDED" } }
                     Txt { x: 388; anchors.verticalCenter: parent.verticalCenter; text: modelData.value; font.pixelSize: 19 }
-                    Small { x: 428; anchors.verticalCenter: parent.verticalCenter; text: "× " + modelData.weight + " % = " + modelData.points; font.pixelSize: 13 }
+                    Small { x: 428; anchors.verticalCenter: parent.verticalCenter; text: "× " + modelData.weight + " % = " + modelData.points; font.pixelSize: 14 }
                 }
             }
         }
@@ -126,25 +126,25 @@ Item {
             Column {
                 width: parent.width
                 Row { spacing: 6
-                      Small { text: "RATING EFFECT"; color: App.header.accent; font.pixelSize: 12 }
+                      Small { text: "RATING EFFECT"; color: App.header.accent; font.pixelSize: 14 }
                       Info { anchors.verticalCenter: parent.verticalCenter
                              tip: "Below 50 morale costs overall (about -3 at 45, -6 at 25); 50-85 changes nothing; only very happy players gain. Sizes from the game's code." } }
                 Txt { width: parent.width; wrapMode: Text.WordWrap; text: mp.s.effectText || ""; color: (mp.s.effect || 0) < 0 ? "#FF8A8A" : "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 16 }
             }
             Column {
                 width: parent.width
-                Small { text: "TRADE DEMAND"; color: App.header.accent; font.pixelSize: 12 }
+                Small { text: "TRADE DEMAND"; color: App.header.accent; font.pixelSize: 14 }
                 Txt { width: parent.width; wrapMode: Text.WordWrap; text: mp.s.demand || ""; color: mp.s.demandColor || "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 16 }
             }
             Column {
                 width: parent.width
-                Small { text: "ONE GAME · " + (mp.s.drive || ""); color: App.header.accent; font.pixelSize: 12 }
+                Small { text: "ONE GAME · " + (mp.s.drive || ""); color: App.header.accent; font.pixelSize: 14 }
                 Txt { width: parent.width; wrapMode: Text.WordWrap; text: mp.s.games || ""; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 16 }
             }
             Column {
                 width: parent.width
                 Row { spacing: 6
-                      Small { text: "FRIENDS"; color: App.header.accent; font.pixelSize: 12 }
+                      Small { text: "FRIENDS"; color: App.header.accent; font.pixelSize: 14 }
                       Info { anchors.verticalCenter: parent.verticalCenter; tip: "Friends the game's morale log names (both ways). The game's own friend list is not decoded." } }
                 Txt { width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16; color: "#C9C9D0"
                       text: (mp.s.friends || []).length ? mp.s.friends.join("  ·  ") : "NONE LOGGED" }
@@ -154,7 +154,7 @@ Item {
             id: logBox
             x: 0; y: infoCol.y + infoCol.height + 26; width: parent.width; height: parent.height - y
             Row { x: 24; y: 0; spacing: 6
-                  Small { text: "MORALE LOG"; color: App.header.accent; font.pixelSize: 12 }
+                  Small { text: "MORALE LOG"; color: App.header.accent; font.pixelSize: 14 }
                   Info { anchors.verticalCenter: parent.verticalCenter; tip: "Newest first. The game logs only your organization (500 rows at most); game results and teammates are never logged." } }
             Txt { x: 24; y: 24; width: parent.width - 48; wrapMode: Text.WordWrap; visible: (mp.s.log || []).length === 0
                   text: mp.s.logNote || ""; color: "#B9B9C0"; font.pixelSize: 15 }
@@ -167,9 +167,9 @@ Item {
                     id: lr
                     required property var modelData
                     width: lgL.width; height: 28
-                    Small { x: 24; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.date; font.pixelSize: 13 }
-                    Txt { x: 112; width: 330; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.text; font.weight: Font.DemiBold; font.pixelSize: 16 }
-                    Small { x: 450; width: 70; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.part; font.pixelSize: 11 }
+                    Small { x: 24; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.date; font.pixelSize: 14 }
+                    Txt { x: 90; width: 320; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.text; font.weight: Font.DemiBold; font.pixelSize: 16 }
+                    Small { x: 420; width: 104; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.part; font.pixelSize: 14 }
                     Txt { anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter; text: lr.modelData.delta
                           color: lr.modelData.down ? "#FF8A8A" : "#3DDC5A"; font.pixelSize: 18 }
                 }
@@ -180,7 +180,7 @@ Item {
     // ------------------------------------------------------------ what moves morale
     Panel {
         id: chP
-        x: 1356; y: 200; width: 540; height: 760 + mp.ex
+        x: 1356; y: 200; width: 530; height: 760 + mp.ex
         Hdr { x: 24; y: 22; text: "WHAT MOVES MORALE" }   // line chemistry lives on the Lines page
         ListView {
             id: lvL

@@ -20,7 +20,7 @@ Item {
     Panel {
         id: lp
         x: 96; y: 200; width: 880; height: 760 + ap.ex; clip: true
-        Hdr { x: 24; y: 22; text: ap.i.tab === "winners" ? "STORED WINNERS · " + (ap.i.nWinners || 0) : "AWARD RACES" }
+        Hdr { x: 24; y: 22; text: ap.i.tab === "winners" ? "WINNERS · " + (ap.i.nWinners || 0) : "AWARD RACES" }
         Row {
             anchors.right: parent.right; anchors.rightMargin: 20; y: 12; spacing: 8
             Chip { text: "RACES"; primary: ap.i.tab !== "winners"; height: 32; fontSize: 15; onClicked: Awards.setTab("races") }
@@ -32,11 +32,11 @@ Item {
             x: 0; y: 60; width: lp.width; height: lp.height - 60
             Item {
                 x: 24; width: 832; height: 18
-                Small { text: "AWARD"; font.pixelSize: 12 }
-                Small { x: 300; text: "LEADER"; font.pixelSize: 12 }
-                Small { x: 580; text: "CLUB"; font.pixelSize: 12 }
-                Small { x: 660; text: "SCORE"; font.pixelSize: 12 }
-                Small { x: 750; text: "LEAD"; font.pixelSize: 12 }
+                Small { text: "AWARD"; font.pixelSize: 15 }
+                Small { x: 300; text: ap.i.decided ? "WINNER" : "LEADER"; font.pixelSize: 15 }
+                Small { x: 580; text: "CLUB"; font.pixelSize: 15 }
+                Small { x: 660; text: "SCORE"; font.pixelSize: 15 }
+                Small { x: 750; text: "LEAD"; font.pixelSize: 15 }
             }
             Column {
                 y: 24; width: lp.width; spacing: 2
@@ -68,17 +68,17 @@ Item {
             Txt { x: 24; y: 24; visible: (ap.i.nWinners || 0) === 0; text: "NO SEASON FINISHED IN THIS FRANCHISE YET"; color: "#B9B9C0"; font.pixelSize: 19 }
             Item {
                 x: 24; width: 832; height: 18; visible: (ap.i.nWinners || 0) > 0
-                Small { text: "SEASON"; font.pixelSize: 12 }
-                Small { x: 110; text: "AWARD"; font.pixelSize: 12 }
-                Small { x: 430; text: "WINNER"; font.pixelSize: 12 }
+                Small { text: "SEASON"; font.pixelSize: 15 }
+                Small { x: 110; text: "AWARD"; font.pixelSize: 15 }
+                Small { x: 430; text: "WINNER"; font.pixelSize: 15 }
             }
             ListView {
                 x: 0; y: 24; width: lp.width; height: parent.height - 34; clip: true; boundsBehavior: Flickable.StopAtBounds
                 model: ap.i.winners || []
                 delegate: Item {
                     required property var modelData
-                    width: lp.width; height: 30
-                    Small { x: 24; anchors.verticalCenter: parent.verticalCenter; text: modelData.season; font.pixelSize: 14 }
+                    width: lp.width; height: 36
+                    Small { x: 24; anchors.verticalCenter: parent.verticalCenter; text: modelData.season; font.pixelSize: 17 }
                     Txt { x: 134; anchors.verticalCenter: parent.verticalCenter; width: 310; elide: Text.ElideRight; text: modelData.title
                           font.pixelSize: 17; color: modelData.ahl ? "#B9B9C0" : "white" }
                     Txt { x: 454; anchors.verticalCenter: parent.verticalCenter; width: 400; elide: Text.ElideRight
@@ -106,11 +106,11 @@ Item {
                         x: 40; y: 4; width: 660
                         Row {
                             spacing: 10
-                            Txt { text: tr.modelData.name; font.pixelSize: 20; font.weight: Font.ExtraBold
+                            Txt { text: tr.modelData.name; font.pixelSize: 22; font.weight: Font.ExtraBold
                                   color: tr.modelData.mine ? App.header.accent : "white" }
-                            Small { anchors.baseline: parent.children[0].baseline; text: [tr.modelData.pos, tr.modelData.club].filter(x => x).join(" · "); font.pixelSize: 14 }
+                            Small { anchors.baseline: parent.children[0].baseline; text: [tr.modelData.pos, tr.modelData.club].filter(x => x).join(" · "); font.pixelSize: 17 }
                         }
-                        Small { width: 660; elide: Text.ElideRight; text: tr.modelData.terms; font.pixelSize: 13 }
+                        Small { width: 660; elide: Text.ElideRight; text: tr.modelData.terms; font.pixelSize: 16 }
                     }
                     Txt { anchors.right: parent.right; y: 8; text: tr.modelData.score; font.pixelSize: 24; font.weight: Font.ExtraBold }
                 }

@@ -347,8 +347,8 @@ Item {
                         Rectangle { width: parent.width * (blk.sv ? blk.sv.bar : blk.cv ? blk.cv.value : 0) / 99; height: 4
                                     color: blk.cv && blk.cv.d > 0 ? "#3DDC5A" : blk.cv && blk.cv.d < 0 ? "#FF5A5A" : "white" }
                     }
-                    Hdr { x: 0; y: 46; text: "ATTRIBUTE"; font.pixelSize: 10 }
-                    Hdr { anchors.right: parent.right; y: 46; text: "RATING"; font.pixelSize: 10 }
+                    Hdr { x: 0; y: 46; text: "ATTRIBUTE"; sub: true; color: "#8D95A6"; font.pixelSize: 14 }
+                    Hdr { anchors.right: parent.right; y: 46; text: "RATING"; sub: true; color: "#8D95A6"; font.pixelSize: 14 }
                     Column {
                         x: 0; y: 66; width: parent.width; spacing: 3
                         Repeater {
@@ -387,7 +387,7 @@ Item {
         Column {        // GAME VIEW: the scouts' potential; the growth editor is a TRUE VALUES tool
             visible: card.seen
             x: 26; y: 598 + pg.ex; width: parent.width - 52; spacing: 6
-            Hdr { text: "POTENTIAL (SCOUTED)"; font.pixelSize: 13 }
+            Hdr { text: "POTENTIAL (SCOUTED)"; sub: true }
             Txt { width: parent.width; elide: Text.ElideRight; text: card.gv.pot || ""; font.pixelSize: 22; font.weight: Font.Bold }
             Small { width: parent.width; elide: Text.ElideRight; font.pixelSize: 14; color: "#FFB547"
                     text: "± FAIRLY ACCURATE · ±± SEMI-ACCURATE · ±±± NOT ACCURATE · ? UNKNOWN · ★ = GRADE / 2 · EDIT IN TRUE VALUES (CTRL+G)" }
@@ -399,7 +399,7 @@ Item {
             visible: !card.seen
             x: 26; y: 598 + pg.ex; width: parent.width - 52; height: 82
             Row { id: growthHdr; spacing: 6
-                  Hdr { text: "GROWTH TARGET · POTENTIAL"; font.pixelSize: 13 }
+                  Hdr { text: "GROWTH TARGET · POTENTIAL"; sub: true }
                   Info { anchors.verticalCenter: parent.verticalCenter
                          tip: "The game moves his ratings toward this target as he plays. Rating edits move it too in keep-progress mode." } }
             Small {      // label bytes the game doesn't display for this player (age 26+, or confidence EXACT)

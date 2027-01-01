@@ -22,6 +22,7 @@ TX_FILTERS = {"all": None, "trades": {0}, "signings": {1, 2, 3}, "moves": {4, 5,
 SKATER_LEADERS = [("points", "POINTS"), ("goals", "GOALS"), ("assists", "ASSISTS"), ("plus_minus", "PLUS / MINUS"),
                   ("pim", "PENALTY MINUTES")]
 GOALIE_LEADERS = [("gaa", "GOALS AGAINST AVG"), ("sv_pct", "SAVE %"), ("wins", "WINS"), ("shutouts", "SHUTOUTS")]
+SILENT = {9, 10, 11, 14, 18, 19}              # rows without a player or a known meaning, and empty ones
 PLAYOFF_TIP = "The game's playoff format: top 3 of each division + 2 wild cards per conference. Tie order ≈."
 
 
@@ -53,6 +54,15 @@ def _value(key, v) -> str:
     if key == "plus_minus" and v > 0:
         return f"+{v}"
     return str(v)
+
+
+def _plain(det) -> str:
+    """{"days": 49} -> 49 DAYS, {"years": 2} -> 2 YEARS."""
+    if isinstance(det, dict) and len(det) == 1:
+        k, v = next(iter(det.items()))
+        if k in ("days", "years") and isinstance(v, int):
+            return f"{v} {k.upper() if v != 1 else k[:-1].upper()}"
+    return ""
 
 
 class LeagueBoard(QObject):
@@ -129,7 +139,7 @@ class LeagueBoard(QObject):
             out["season"] = f"{year}-{(year + 1) % 100:02d}"
             out["playoffLine"] = (_v(d["standings"]["playoff_line"]) or "").upper()
             out["injuries"] = _v(d["injuries"]["count"])
-            out["transactions"] = _v(d["transactions"]["rows"]) - _v(d["transactions"]["empty_rows"])
+            out["transactions"] = len(self._get_transactions())
         return out
 
     info = Property("QVariantMap", _get_info, notify=changed)
@@ -208,16 +218,14 @@ class LeagueBoard(QObject):
         own, aff = self._mine()
         out = []
         for r in _table(self._data["transactions"]["log"]):
-            if r["type"] == 19 or (types is not None and r["type"] not in types):
+            if r["type"] in SILENT or (types is not None and r["type"] not in types):
                 continue
             det = r.get("detail") or {}
-            text = "  ".join(f"{str(k).replace('_', ' ').upper()} {v}" for k, v in det.items()
+            text = _plain(det) or "  ".join(f"{str(k).replace('_', ' ').upper()} {v}" for k, v in det.items()
                              if not isinstance(v, (dict, list))) if isinstance(det, dict) else str(det)
             out.append({"date": _date(r["date"]), "type": (r["name"] or "").upper(), "club": self._abbr(r["team"]),
                         "player": (r["player"] or "").upper(), "detail": text,
                         "mine": r["team"] in (own, aff) or r["team2"] in (own, aff)})
-            if len(out) >= 400:
-                break
         return out
 
     transactions = Property("QVariantList", _get_transactions, notify=changed)

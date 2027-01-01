@@ -129,8 +129,8 @@ Item {
             }
             Rectangle { x: 24; y: 326; width: parent.width - 48; height: 1; color: "#30FFFFFF" }
             Row { x: 24; y: 342; spacing: 8
-                  Hdr { text: "YEARS AHEAD"; font.pixelSize: 13 }
-                  Info { anchors.verticalCenter: parent.verticalCenter; tip: "Contracts already signed." } }
+                  Hdr { text: "YEARS AHEAD"; sub: true }
+                  Info { anchors.verticalCenter: parent.verticalCenter; tip: "Committed: the contracts that still run in that season, plus retained salary and buyouts. Re-signings and free agents are not in it.\n* The cap of later seasons follows the game's growth: $104.0M, $112.5M, $122.0M, then $1.5M more each season.\nFor your number of contracts out of 50, see the game." } }
             readonly property var sx: [24, 124, 244, 364, 484]
             Repeater {
                 model: ["SEASON", "CAP", "COMMITTED", "SPACE", "DEALS"]
@@ -153,10 +153,6 @@ Item {
                         Txt { x: sumV.sx[4]; anchors.verticalCenter: parent.verticalCenter; text: modelData.contracts; font.weight: Font.DemiBold; color: parent.c }
                     }
                 }
-            }
-            Small {
-                x: 24; y: 586; width: parent.width - 48; wrapMode: Text.Wrap; font.pixelSize: 13
-                text: "* PROJECTED: THE GAME'S CAP-GROWTH SCHEDULE ($104.0M → $112.5M → $122.0M, THEN +$1.5M A SEASON). COMMITTED = CONTRACTS STILL RUNNING THAT SEASON + RETAINED SALARY + BUYOUTS; RE-SIGNINGS AND FREE AGENTS ARE NOT IN IT YET. THE GAME'S 50-CONTRACT COUNT (E.G. 38/50) IS NOT REPRODUCED YET: SEE THE GAME."
             }
     
         }
@@ -210,7 +206,7 @@ Item {
                   text: capP.tl.sum || ""; font.pixelSize: 18; font.weight: Font.Bold
                   color: capP.tl.ok === false ? "#FF5A5A" : "white" }
             Small { x: 24; y: sumT.y + sumT.height + 10; width: parent.width - 48; wrapMode: Text.Wrap; visible: !capP.tl.empty
-                    text: (capP.tl.note ? capP.tl.note + " " : "") + (capP.tl.basis || "") + ". " + (capP.tl.noLtir || ""); font.pixelSize: 13 }
+                    text: (capP.tl.note ? capP.tl.note + " " : "") + (capP.tl.basis || "") + ". " + (capP.tl.noLtir || ""); font.pixelSize: 14 }
         }
     }
     Small {

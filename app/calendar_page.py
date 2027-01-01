@@ -43,6 +43,7 @@ class CalendarBoard(QObject):
         self._save = None
         self._club = None
         self._scope = "remaining"            # remaining | all
+        self._left = None                    # games are left to play
         self._day = None                     # league view: a game day
         self._data: dict = {}
         backend.teamsChanged.connect(self._on_save)
@@ -66,6 +67,9 @@ class CalendarBoard(QObject):
             if self._day is None:                             # the next game day from today (or the last one)
                 self._day = next((x for x in days if x >= d["today"]), days[-1] if days else d["today"])
             self._data = {"cal": d, "days": days}
+            left = any(not g["played"] and g["status"] != 2 for g in d["games"])
+            if self._left is not left:                        # a season played out opens with its results
+                self._left, self._scope = left, "remaining" if left else "all"
         except Exception as e:                               # noqa: BLE001 (shown on the page)
             self._data = {"error": f"{type(e).__name__}: {e}"}
         self.changed.emit()

@@ -42,11 +42,7 @@ Item {
                 SelBar { visible: cr.sel; anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8 }
                 Rectangle { visible: !cr.sel; x: 16; y: parent.height - 1; width: parent.width - 32; height: 1; color: "#14FFFFFF" }
                 Txt { x: 24; anchors.verticalCenter: parent.verticalCenter; text: cr.modelData.rank; color: cr.fg; font.weight: Font.DemiBold }
-                Rectangle {
-                    x: 66; anchors.verticalCenter: parent.verticalCenter; width: 50; height: 26; radius: 2; color: cr.modelData.badge
-                    border.color: cr.modelData.ring; border.width: 2
-                    Txt { anchors.centerIn: parent; text: cr.modelData.abbr; font.pixelSize: 15 }
-                }
+                Logo { x: 74; anchors.verticalCenter: parent.verticalCenter; size: 34; wide: 1.4; source: cr.modelData.logo || "" }
                 Txt { x: 128; width: 330; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
                       text: cr.modelData.team.toUpperCase(); color: cr.modelData.mine && !cr.sel ? App.header.accent : cr.fg; font.pixelSize: 21 }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 28; anchors.verticalCenter: parent.verticalCenter
@@ -65,7 +61,7 @@ Item {
         readonly property var groups: tp.t.groups || []
         readonly property int colW: 545
         readonly property var cx: [0, 250, 306, 384, 440]          // player, age, ovr, value, cap hit (in a column)
-        Badge { x: 24; y: 20; size: 58; abbr: parent.team.abbr || ""; fill: parent.team.badge || "#3A3A42"; ring: parent.team.ring || "#1A1A1E" }
+        Logo { x: 22; y: 16; size: 66; source: parent.team.logo || "" }
         Txt { x: 98; y: 18; width: pageChip.x - 98 - 20; elide: Text.ElideRight; text: (parent.team.team || "").toUpperCase(); font.weight: Font.ExtraBold; font.pixelSize: 34 }
         Small { x: 100; y: 58; width: pageChip.x - 100 - 20; elide: Text.ElideRight; font.pixelSize: 15
                 text: parent.team.rank ? "#" + parent.team.rank + " OF " + (tp.t.list || []).length + "   ·   FWD " + Number(parent.team.F).toFixed(1) + "   ·   DEF " + Number(parent.team.D).toFixed(1) + "   ·   G " + parent.team.G + "   ·   " + parent.team.players + " PLAYERS" : "" }
@@ -83,7 +79,7 @@ Item {
                 Repeater {
                     model: ["PLAYER", "AGE", "OVR", "VALUE", "CAP HIT"]
                     Small { required property string modelData; required property int index
-                            x: rosterP.cx[index]; text: modelData; color: App.header.accent; font.pixelSize: 13 }
+                            x: rosterP.cx[index]; text: modelData; color: App.header.accent; font.pixelSize: 14 }
                 }
                 Flickable {
                     x: 0; y: 24; width: parent.width; height: parent.height - 24; clip: true
@@ -98,7 +94,7 @@ Item {
                                 required property var modelData
                                 width: rosterP.colW
                                 Item { width: 1; height: 10 }
-                                Hdr { text: sec.modelData.name + "  " + sec.modelData.players.length; font.pixelSize: 13 }
+                                Hdr { text: sec.modelData.name + "  " + sec.modelData.players.length; sub: true }
                                 Item { width: 1; height: 6 }
                                 Repeater {
                                     model: sec.modelData.players
@@ -116,7 +112,7 @@ Item {
                                         Row {
                                             x: rosterP.cx[2]; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                                             Txt { text: pr.modelData.ovr; font.weight: Font.ExtraBold; font.pixelSize: 22 }
-                                            Delta { value: pr.modelData.dOvr; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                                            Delta { value: pr.modelData.dOvr; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
                                         }
                                         Txt { x: rosterP.cx[3]; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
                                               text: pr.modelData.tv === undefined ? "–" : pr.modelData.tv }

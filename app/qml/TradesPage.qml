@@ -70,7 +70,7 @@ Item {
                 Rectangle {     // BLOCK = on the club's trading block; RIGHTS = an unsigned RFA / draft pick the club holds
                     visible: row.tag !== ""; x: 172; anchors.verticalCenter: parent.verticalCenter; width: 50; height: 18; radius: 3
                     color: row.tag === "RIGHTS" ? "#7048E8" : (side.partner ? "#2F9E44" : "#5C5F66")
-                    Txt { anchors.centerIn: parent; text: row.tag; font.pixelSize: 12; color: "white" }
+                    Txt { anchors.centerIn: parent; text: row.tag; font.pixelSize: 14; color: "white" }
                 }
                 Txt { x: side.cx[1]; width: side.mode === "picks" ? 128 : 38; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.pos; color: row.fg; font.weight: Font.DemiBold; font.pixelSize: 17 }
                 Txt { x: side.cx[2]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.age; color: row.fg; font.weight: Font.DemiBold; font.pixelSize: 17 }
@@ -139,17 +139,17 @@ Item {
             x: 24; y: 52; width: parent.width - 48; spacing: 10
             visible: !tp.o.empty
             Column { width: parent.width; spacing: 2
-                Small { text: "YOU GET"; font.pixelSize: 13 }
+                Small { text: "YOU GET"; font.pixelSize: 14 }
                 Repeater { model: tp.o.get || []
                     Txt { required property string modelData; width: parent.width; wrapMode: Text.Wrap; text: modelData; font.pixelSize: 16; font.weight: Font.DemiBold } } }
             Column { width: parent.width; spacing: 2
-                Small { text: "YOU GIVE"; font.pixelSize: 13 }
+                Small { text: "YOU GIVE"; font.pixelSize: 14 }
                 Repeater { model: tp.o.give || []
                     Txt { required property string modelData; width: parent.width; wrapMode: Text.Wrap; text: modelData; font.pixelSize: 16; font.weight: Font.DemiBold } } }
             Txt { width: parent.width; wrapMode: Text.Wrap; text: tp.o.values || ""; font.pixelSize: 17; font.weight: Font.Bold }
             Small { width: parent.width; wrapMode: Text.Wrap; visible: !!tp.o.picks; text: tp.o.picks || ""; font.pixelSize: 14; color: "#FFB547" }
             Rectangle { width: parent.width; height: 1; color: "#30FFFFFF" }
-            Small { text: "SALARY CAP IF YOU ACCEPT"; font.pixelSize: 13; color: App.header.accent }
+            Small { text: "SALARY CAP IF YOU ACCEPT"; font.pixelSize: 14; color: App.header.accent }
             Repeater {
                 model: tp.o.empty ? [] : [tp.o.capMine, tp.o.capTheirs]
                 Row {
@@ -169,22 +169,22 @@ Item {
         visible: !!(n.wants || n.assets)
         Item { width: 1; height: 6 }
         Row { spacing: 8
-              Small { text: "THEIR BLOCK"; color: App.header.accent; font.pixelSize: 13 }
+              Small { text: "THEIR BLOCK"; color: App.header.accent; font.pixelSize: 14 }
               Info { anchors.verticalCenter: parent.verticalCenter
                      tip: "What they want, what they give and their named block assets, read from the save. Chance to move = how often such assets moved in CPU-to-CPU trades (mostly on deadline day); not a prediction." } }
-        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 13; text: "WANT: " + (parent.n.wants || []).join(" · ") }
-        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 13; text: "GIVE: " + (parent.n.gives || []).join(" · ") }
+        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 14; text: "WANT: " + (parent.n.wants || []).join(" · ") }
+        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 14; text: "GIVE: " + (parent.n.gives || []).join(" · ") }
         Repeater {
             model: parent.n.assets || []
             Item {
                 required property var modelData
                 width: parent ? parent.width : 0; height: 22
                 Txt { width: parent.width - 200; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: modelData.name + " · " + modelData.value; font.pixelSize: 15; font.weight: Font.DemiBold }
-                Small { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 12
+                Small { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14
                         text: modelData.move ? "LIKELY TO MOVE " + modelData.move : "" }
             }
         }
-        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; visible: !!parent.n.core; text: "KEEPS: " + (parent.n.core || "") }
+        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 14; visible: !!parent.n.core; text: "KEEPS: " + (parent.n.core || "") }
 
     }
 
@@ -206,7 +206,7 @@ Item {
                     Row {
                         required property var modelData
                         width: resCol.width; spacing: 10
-                        Small { width: 200; anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.pixelSize: 13 }
+                        Small { width: 200; anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.pixelSize: 14 }
                         Txt { width: parent.width - 210; elide: Text.ElideRight; text: modelData.text; font.pixelSize: 24; font.weight: Font.ExtraBold
                               color: modelData.ok ? "#3DDC5A" : "#FF5A5A" }
                     }
@@ -215,23 +215,23 @@ Item {
                 // why: how they score each piece (the game's code; values estimated)
                 Column {
                     width: resCol.width; spacing: 3; visible: !!(tp.r.interest && tp.r.interest.line)
-                    Small { text: "WHY · HOW THEY SCORE IT"; color: App.header.accent; font.pixelSize: 13 }
+                    Small { text: "WHY · HOW THEY SCORE IT"; color: App.header.accent; font.pixelSize: 14 }
                     Txt { width: parent.width; wrapMode: Text.Wrap; text: tp.r.interest ? (tp.r.interest.level || "") : ""; font.pixelSize: 18; font.weight: Font.Bold
                           color: tp.r.interest && tp.r.interest.ok ? "#3DDC5A" : "#FFB547" }
-                    Small { width: parent.width; wrapMode: Text.Wrap; text: tp.r.interest ? (tp.r.interest.line || "") + " · " + (tp.r.interest.window || "") : ""; font.pixelSize: 13 }
+                    Small { width: parent.width; wrapMode: Text.Wrap; text: tp.r.interest ? (tp.r.interest.line || "") + " · " + (tp.r.interest.window || "") : ""; font.pixelSize: 14 }
                     Repeater {
                         model: tp.r.interest ? (tp.r.interest.rows || []) : []
                         Item {
                             required property var modelData
                             width: resCol.width; height: 22
-                            Small { width: 74; anchors.verticalCenter: parent.verticalCenter; text: modelData.side; font.pixelSize: 11 }
+                            Small { width: 74; anchors.verticalCenter: parent.verticalCenter; text: modelData.side; font.pixelSize: 14 }
                             Txt { x: 78; width: parent.width - 78 - 250; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: modelData.name + " · " + modelData.value; font.pixelSize: 15; font.weight: Font.DemiBold }
                             Small { anchors.right: parent.right; width: 244; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight
-                                    text: modelData.verdict; color: modelData.good ? "#3DDC5A" : "#FFB547"; font.pixelSize: 12 }
+                                    text: modelData.verdict; color: modelData.good ? "#3DDC5A" : "#FFB547"; font.pixelSize: 14 }
                         }
                     }
                 }
-                Small { text: "YOU SEND" + ((tp.r.send || []).length ? " · KEEP SALARY (≤ 50 %)" : ""); font.pixelSize: 13 }
+                Small { text: "YOU SEND" + ((tp.r.send || []).length ? " · KEEP SALARY (≤ 50 %)" : ""); font.pixelSize: 14 }
                 Repeater {
                     model: tp.r.send || []
                     Item {
@@ -262,17 +262,17 @@ Item {
                     Small { required property string modelData; width: resCol.width; wrapMode: Text.Wrap; text: modelData; font.pixelSize: 14; color: "#C9A0FF" }
                 }
                 Column { width: parent.width; spacing: 2
-                    Small { text: "YOU GET"; font.pixelSize: 13 }
+                    Small { text: "YOU GET"; font.pixelSize: 14 }
                     Txt { width: parent.width; wrapMode: Text.Wrap; text: tp.r.get || ""; font.pixelSize: 17; font.weight: Font.DemiBold } }
                 Txt { width: parent.width; wrapMode: Text.Wrap; text: tp.r.values || ""; font.pixelSize: 16; font.weight: Font.Bold }
                 Small { width: parent.width; wrapMode: Text.Wrap; visible: !!tp.r.block; text: tp.r.block || ""; font.pixelSize: 14; color: "#FFB547" }
                 Rectangle { width: parent.width; height: 1; color: "#30FFFFFF" }
-                Small { text: "SALARY CAP · BEFORE → AFTER"; font.pixelSize: 13; color: App.header.accent }
+                Small { text: "SALARY CAP · BEFORE → AFTER"; font.pixelSize: 14; color: App.header.accent }
                 Item {
                     width: resCol.width; height: 16
                     Repeater { model: tp.r.capHead || []
                         Small { required property string modelData; required property int index
-                                x: 64 + index * (resCol.cw + 10); width: resCol.cw; elide: Text.ElideRight; text: modelData; font.pixelSize: 12 } }
+                                x: 64 + index * (resCol.cw + 10); width: resCol.cw; elide: Text.ElideRight; text: modelData; font.pixelSize: 14 } }
                 }
                 Repeater {
                     model: tp.r.capRows || []
@@ -290,7 +290,7 @@ Item {
                         }
                     }
                 }
-                Small { width: parent.width; wrapMode: Text.Wrap; text: tp.r.capNote || ""; font.pixelSize: 12 }
+                Small { width: parent.width; wrapMode: Text.Wrap; text: tp.r.capNote || ""; font.pixelSize: 14 }
                 Repeater {
                     model: tp.r.problems || []
                     Txt { required property var modelData; width: resCol.width; wrapMode: Text.Wrap; text: modelData.text
@@ -305,7 +305,7 @@ Item {
                tip: "The game's own trade and pick values, accept rule (medium) and cap rules; the answer rule reproduces all seven answers of a test run. Two answers: whether your side fills their wants." }
         Row {       // write the trade into a new slot (nhl27core.txwrite: CPU <-> CPU now; own-club trades behind one switch)
             anchors.right: parent.right; anchors.rightMargin: 24; y: parent.height - 50; spacing: 12
-            Small { anchors.verticalCenter: parent.verticalCenter; visible: !tp.i.applyOk; text: tp.i.applyWhy || ""; font.pixelSize: 13; color: "#B9B9C0" }
+            Small { anchors.verticalCenter: parent.verticalCenter; visible: !tp.i.applyOk; text: tp.i.applyWhy || ""; font.pixelSize: 14; color: "#B9B9C0" }
             Chip { text: "APPLY → NEW SLOT"; height: 38; fontSize: 15; enabled_: !!tp.i.applyOk && !tp.r.empty
                    onClicked: Trade.applyNewSlot() }
         }

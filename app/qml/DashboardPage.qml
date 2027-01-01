@@ -99,7 +99,7 @@ Item {
         Txt { x: 24; y: 188; width: parent.width - 48; elide: Text.ElideRight; text: dash.d.save ? dash.d.save.pending : ""; font.pixelSize: 20 }
         Txt { x: 24; y: 214; width: parent.width - 48; elide: Text.ElideRight; text: dash.d.save ? (dash.d.save.last || dash.d.save.backup) : ""; color: "#B9B9C0"; font.weight: Font.DemiBold; font.pixelSize: 18 }
         Txt { x: 24; y: 240; width: parent.width - 48; elide: Text.ElideRight; text: dash.d.save ? dash.d.save.file : ""; color: "#B9B9C0"; font.weight: Font.DemiBold; font.pixelSize: 18 }
-        Small { x: 24; y: 264; width: parent.width - 48; elide: Text.ElideRight; visible: dash.d.save && dash.d.save.locked > 0; color: "#FFB547"; font.pixelSize: 13
+        Small { x: 24; y: 264; width: parent.width - 48; elide: Text.ElideRight; visible: dash.d.save && dash.d.save.locked > 0; color: "#FFB547"; font.pixelSize: 14
                 text: dash.d.save ? dash.d.save.locked + " PLAYERS LOCKED TO 'THIS SEASON ONLY' EDITS" : "" }
         MouseArea { x: 0; y: 160; width: parent.width; height: 130; cursorShape: Qt.PointingHandCursor; onClicked: win.go("review") }
     }
@@ -142,7 +142,7 @@ Item {
               Hdr { text: "MOVERS" + (movP.mv.state === "ok" ? " · SINCE " + movP.mv.since : "") }
               Info { anchors.verticalCenter: parent.verticalCenter
                      tip: "Overall changes since the last snapshot (taken when the app opens), your team first." } }
-        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12
+        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 14
                 text: movP.mv.state === "ok" ? movP.mv.total + " PLAYERS" : "NO SNAPSHOT YET" }
         Txt {
             x: 24; y: 90; width: 552; wrapMode: Text.WordWrap; color: "#B9B9C0"; font.pixelSize: 19
@@ -188,13 +188,13 @@ Item {
                     Rectangle { x: 16; y: parent.height - 1; width: parent.width - 32; height: 1; color: "#18FFFFFF" }
                     Rectangle {
                         x: 24; y: 8; width: 70; height: 20; radius: 3; color: modelData.color
-                        Text { anchors.centerIn: parent; text: modelData.tag; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 13 }
+                        Text { anchors.centerIn: parent; text: modelData.tag; color: "#111"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 14 }
                     }
                     Txt { x: 104; y: 4; width: parent.width - 104 - 24; elide: Text.ElideRight; visible: parent.named
                           text: modelData.short; font.pixelSize: 19; color: modelData["new"] ? App.header.accent : "white" }
                     Small { x: 104; y: parent.named ? 29 : 6; width: parent.width - 104 - 24; elide: Text.ElideRight
                             wrapMode: parent.named ? Text.NoWrap : Text.WordWrap; maximumLineCount: parent.named ? 1 : 2
-                            text: modelData.text; font.pixelSize: 13; color: parent.named ? "#B9B9C0" : "white" }
+                            text: modelData.text; font.pixelSize: 14; color: parent.named ? "#B9B9C0" : "white" }
                 }
             }
         }

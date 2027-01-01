@@ -123,7 +123,7 @@ Item {
                     visible: (pp.p.pool || []).length > 0
                     width: 1180; height: 56
                     Rectangle { x: 24; width: 1132; height: 1; color: "#26FFFFFF" }
-                    Hdr { x: 24; anchors.verticalCenter: parent.verticalCenter; width: 900; elide: Text.ElideRight; font.pixelSize: 13
+                    Hdr { x: 24; anchors.verticalCenter: parent.verticalCenter; width: 900; elide: Text.ElideRight; sub: true
                           text: "GAME'S OWN BACKUP POOL · " + (pp.p.pool || []).length + " · OPENS READ ONLY" }
                     Chip { anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter; height: 34; fontSize: 15
                            text: pp.p.poolOpen ? "HIDE" : "SHOW"; onClicked: App.togglePickerPool() }

@@ -37,7 +37,9 @@ def _terms(t: dict) -> str:
     return "  ·  ".join(out)
 
 
-def _score(v) -> str:
+def _score(v, award="") -> str:
+    if award == "jennings" and isinstance(v, (int, float)):  # goals against: the formula counts them as minus
+        v = abs(v)
     return f"{v:g}" if isinstance(v, float) else str(v)
 
 
@@ -81,8 +83,21 @@ class AwardsBoard(QObject):
             d["winners"] = AW.winners(s)
         except Exception:                                    # noqa: BLE001
             d["winners"] = []
+        d["won"] = self._won(d) if d["races"] else {}
+        if bool(d["won"]) != bool(self._data.get("won")):    # the season was decided, or another franchise
+            self._tab = "winners" if d["won"] else "races"
         self._data = d
         self.changed.emit()
+
+    def _won(self, d) -> dict:
+        """award -> its winners, once the season of these stats is decided (the game hands the awards out in June)."""
+        day = self._save.date
+        season = None if day is None else day.year - 2026 - (day.month < 9)
+        out: dict = {}
+        for w in d["winners"]:
+            if w.get("award") and w.get("player") and w.get("year", 0) == season:
+                out.setdefault(w["award"], []).append(w["player"])
+        return out
 
     # ------------------------------------------------------------------ properties
     def _get_info(self):
@@ -94,10 +109,14 @@ class AwardsBoard(QObject):
         for key in AW.AWARDS:
             lst = races.get(key) or []
             lead = lst[0] if lst else None
+            won = d["won"].get(key) if key != "presidents" else None
+            if won and (not lead or lead["name"] not in won):       # the Calder after the rollover: the rookie flags are gone
+                lst = [{"name": won[0], "club": "", "score": None}]
+                lead = lst[0]
             gap = (lead["score"] - lst[1]["score"]) if len(lst) > 1 and isinstance(lead["score"], (int, float)) else None
             rows.append({"key": key, "title": TITLES.get(key, key.upper()),
                          "leader": (lead["name"] or "").upper() if lead else "–", "club": lead["club"] if lead else "",
-                         "score": _score(lead["score"]) if lead else "", "gap": _score(round(gap, 2)) if gap is not None else "",
+                         "score": _score(lead["score"], key) if lead and lead["score"] is not None else "", "gap": _score(round(gap, 2)) if gap is not None else "",
                          "mine": bool(lead) and lead.get("club") == d["mine"], "sel": key == self._award,
                          "empty": not lst})
         wins = []
@@ -108,7 +127,7 @@ class AwardsBoard(QObject):
                          "winner": (w.get("player") or "").upper(), "ahl": w["award"].startswith("ahl_"),
                          "coach": w["award"] == "jack_adams"})
         return {"ready": True, "tab": self._tab, "rows": rows, "error": d["racesError"], "mine": d["mine"],
-                "winners": wins, "nWinners": len(wins)}
+                "winners": wins, "nWinners": len(wins), "decided": bool(d["won"])}
 
     info = Property("QVariantMap", _get_info, notify=changed)
 
@@ -117,11 +136,15 @@ class AwardsBoard(QObject):
         if not d:
             return {}
         lst = (d["races"] or {}).get(self._award) or []
+        won = d["won"].get(self._award) if self._award != "presidents" else None
+        gone = bool(won) and (not lst or lst[0]["name"] not in won)
+        if gone:
+            lst = []
         return {"key": self._award, "title": TITLES.get(self._award, self._award.upper()),
                 "rows": [{"rank": i + 1, "name": (x["name"] or "").upper(), "pos": x.get("pos") or "", "club": x.get("club") or "",
-                          "score": _score(x["score"]), "terms": _terms(x.get("terms")), "mine": x.get("club") == d["mine"]}
+                          "score": _score(x["score"], self._award), "terms": _terms(x.get("terms")), "mine": x.get("club") == d["mine"]}
                          for i, x in enumerate(lst)],
-                "note": "NO ROOKIE FLAGS AFTER THE JUNE ROLLOVER" if self._award == "calder" and not lst
+                "note": "WON BY " + won[0].upper() if gone else "NO ROOKIE FLAGS AFTER THE JUNE ROLLOVER" if self._award == "calder" and not lst
                         else "PLAYOFFS ONLY" if self._award == "conn_smythe" and not lst else ""}
 
     race = Property("QVariantMap", _get_race, notify=changed)
