@@ -1,6 +1,6 @@
 # NHL 27 Manager
 
-**Franchise, Be a Pro, roster and gameplay editor for NHL 27.** Until version 0.7.0 it was called NHL 27 Franchise Manager.
+**Franchise, Be a Pro, roster and gameplay editor for NHL 27, with your own music in the game.** Until version 0.7.0 it was called NHL 27 Franchise Manager.
 
 A desktop app for your NHL 27 saves, for people who play the PS5 version on PC with
 [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator. It has five modes; click the
@@ -12,7 +12,7 @@ name next to NHL27 at the top left to switch:
 - [**Mods**](#mods): change how the game plays, and share it as a small file.
 - [**Music**](#music): your own music, horns and goal songs in the game.
 
-**New here?** The [quick start](docs/QUICK-START.md) shows the first steps, also together with the NHL 27 Music Manager.
+**New here?** The [quick start](docs/QUICK-START.md) shows the first steps.
 
 **Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
 
@@ -146,16 +146,16 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 
 Good to know:
 
-- For offline play only. For online play start the game in Faceoff, without this page. On Windows the app asks before it starts with presets when
-  Faceoff has an online ID.
+- For offline play only. For online play start the game in Faceoff, without this app. On Windows the app asks before it starts with presets or own
+  music when Faceoff has an online ID.
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.
 - A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.
 - Settings that are 0 or off in the normal game can't be changed yet.
-- With the [NHL 27 Music Manager](https://github.com/mayorgergich/nhl27-music-manager) open, its music is loaded together with the presets.
+- Your own music from the [Music](#music) mode starts together with the presets.
 - On Windows the app adds one option to Faceoff's settings for NHL 27 while it waits for **PLAY**, and takes it out again when the game runs.
 - Played with so far, on Linux: both included presets and decimals made on the Tuning page. They were started in another way than with
-  the button here: **START NHL 27** has not been tried with a real Faceoff yet, on Windows or Linux. Whole numbers and on/off settings have not been
+  the button here: with presets, **START NHL 27** has not been tried in the game yet. Whole numbers and on/off settings have not been
   played with either.
 
 <!-- pictures -->
@@ -167,15 +167,32 @@ In all pictures club logos and faces are left out on purpose. The app shows them
 Choose what plays at each moment of a game: in the menus, at whistles, for a goal, after a win and more. This is the engine of the
 [NHL 27 Music Manager](https://github.com/mayorgergich/nhl27-music-manager), now inside this app. Your game files are never changed.
 
-- Click a line, then choose **MY PLAYER** (the music player or browser that is open), **FILE**, **FOLDER**, **SILENCE** or **GAME**.
-- **START NHL 27** starts the game with your music and with the presets that are on. Changes you make while the game runs are heard at once.
-- You can close the app while you play: the music goes on, and ends with the game.
-- Settings of the Music Manager are taken over the first time. Close the Music Manager before you use this page; only one of them can play.
-- Own songs need FFmpeg, a free program by other people. When it is missing, a button at the top right gets it: on Windows **INSTALL FFMPEG** has
-  Windows' own installer (winget) fetch it; on Linux the button copies the command for your system.
+<!-- pictures -->
+| | |
+|---|---|
+| ![Soundtrack: every moment of a game with what plays there, and the start of the game](docs/music-soundtrack.jpg) | ![Teams: the music in one team's arena, with two lines of its own](docs/music-teams.jpg) |
+
+<!-- /pictures -->
+
+- **SOUNDTRACK:** click a line, then choose **MY PLAYER** (the music player or browser that is open), **FILE**, **FOLDER**, **SILENCE** or **GAME**.
+  Goals, horns and other short moments take files only.
 - **TEAMS:** other music in one team's arena, for every team of the game. What you don't set there is **DEFAULT**: it plays as in SOUNDTRACK.
 - **PLAYERS:** a goal song for a single player, also for your own pro. It is heard in every arena.
 - **GAME SONGS:** every song of the game, and of your own folders: listen to it, or switch it off.
+- **START NHL 27** starts the game with your music and with the presets that are on. Changes you make while the game runs are heard at once.
+
+Good to know:
+
+- For offline play only, like the presets. For online play start the game in Faceoff itself.
+- Start the game with the button here. Started in another way, it has its own music. You can close the app while you play: the music goes on, and ends
+  with the game. On Windows wait with that until the game runs.
+- Own songs need FFmpeg, a free program by other people. When it is missing, a button at the top right gets it: on Windows **INSTALL FFMPEG** has
+  Windows' own installer (winget) fetch it; on Linux the button copies the command for your system.
+- **Coming from the Music Manager?** Its settings are copied the first time you open this mode; its own stay as they are. Use one of the two: while
+  the Music Manager is open, this page asks you to close it.
+- Played with so far, on Linux, with Cider as the music player: songs in the menus, before the game, at whistles and penalties, and a goal horn of
+  one team. Goal songs, goal songs of single players, intermission, win and loss have not been heard in a game with this version.
+- On Windows nothing of this mode has been tried on a real PC yet. Taking the sound of a music player there is experimental.
 
 ## Start
 
@@ -203,7 +220,8 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
   **SAVES & BACKUPS** puts any franchise backup back.
 - **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster or a pro is saved
   only while it is closed.
-- The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu. It then asks GitHub for the newest version
+- The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu, or **INSTALL FFMPEG** in the Music mode (then winget
+  downloads FFmpeg). For updates it asks GitHub for the newest version
   number and offers the download page. It sends nothing about you or your saves, and it installs nothing by itself.
 
 Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager` (Windows) or

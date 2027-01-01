@@ -1,56 +1,57 @@
-# Quick start: NHL 27 Manager and NHL 27 Music Manager
+# Quick start: NHL 27 Manager
 
 For players who already run NHL 27 (version 01.003.001) with [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff).
-The two tools are independent: use one, or both.
 
-| | [NHL 27 Manager](https://github.com/mayorgergich/nhl27-franchise-manager) | [NHL 27 Music Manager](https://github.com/mayorgergich/nhl27-music-manager) |
-|---|---|---|
-| For | franchise, Be a Pro, rosters, gameplay presets | your own music, goal horns and goal songs |
-| Open while you play? | no | **yes**, or the game's own music comes back |
+One app for franchise, Be a Pro, rosters, gameplay presets and, since version 0.9.0, your own music, goal horns and goal songs.
+If you want nothing but the music, the separate [NHL 27 Music Manager](https://github.com/mayorgergich/nhl27-music-manager) is still there.
 
 ## 1. Install
 
-**Windows:** download the zip, right-click it, **Extract All**, and open the `.exe`. The apps are not signed, so Windows may ask:
-**More info**, then **Run anyway**.
+**Windows:** download the zip from the [releases](https://github.com/mayorgergich/nhl27-franchise-manager/releases), right-click it, **Extract All**,
+and open `NHL 27 Manager.exe`. The app is not signed, so Windows may ask: **More info**, then **Run anyway**.
 
 **Linux:** download the AppImage, right-click it, **Properties**, allow it to run as a program, then double-click it.
 
 ## 2. First start
 
-**NHL 27 Manager** asks for two folders: your Faceoff folder (for the saves) and the NHL 27 game folder.
-Click the name next to **NHL27** at the top left to switch between Franchise, Be a Pro, Rosters and Mods.
+The app asks for two folders: your Faceoff folder (for the saves) and the NHL 27 game folder, the one that holds `Data` and `Patch`.
+A packed game (with a file `ampr_zstd.index`) works too.
 
-**Music Manager**
-1. **Choose the game folder**, the one that holds the folders `Data` and `Patch`. A packed game (with a file `ampr_zstd.index`) works
-   too, from NHL 27 Manager 0.8.1 and Music Manager 0.3.4 on.
-2. Click **My player everywhere** to hear your music player in the whole game, or choose for each line.
-3. Your own files and goal horns need FFmpeg. When it is missing, Music Manager 0.3.5 and newer show a button: on Windows **Install FFmpeg**
-   installs it, on Linux it copies the command for your system.
+Click the name next to **NHL27** at the top left to switch between Franchise, Be a Pro, Rosters, Mods and Music.
 
-## 3. Start the game
+## 3. Your own music
+
+1. Open **Music** and click **MY PLAYER EVERYWHERE** to hear your music player in the whole game, or choose for each line.
+2. Goals, horns and other short moments take a file: click the line, then **FILE**. That needs FFmpeg. When it is missing, a button at the top
+   right installs it on Windows; on Linux it copies the command for your system.
+3. Start a song in your player, then click **START NHL 27**.
+
+**You used the Music Manager before?** Its settings are copied the first time you open **Music**. Close the Music Manager first, and use one of the two
+from then on.
+
+## 4. Start the game
 
 | You want | Start the game like this |
 |---|---|
 | Edited franchise, pro or roster | In Faceoff, as always. Save your edits while the game is closed |
-| Your own music | Start a song in your player, then click the start button in the **Music Manager** |
-| A gameplay preset | Switch it on under **Mods** and click **START NHL 27** in the **NHL 27 Manager** |
-| Music **and** a preset | Open the Music Manager first, then **START NHL 27** in the **NHL 27 Manager** |
-| **Online play** | Switch **Own music** off, and start in **Faceoff** itself. No presets |
+| Your own music | **START NHL 27** in **Music** |
+| A gameplay preset | Switch it on under **Mods**, then **START NHL 27** |
+| Music **and** a preset | The same button, in **Music** or **Mods**: it starts with both |
+| **Online play** | In **Faceoff** itself, not with this button. No own music, no presets |
 
-On Windows the start buttons open Faceoff: press **Play NHL 27** there. On Linux they start the game at once.
+On Windows the button opens Faceoff: press **Play NHL 27** there, and keep the app open until the game runs. On Linux the game starts at once.
 
 A new roster is not used by itself: load it in the game. A new franchise can start with it (choose **Custom**).
 
-## 4. Is it working?
+## 5. Is it working?
 
-- **Music:** the dot at the top of the Music Manager turns green.
+- **Music:** the dot at the top right turns green when the game is connected.
 - **Presets:** the Mods page shows what Faceoff loaded.
-- **Online:** your name shows in the game. If it doesn't, **Own music** or a preset was still on.
+- **Online:** your name shows in the game. If it doesn't, the game was started with own music or a preset.
 
 ## Your saves
 
-NHL 27 Manager writes nothing until you press **APPLY** or **SAVE**. Before every change to a franchise or a pro it makes a full
-backup, and rosters are always saved as new ones. The Music Manager never touches your saves.
+Nothing is written until you press **APPLY** or **SAVE**. Before every change to a franchise or a pro the app makes a full backup, and rosters are
+always saved as new ones. The music never touches your saves.
 
-Something wrong? Tell us: [NHL 27 Manager](https://github.com/mayorgergich/nhl27-franchise-manager/issues) ·
-[Music Manager](https://github.com/mayorgergich/nhl27-music-manager/issues)
+Something wrong? [Tell us](https://github.com/mayorgergich/nhl27-franchise-manager/issues).
