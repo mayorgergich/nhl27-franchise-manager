@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """The game's own pause menu during the team intro, and the song pop-up while the puck is in play.
-usage: python3 music_pause_check.py --songs songs.json --proofs FOLDER [--manager FOLDER]
-Four parts side by side with the stand-ins of the Music Manager's proofs folder: nothing can be heard. About 30 seconds. Needs FFmpeg."""
+usage: python3 music_pause_check.py --songs songs.json [--manager FOLDER]
+Four parts side by side with the stand-ins of standin.py: nothing can be heard. About 30 seconds. Needs FFmpeg."""
 import argparse, json, os, struct, subprocess, sys, tempfile, threading, time, wave
 here = os.path.dirname(os.path.abspath(__file__)); a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-a.add_argument("--songs", required=True); a.add_argument("--proofs", required=True); a.add_argument("--port", type=int, default=27305)
+a.add_argument("--songs", required=True); a.add_argument("--port", type=int, default=27305)
 a.add_argument("--manager", default=os.path.join(here, "..", "music")); a.add_argument("--part", type=int, help=argparse.SUPPRESS); a = a.parse_args()
 if not a.part:
-    runs = [subprocess.Popen([sys.executable, __file__, "--songs", a.songs, "--proofs", a.proofs, "--manager", a.manager, "--port", str(a.port + n), "--part", str(n + 1)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in range(4)]
+    runs = [subprocess.Popen([sys.executable, __file__, "--songs", a.songs, "--manager", a.manager, "--port", str(a.port + n), "--part", str(n + 1)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in range(4)]
     out = [r.communicate()[0] for r in runs]; lines = [x for o in out for x in o.splitlines() if x.startswith(("ok  ", "FAILED", "Traceback")) or "Error" in x]
     bad = sum(not x.startswith("ok  ") for x in lines) + sum(r.returncode != 0 for r in runs); print(*lines, f"{bad} failed", sep="\n"); sys.exit(bad > 0)
-sys.path[:0] = [a.manager, a.proofs]; sys.dont_write_bytecode = True
+sys.path[:0] = [a.manager, here]; sys.dont_write_bytecode = True
 import numpy as np
 import game_patch, music_manager as M, player, sources, standin
 from events import keys_of

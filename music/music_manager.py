@@ -400,7 +400,7 @@ class Manager:
                 threading.Thread(target=gone.close, daemon=True).start()
             if uses_player and self.player is None and player.backend() and not lost:
                 self.player = player.PlayerSource(self.conf["player"], self.pump)
-                self.player.cues, self.player.cue_data, self.player.voice, self.player.flow = {}, b"", None, 0
+                self.player.cues, self.player.cue_data, self.player.voice, self.player.flow = {}, b"", None, 0; self.player.until = 0
                 self.player.open()
             for key, c in wanted.items():
                 before, tracks = old.get(key), []
@@ -428,7 +428,7 @@ class Manager:
                     source = self.player
                 elif c["source"] in ("song", "list"):
                     source = Deck(self.library, tracks, bool(c.get("shuffle", False)), c.get("seed"), float(c.get("start", 0)) if c["source"] == "song" else 0, key.partition(":")[0] in TRIGGERS)
-                    source.cues, source.cue_data, source.voice, source.flow = {}, b"", None, 0
+                    source.cues, source.cue_data, source.voice, source.flow = {}, b"", None, 0; source.until = 0
                 self.events[key] = Event(key, dict(c), source)
             self.openings = {k: self.opening_of(k, e) for k, e in self.events.items() if e.base == "team-intro" and e.source is not None}
             if self.build_swaps(old, off, ready):
@@ -477,7 +477,7 @@ class Manager:
                 continue
             source = GameDeck(self.root, songs, line in TRIGGERS) if songs else None
             if source:
-                source.cues, source.cue_data, source.voice, source.flow = {}, b"", None, 0
+                source.cues, source.cue_data, source.voice, source.flow = {}, b"", None, 0; source.until = 0
             e = self.events[key] = Event(line, dict(source="list" if songs else "silent"), source)
             e.gain, e.go_on = 1.0, False        # the game's own songs are as loud as they should be
             e.fade_out, e.ready = 0, (1.0, 0)   # and end as it ends them
@@ -655,7 +655,8 @@ class Manager:
             return None
         if e.source is None:
             return (SILENT, 0) if e.conf["source"] == "silent" else None
-        if not getattr(e.source, "live", False) or ((e.source.cues or e.source.ready() or e.source.coming() or e.source.voice in self.voices) and e.source.alive()):
+        # until: a song of the game has just ended and the player's goes on. Its stock can be empty then, when the player was silent between two songs.
+        if not getattr(e.source, "live", False) or ((e.source.cues or e.source.ready() or e.source.coming() or e.source.voice in self.voices or time.monotonic() < e.source.until) and e.source.alive()):
             return OWN, e.source.cues.get(e.ready, 0)
         if self.opening and e.base in OPENING and e.source.alive() and len(e.source.stock) >= RATE // 4 * FRAME:
             return OWN, 0                       # the same song goes on, also when little of it lies ready
@@ -1346,6 +1347,7 @@ class Manager:
             over = self.match and not opening and not s.rest and (self.new_songs(s) if v.event.key in MENUS else v.event.base in GO_ON and not others)       # the next one wants a new song
             if (v.event.go_on and not over) or opening or (v.laid and len(unheard) == v.laid * FRAME):       # or a new song that was never heard
                 s.give_back(unheard)
+                s.until = time.monotonic() + FLOW
             elif v.paused and not v.laid:
                 pass                            # the new song is already on its way
             elif live and not v.paused and (others or (v.total and blocks >= v.total)):     # the game goes on with another song: ours plays on
