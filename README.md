@@ -11,6 +11,8 @@ name next to NHL27 at the top left to switch:
 - [**Rosters**](#roster-editor): edit rosters for the game and for new franchises.
 - [**Mods**](#mods): change how the game plays, and share it as a small file.
 
+**New here?** The [quick start](docs/QUICK-START.md) shows the first steps, also together with the NHL 27 Music Manager.
+
 **Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
 
 ## Franchise Mode
