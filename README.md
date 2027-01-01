@@ -11,7 +11,7 @@ emulator. Your installed game is never changed, and the app makes a backup befor
 ![Franchise, Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
 <!-- /pictures -->
 
-**Status: test version.** It is made and played with on Linux. The Windows version is tested with Wine, because we have no Windows PC of our own. If you use it
+**Status: BETA**, on the way to version 1.0.0. It is made and played with on Linux. The Windows version is tested with Wine, because we have no Windows PC of our own. If you use it
 on Windows, [tell us how it goes](https://github.com/mayorgergich/nhl27-franchise-manager/issues). What has been tried in the game stands at the end of each guide.
 
 ## Guides
