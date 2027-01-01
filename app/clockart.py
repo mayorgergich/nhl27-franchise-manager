@@ -291,7 +291,8 @@ def clock(own: bytes, d: dict) -> bytes:
     team = {"Team": _row(d)} if d["clubs"] else {}
     if d["layout"] == "line":
         high = {"_mainShootoutMount": (0, BELOW), "_goalMount": (0, BELOW), "_mainPostGoalMount": (80, BELOW), "_logoMount": (0, BELOW)}
-        return C.skin(own, front=True, back=True, at=LINE_AT, logos=bool(d["clubs"]), inks=_inks(d), boxed=False, apart=((PERIOD[2] // 2, 8), (CLOCK[0] - PERIOD[0] + CLOCK[2] // 2, 4)),
+        return C.skin(own, front=True, back=True, at=LINE_AT, logos=bool(d["clubs"]), inks=_inks(d), boxed=False, apart=((PERIOD[2] // 2 - 2, 8), (CLOCK[0] - PERIOD[0] + CLOCK[2] // 2 - 2, 4)),      # a text begins 2 pixels inside its label
+                     
                       styles={**team, "Time": {"periodLabelProps": {"style": "FONT_HEADER_7"}}, "Logo": flat},
                       places={**high, "_awayTeamMount": (0, 0), "_homeTeamMount": (199, 0), "_timeMount": (PERIOD[0], 0), "_statsMount": (-3000, 0), "_gameStipulationMount": (PERIOD[0], 45)},
                       messages={"_awayMessageMount": (0, 46), "_homeMessageMount": (199, 46), "_commonMessageMount": (PERIOD[0], 45)})
