@@ -139,28 +139,24 @@ Item {
                     Column {
                         Txt { text: modelData.text; font.pixelSize: 21; width: 590; wrapMode: Text.WordWrap; color: modelData.ok ? "white" : "#FFB547"
                               maximumLineCount: 2; elide: Text.ElideRight }
-                        Small { visible: modelData.detail !== ""; text: modelData.detail.toUpperCase(); width: 590; wrapMode: Text.WordWrap; font.pixelSize: 13
+                        Small { visible: modelData.detail !== ""; text: modelData.detail.toUpperCase(); width: 590; wrapMode: Text.WordWrap; font.pixelSize: 14
                                 maximumLineCount: 2; elide: Text.ElideRight }
                     }
                 }
             }
         }
         Rectangle { x: 24; y: 400 + rp.ex; width: parent.width - 48; height: 1; color: "#30FFFFFF" }
-        Hdr { x: 24; y: 414 + rp.ex; text: "EDIT MODE"; font.pixelSize: 13 }
+        Row { x: 24; y: 412 + rp.ex; spacing: 8
+              Hdr { text: "EDIT MODE"; sub: true }
+              Info { tip: "Keep progress: the current, season-start and projected ratings all move by the same amount.\nThis season only: the projection stays, so the game pulls the rating back toward it. Players the game is progressing in mid-season are locked." } }
         Row {
             x: 24; y: 436 + rp.ex; spacing: 10
             Chip { text: "KEEP PROGRESS · EDITS LAST"; primary: rp.r.mode === "progression"; height: 36; fontSize: 16; onClicked: App.setEditMode("progression") }
             Chip { text: "THIS SEASON ONLY · FADES BACK"; primary: rp.r.mode === "current"; height: 36; fontSize: 16; onClicked: App.setEditMode("current") }
         }
-        // the game recomputes live = season start + f x (projected - season start) + a small modifier as it sims
         Small {
-            x: 24; y: 482 + rp.ex; width: parent.width - 48; wrapMode: Text.WordWrap; font.pixelSize: 13
-            maximumLineCount: 5; elide: Text.ElideRight
-            color: rp.r.mode === "progression" ? "#B9B9C0" : "#FFB547"
-            text: rp.r.mode === "progression"
-                ? "SETS THE LIVE RATING AND MOVES THE SEASON-START AND PROJECTED RATINGS BY THE SAME AMOUNT. THE GAME RECOMPUTES LIVE RATINGS FROM THOSE TWO, SO THE EDIT SHOULD HOLD THROUGH THE SEASON AND THE SUMMER. NOT SEEN IN-GAME YET, AND HOW THE GAME SETS NEXT SEASON'S PROJECTION IS STILL OPEN."
-                : "SETS ONLY THE LIVE AND SEASON-START RATINGS; THE PROJECTION STAYS. THE GAME PULLS LIVE RATINGS TOWARD ITS PROJECTION AS IT SIMS AND CLOSES BIG GAPS IN THE SUMMER, SO THE EDIT FADES (XHEKAJ DEF. AWARENESS 91 WAS 82 AGAIN BY JULY 7). "
-                  + (rp.r.lockedCount || 0) + " PLAYERS THE GAME IS PROGRESSING MID-SEASON ARE LOCKED IN THIS MODE."
+            x: 24; y: 484 + rp.ex; visible: rp.r.mode !== "progression" && (rp.r.lockedCount || 0) > 0; color: "#FFB547"; font.pixelSize: 15
+            text: rp.r.lockedCount + " PLAYERS LOCKED IN THIS MODE"
         }
         Chip { x: 24; y: 590 + rp.ex; text: "APPLY " + (rp.r.ratings || 0) + " CHANGE" + (rp.r.ratings === 1 ? "" : "S") + "  ⟶"; primary: !!rp.r.canApply; enabled_: !!rp.r.canApply; height: 50; fontSize: 21; onClicked: App.prepareApply() }
         Row {
@@ -168,8 +164,7 @@ Item {
             Chip { text: "EXPORT CSV"; height: 40; onClicked: App.exportCsv() }
             Chip { text: "IMPORT CSV"; height: 40; onClicked: win.importCsv() }
             Chip { text: "REVERT ALL"; height: 40; enabled_: (rp.r.ratings || 0) > 0; onClicked: App.revertAll() }
+            Info { anchors.verticalCenter: parent.verticalCenter; tip: "CSV files go to " + App.csvFolder() + ".\nAn import adds the changed cells to these pending changes. Nothing is written until you apply." }
         }
-        Small { x: 24; y: 704 + rp.ex; width: parent.width - 48; wrapMode: Text.WordWrap; font.pixelSize: 12
-                text: "CSV FILES GO TO " + App.csvFolder().toUpperCase() + ". AN IMPORT ADDS CHANGED CELLS TO THESE PENDING CHANGES; NOTHING IS WRITTEN UNTIL YOU APPLY." }
     }
 }

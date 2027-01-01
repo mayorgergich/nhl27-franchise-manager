@@ -441,13 +441,13 @@ def takes(s: Setting, v):
         low, high = (float("-inf") if s.least is None else s.least), (float("inf") if s.most is None else s.most)
         if not low - 1e-6 * abs(low) <= v <= high + 1e-6 * abs(high):
             raise Refused(f"{name}: {v:g} is outside {low:g} to {high:g}")
-    if s.where is None and not _same(s, v):
+    if s.where is None and not same(s, v):
         raise Refused(f"{name}: the game sets it in a way that leaves no room for another value")
     if s.type == "int" and not -1 << 31 <= v < 1 << 31:
         raise Refused(f"{name}: {v:g} is too large")
 
 
-def _same(setting, v):
+def same(setting, v):
     return struct.pack("<f", setting.default) == struct.pack("<f", v) if setting.type == "float" else setting.default == v
 
 
@@ -462,7 +462,7 @@ def make(game: Game, presets) -> dict:
     leas, memory, new, sure = game.names(changes), [], {}, False
     for c in changes.values():
         s, v = _fits(game, c, leas), c["value"]
-        if _same(s, v):
+        if same(s, v):
             continue
         if s.type == "float":
             number = struct.pack("<f", v)
@@ -530,7 +530,7 @@ def compare(game: Game, path) -> dict:
         if old.type == "float" and new.where is not None:
             at = new.where + 8 + struct.unpack("<i", tuned.read(new.where + 4, 4))[0]
             targets.append(tuned.place(at, 4))              # a number the other tool put somewhere in the program
-        if old.name in seen or _same(old, new.default):
+        if old.name in seen or same(old, new.default):
             continue
         seen.add(old.name)
         v = new.default if old.type != "float" else float(f"{new.default:.7g}")

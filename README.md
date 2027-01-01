@@ -49,7 +49,7 @@ Save in the game, press **REFRESH** in the app, and see where your career stands
 | **Ratings** | Every rating: at the start, now and projected, with its EXP and how much is missing for the next point |
 | **Edit** | Change your pro: ratings, X-Factors and their tiers, trait points, X-Factor points, energy and trait nodes |
 | **Skill Points** | Every node you can buy now, which ratings it raises and how much it helps per point, and a plan for 3 to 40 trait points |
-| **Conversations** | What each tone usually brings, and what every answer does in the talks with your coach, GM, agent, teammates and the media |
+| **Talks** | What each tone usually brings, and what every answer does in the talks with your coach, GM, agent, teammates and the media |
 | **Line & Grades** | Your line score, how far the next line or the NHL is, how close you are to moving down, and the EXP for each game grade |
 | **Energy** | A weekly plan: choose how you spend your energy and see the trait points, X-Factor points and health after some weeks. Also what each X-Factor costs |
 | **Sim Check** | What to settle before you simulate, and how far you can sim before weekly energy is lost |
@@ -129,14 +129,14 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 <!-- pictures -->
 | | |
 |---|---|
-| ![Presets: two gameplay presets with their switches, and the start of the game](docs/mods-presets.jpg) | ![Tuning: the puck settings of BASICS with a tip, the normal values and the allowed ranges](docs/mods-tuning.jpg) |
+| ![Presets: two gameplay presets with their switches, and the start of the game](docs/mods-presets.jpg) | ![Tuning: the puck settings of BASICS with their sliders, and a new preset with three changed values](docs/mods-tuning.jpg) |
 
 <!-- /pictures -->
 
 - **Presets:** two are included, **Bounce only** and **Bouncy puck**. Their values come from SonkuModz, the creator of
   [HMS (HockeyModdingSuite)](https://github.com/SonkuModz/HockeyModdingSuite), and are included with permission. When two
   presets set the same value differently, the page says so.
-- **Tuning:** make your own. **BASICS** has about 250 settings with clear names, from puck bounce to line changes; hover over one to see
+- **Tuning:** make your own. Drag a slider or type a value; the game's normal value is in the middle. **BASICS** has about 250 settings with clear names, from puck bounce to line changes; hover over one to see
   what it changes. **ALL SETTINGS** lists about 15,000 from your copy of the game, by area, with a search and favourites; a button adds
   about 4,000 that have nothing to do with match play. You see the normal value and the allowed range, and values outside it can't be saved.
 - **Share:** **EXPORT** saves a preset as one small `.nhl27preset` file with names and numbers, nothing of the game. **IMPORT PRESET**
@@ -188,7 +188,7 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
   after a fight, and goals that tie the game, take the lead, or come on the power play, short-handed or in overtime; the same for goals against. What you don't set plays as the line above it.
 - **FADE IN** and **FADE OUT:** a song ends softly before the puck is dropped, and none of your music plays while the puck is in play. **UNDER THE HORN:** how
   loud the intro song stays while the arena's horn sounds.
-- **TEAMS:** other music in one team's arena, for every team of the game. What you don't set there is **DEFAULT**: it plays as in SOUNDTRACK.
+- **TEAMS:** other music in one team's arena, for every team of the game. What you set there is marked **ITS OWN**; the rest plays as in SOUNDTRACK.
 - **PLAYERS:** a goal song for a single player, also for your own pro. It is heard in every arena.
 - **GAME SONGS:** every song of the game, and of your own folders: listen to it, or switch it off.
 - **START NHL 27** starts the game with your music and with the presets that are on. Changes you make while the game runs are heard at once.
@@ -270,7 +270,8 @@ Linux. Both put the app next to its own copy of Python and Qt; their licences ar
 ## Thanks
 
 - **SonkuModz**, the creator of [HMS (HockeyModdingSuite)](https://github.com/SonkuModz/HockeyModdingSuite), for the
-  puck values in the two included presets, and for showing that the gameplay of NHL 27 can be tuned.
+  puck values in the two included presets, for showing that the gameplay of NHL 27 can be tuned, and for the groups of
+  about 2,200 settings on the Tuning page.
 
 ## Licence
 

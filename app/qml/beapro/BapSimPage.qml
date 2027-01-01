@@ -125,7 +125,7 @@ Item {
                     Rectangle { anchors.bottom: parent.bottom; anchors.bottomMargin: 24; width: parent.width; height: Math.max(3, (hb.tall - 22) * hi.modelData.health / 100); radius: 1
                                 color: hi.modelData.health >= 90 ? pg.good : hi.modelData.health >= 76 ? pg.warn : pg.bad; opacity: 0.85
                                 Num { anchors.horizontalCenter: parent.horizontalCenter; y: -21; text: hi.modelData.health; font.pixelSize: 15 } }
-                    Lab { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; text: hi.modelData.date; font.pixelSize: 13 } } }
+                    Lab { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; text: hi.modelData.date; font.pixelSize: 14 } } }
         }
     }
 }

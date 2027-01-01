@@ -124,3 +124,31 @@ def face(art) -> str:
 def faces() -> list[int]:
     """The numbers of every portrait the game has."""
     return [int(n) for n in _STATE.get("cat", {}).get("face", ())]
+
+
+def club_logo(full_name) -> str:
+    """A club's logo by its full name, for Logo.qml; "" without a picture."""
+    art = _STATE.get("cat", {}).get("clubs", {}).get(norm(full_name))
+    return f"club::::{art}" if art is not None and _has("logo", art) else ""
+
+
+def portraits() -> dict:
+    """{plain name: [the portraits' numbers]} of the players in the game's default roster; {} without one."""
+    from . import tdb
+    from .container import read_slot
+    try:
+        bio = tdb.TDB(read_slot(gamedata.default_roster()).dec).table("cPbu")
+        out: dict = {}
+        for i in range(bio.cur_records):
+            if bio.get(i, "LcvS"):                                         # has a portrait
+                name = f"{bio.text(i, 'PedH')} {bio.text(i, 'RMbQ')}".replace("\0", "")
+                out.setdefault(plain(name), []).append(bio.get(i, "rnOl"))
+        return out
+    except Exception:                                                       # noqa: BLE001  (no roster: the pages show initials)
+        return {}
+
+
+def portrait_url(known: dict, name: str) -> str:
+    """The face of a player by name; "" when several share the name."""
+    arts = {a for a in known.get(plain(name), ()) if _has("face", a)}
+    return f"{URL}face/{arts.pop()}" if len(arts) == 1 else ""

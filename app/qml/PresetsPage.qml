@@ -35,7 +35,7 @@ Item {
                             color: row.modelData.on ? "#1EFFFFFF" : "#0CFFFFFF"; border.color: row.note ? "#FF5A5A" : row.modelData.on ? "#603DDC7A" : "transparent" }
                 Toggle { objectName: "switch-" + row.modelData.key; x: 32; y: 24; on: row.modelData.on; can: row.modelData.on || !row.modelData.error; onClicked: Presets.toggle(row.modelData.key) }
                 Row { x: 120; y: 18; spacing: 10
-                      Txt { text: row.modelData.name; font.pixelSize: 28; width: Math.min(implicitWidth, 470); elide: Text.ElideRight; color: row.modelData.error ? "#8D95A6" : "white" }
+                      Txt { text: row.modelData.name; font.pixelSize: 28; width: Math.min(implicitWidth, row.modelData.mine ? 400 : 470); elide: Text.ElideRight; color: row.modelData.error ? "#8D95A6" : "white" }
                       Info { visible: row.modelData.tip !== ""; anchors.verticalCenter: parent.verticalCenter; tip: row.modelData.tip }
                       Tag { visible: row.modelData.mine; anchors.verticalCenter: parent.verticalCenter; text: "MINE"; tint: "#8D95A6"; tip: "From your presets folder" }
                       Tag { visible: row.modelData.tested; anchors.verticalCenter: parent.verticalCenter; text: "TESTED"; tint: "#3DDC7A"; tip: "Its author says it was tried in the game" } }
@@ -44,6 +44,8 @@ Item {
                     anchors.right: parent.right; anchors.rightMargin: 30; y: 20; spacing: 8
                     Chip { visible: row.modelData.readable; objectName: "edit-" + row.modelData.key; height: 30; fontSize: 14; text: row.modelData.mine ? "EDIT" : "COPY"
                            onClicked: { Tuning.edit(row.modelData.key); win.go("tuning") } }
+                    Chip { visible: row.modelData.readable && row.modelData.mine; objectName: "copy-" + row.modelData.key; height: 30; fontSize: 14; text: "COPY"
+                           onClicked: { Tuning.copy(row.modelData.key); win.go("tuning") } }
                     Chip { visible: row.modelData.readable; objectName: "export-" + row.modelData.key; height: 30; fontSize: 14; text: "EXPORT"
                            onClicked: { exportDialog.key = row.modelData.key; exportDialog.selectedFile = Presets.exportUrl(row.modelData.key); exportDialog.open() } }
                     Chip { visible: row.modelData.mine; objectName: "remove-" + row.modelData.key; height: 30; fontSize: 14; text: "REMOVE"; onClicked: Presets.remove(row.modelData.key) }

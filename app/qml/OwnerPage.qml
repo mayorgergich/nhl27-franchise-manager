@@ -45,14 +45,14 @@ Item {
                     }
                     Column {
                         x: 440; width: 150; anchors.verticalCenter: parent.verticalCenter
-                        Small { text: "ACTUAL"; font.pixelSize: 11 }
+                        Small { text: "ACTUAL"; font.pixelSize: 14 }
                         Txt { width: 150; elide: Text.ElideRight; text: (gr.modelData.actualEst ? "≈" : "") + gr.modelData.actual; font.pixelSize: 19 }
                     }
                     Txt { x: 600; anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.state; color: gr.modelData.color
                           font.pixelSize: 18; font.weight: Font.ExtraBold }
                     Column {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        Small { anchors.right: parent.right; text: "JOB TODAY"; font.pixelSize: 11 }
+                        Small { anchors.right: parent.right; text: "JOB TODAY"; font.pixelSize: 14 }
                         Txt { anchors.right: parent.right; text: (gr.modelData.gradeEst ? "≈" : "") + gr.modelData.grade; font.pixelSize: 24
                               font.weight: Font.ExtraBold
                               color: gr.modelData.grade.charAt(0) === "+" ? "#3DDC5A" : gr.modelData.grade.charAt(0) === "-" ? "#FF5A5A" : "white" }
@@ -64,10 +64,10 @@ Item {
         Item {
             x: 24; y: 300 + op.ex / 2; width: 772; height: 440
             Rectangle { width: parent.width; height: 1; color: "#30FFFFFF" }
-            Hdr { y: 16; text: "JOB SCORE"; font.pixelSize: 13 }
+            Hdr { y: 16; text: "JOB SCORE"; sub: true }
             Txt { id: jobBig; y: 36; text: op.i.job || "–"; font.pixelSize: 64; font.weight: Font.ExtraBold }
             Small { x: jobBig.width + 16; y: 62; text: "TRUST " + (op.i.trust || "–"); font.pixelSize: 15 }
-            Hdr { y: 128; text: "SEASON BOOKS (SUMMER)"; font.pixelSize: 13 }
+            Hdr { y: 128; text: "SEASON BOOKS (SUMMER)"; sub: true }
             Column {
                 y: 152; spacing: 6
                 Repeater {
@@ -77,7 +77,7 @@ Item {
                           Txt { text: modelData.value; font.pixelSize: 18 } }
                 }
             }
-            Hdr { x: 400; y: 128; text: "CASH FOR A BOOKS TERM OF"; font.pixelSize: 13 }
+            Hdr { x: 400; y: 128; text: "CASH FOR A BOOKS TERM OF"; sub: true }
             Column {
                 x: 400; y: 152; spacing: 6
                 Repeater {
@@ -107,9 +107,9 @@ Item {
         }
         Item {
             x: 24; y: 340; width: 422; height: 120
-            Small { x: 0; text: "BUDGET"; font.pixelSize: 12 }
-            Small { x: 200; text: "LEFT"; font.pixelSize: 12 }
-            Small { x: 310; text: "SPENT"; font.pixelSize: 12 }
+            Small { x: 0; text: "BUDGET"; font.pixelSize: 14 }
+            Small { x: 200; text: "LEFT"; font.pixelSize: 14 }
+            Small { x: 310; text: "SPENT"; font.pixelSize: 14 }
             Column {
                 y: 20; spacing: 4
                 Repeater {
@@ -122,7 +122,7 @@ Item {
             }
         }
         Rectangle { x: 24; y: 470; width: 422; height: 1; color: "#30FFFFFF" }
-        Hdr { x: 24; y: 486; text: "FANS"; font.pixelSize: 13 }
+        Hdr { x: 24; y: 486; text: "FANS"; sub: true }
         Column {
             x: 24; y: 512; spacing: 5
             Repeater {
@@ -142,10 +142,10 @@ Item {
               text: "AUTO FINANCES ON"; tint: "#B9B9C0"; tip: op.i.pricesNote || "" }
         Item {
             x: 24; y: 52; width: 412; height: 18
-            Small { text: "ITEM"; font.pixelSize: 11 }
-            Small { x: 200; text: "PRICE"; font.pixelSize: 11 }
-            Small { x: 270; text: "DEFAULT"; font.pixelSize: 11 }
-            Small { x: 350; text: "INDEX"; font.pixelSize: 11 }
+            Small { text: "ITEM"; font.pixelSize: 14 }
+            Small { x: 200; text: "PRICE"; font.pixelSize: 14 }
+            Small { x: 270; text: "DEFAULT"; font.pixelSize: 14 }
+            Small { x: 350; text: "INDEX"; font.pixelSize: 14 }
         }
         ListView {
             x: 24; y: 72; width: 412; height: 380 + op.ex / 2; clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -162,15 +162,15 @@ Item {
         Rectangle { x: 24; y: 470 + op.ex / 2; width: 412; height: 1; color: "#30FFFFFF" }
         Row {
             x: 24; y: 486 + op.ex / 2; spacing: 8
-            Hdr { text: "AMENITIES"; font.pixelSize: 13 }
+            Hdr { text: "AMENITIES"; sub: true }
             Info { anchors.verticalCenter: parent.verticalCenter; tip: (op.i.amenitiesNote || "").toLowerCase() }
         }
         Item {
             x: 24; y: 512 + op.ex / 2; width: 412; height: 18
-            Small { text: "FACILITY"; font.pixelSize: 11 }
-            Small { x: 200; text: "LEVEL"; font.pixelSize: 11 }
-            Small { x: 260; text: "COND."; font.pixelSize: 11 }
-            Small { x: 320; text: "NEXT · COST"; font.pixelSize: 11 }
+            Small { text: "FACILITY"; font.pixelSize: 14 }
+            Small { x: 200; text: "LEVEL"; font.pixelSize: 14 }
+            Small { x: 260; text: "COND."; font.pixelSize: 14 }
+            Small { x: 320; text: "NEXT · COST"; font.pixelSize: 14 }
         }
         Column {
             x: 24; y: 532 + op.ex / 2; spacing: 2
@@ -183,7 +183,7 @@ Item {
                     Txt { x: 200; text: modelData.level === null || modelData.level === undefined ? "–" : modelData.level; font.pixelSize: 15 }
                     Txt { x: 260; text: modelData.condition === null || modelData.condition === undefined ? "–" : modelData.condition; font.pixelSize: 15
                           color: modelData.condition !== undefined && modelData.condition < 50 ? "#FFB547" : "white" }
-                    Small { x: 320; width: 92; elide: Text.ElideRight; text: modelData.next; font.pixelSize: 13 }
+                    Small { x: 320; width: 92; elide: Text.ElideRight; text: modelData.next; font.pixelSize: 14 }
                 }
             }
         }

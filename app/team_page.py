@@ -34,7 +34,7 @@ LAYOUT = {"F": [("LW", 0, 2, 0), ("C", 2, 2, 0), ("RW", 4, 2, 0)],
           "PK": [("C", 0, 3, 0), ("LW", 3, 3, 0), ("LD", 0, 3, 1), ("RD", 3, 3, 1)]}
 SLOT = ["C", "LW", "RW", "LD", "RD"]                             # chemistry's member slot -> position
 PROSPECT_AGE = 23
-STAGE_TAG = {"PRESEASON": "PRE", "REGULAR SEASON": ""}
+STAGE_TAG = {"PRESEASON": "PRE", "REGULAR SEASON": "", "ROUND 1": "R1", "ROUND 2": "R2", "CONFERENCE FINAL": "CF", "STANLEY CUP FINAL": "SCF"}
 
 
 class TeamBoard(QObject):

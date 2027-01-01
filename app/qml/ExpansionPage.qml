@@ -55,15 +55,15 @@ Item {
         }
         Item {
             x: 24; y: 96; width: 1130; height: 18
-            Small { text: "PLAYER"; font.pixelSize: 12 }
-            Small { x: 340; text: "POS"; font.pixelSize: 12 }
-            Small { x: 400; text: "AGE"; font.pixelSize: 12 }
-            Small { x: 460; text: "CAP HIT"; font.pixelSize: 12 }
-            Small { x: 650; text: "TRADE VALUE"; font.pixelSize: 12 }
-            Small { x: 760; text: "STATUS"; font.pixelSize: 12 }
-            Small { x: 900; text: "KEEP"; font.pixelSize: 12 }
+            Small { text: "PLAYER"; font.pixelSize: 14 }
+            Small { x: 340; text: "POS"; font.pixelSize: 14 }
+            Small { x: 400; text: "AGE"; font.pixelSize: 14 }
+            Small { x: 460; text: "CAP HIT"; font.pixelSize: 14 }
+            Small { x: 650; text: "TRADE VALUE"; font.pixelSize: 14 }
+            Small { x: 760; text: "STATUS"; font.pixelSize: 14 }
+            Small { x: 900; text: "KEEP"; font.pixelSize: 14 }
             Info { x: 940; y: -3; tip: "The CPU's keep score: the higher, the sooner the club protects him." }
-            Small { x: 990; text: "LIKELY PICK"; font.pixelSize: 12 }
+            Small { x: 990; text: "LIKELY PICK"; font.pixelSize: 14 }
         }
         ListView {
             x: 0; y: 120; width: lp.width; height: lp.height - 130; clip: true; boundsBehavior: Flickable.StopAtBounds
@@ -156,7 +156,7 @@ Item {
                 Column {
                     required property var modelData
                     width: 540; spacing: 2
-                    Small { text: modelData.label; font.pixelSize: 13 }
+                    Small { text: modelData.label; font.pixelSize: 14 }
                     Txt { width: 540; elide: Text.ElideRight; text: modelData.value; font.pixelSize: 18; font.weight: Font.DemiBold }
                 }
             }

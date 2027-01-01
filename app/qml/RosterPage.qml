@@ -22,7 +22,7 @@ Item {
         x: 96; y: 200; width: 600; height: 760 + rp.ex
         Hdr { x: 24; y: 22; text: "ROSTER ALERTS · " + Roster.alerts.length + (rp.i.newCount ? " · " + rp.i.newCount + " NEW" : "") }
         Small {
-            x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12
+            x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 14
             text: rp.i.changes === "ok" ? "NEW = CHANGED SINCE THE SNAPSHOT OF " + rp.i.since + " · CLICK A PLAYER TO OPEN HIM"
                 : rp.i.changes === "loading" ? "COMPARING WITH THE LAST SNAPSHOT…"
                 : rp.i.changes === "error" ? "COULD NOT COMPARE WITH THE LAST SNAPSHOT: " + rp.i.changesError
@@ -101,17 +101,17 @@ Item {
                     required property var modelData
                     spacing: 5
                     Rectangle { width: 4; height: 14; y: 1; color: rp.sevColor[modelData[0]] }
-                    Small { text: modelData[1]; font.pixelSize: 12 }
+                    Small { text: modelData[1]; font.pixelSize: 14 }
                 }
             }
-            Small { text: "· OUT = DAYS LEFT · DTD = DAY-TO-DAY, CAN DRESS · GREY = AHL"; font.pixelSize: 12 }
+            Small { text: "· DTD = CAN DRESS · GREY = AHL"; font.pixelSize: 14 }
         }
     }
 
     // ------------------------------------------------------------ send-down order + call-ups
     Panel {
         id: sdP
-        x: 1296; y: 200; width: 600; height: 760 + rp.ex
+        x: 1296; y: 200; width: 590; height: 760 + rp.ex
         //                      #   PLAYER POS OVR  KEEP WAIVERS IF WAIVED
         readonly property var cx: [24, 56,   234, 282, 334, 394,    498]
         property int hover: -1
@@ -119,7 +119,7 @@ Item {
               Hdr { text: "SEND-DOWN ORDER · " + ((rp.i.nhl || 0) - (rp.i.hurt || 0)) + " HEALTHY OF 23" }
               Info { anchors.verticalCenter: parent.verticalCenter
                      tip: "The lowest keep score goes down first; ▌ marks the first of each group. Keep = rating, cut below 80 (harder for waiver-exempt players) × position depth. Call-ups = the best healthy rating in the group. If waived, a CPU club claims at trade value 30+." } }
-        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12; text: rp.i.counts || "" }
+        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 14; text: rp.i.counts || "" }
         Repeater {
             model: ["#", "PLAYER", "POS", "OVR", "KEEP", "WAIVERS", "IF WAIVED"]
             Small { required property string modelData; required property int index; x: sdP.cx[index]; y: 70; text: modelData; color: App.header.accent }
@@ -151,7 +151,7 @@ Item {
             }
         }
         Small {      // the hovered player's waiver detail (exempt until when)
-            x: 24; y: sdL.y + sdL.height + 6; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 13
+            x: 24; y: sdL.y + sdL.height + 6; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 14
             readonly property var row: sdP.hover >= 0 && sdP.hover < Roster.downs.length ? Roster.downs[sdP.hover] : null
             text: row ? row.short + ": " + (row.required ? "NEEDS WAIVERS NOW · TRADE VALUE " + row.value : (row.detail || "EXEMPT")) : "POINT AT A PLAYER FOR HIS WAIVER STATUS"
         }

@@ -25,7 +25,7 @@ Item {
                         required property var modelData
                         width: 960; spacing: 0
                         Item { width: 1; height: 10 }
-                        Hdr { x: 24; text: grp.modelData.title; font.pixelSize: 13 }
+                        Hdr { x: 24; text: grp.modelData.title; sub: true }
                         Item { width: 1; height: 6 }
                         Repeater {
                             model: grp.modelData.items
@@ -52,14 +52,14 @@ Item {
                 }
             }
         }
-        Small { x: 24; y: parent.height - 34; width: 912; elide: Text.ElideMiddle; font.pixelSize: 13
+        Small { x: 24; y: parent.height - 34; width: 912; elide: Text.ElideMiddle; font.pixelSize: 14
                 text: "SAVE FOLDER " + (sp.s.folder || "") + "  ·  ● = OPEN IN THE MANAGER  ·  DOUBLE-CLICK TO OPEN" }
     }
 
     Panel {
         x: 1076; y: 200; width: 810; height: 760 + sp.ex; clip: true
         Hdr { x: 24; y: 22; width: parent.width - 48; elide: Text.ElideRight; text: "BACKUPS & SNAPSHOTS OF " + (sp.s.selTitle || "") + "  ·  " + (sp.s.sel || "") }
-        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideMiddle; font.pixelSize: 12; text: "KEPT IN " + (sp.s.home || "").toUpperCase() + " · NEVER DELETED AUTOMATICALLY" }
+        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideMiddle; font.pixelSize: 14; text: "KEPT IN " + (sp.s.home || "").toUpperCase() + " · NEVER DELETED AUTOMATICALLY" }
         ListView {
             id: copies
             x: 0; y: 70; width: parent.width; height: 330 + sp.ex; clip: true

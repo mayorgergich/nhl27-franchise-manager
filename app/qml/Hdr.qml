@@ -1,7 +1,11 @@
 import QtQuick
 import Nhl27
-// wide section header in the team accent (the game's "TOP HEADLINES" style, recoloured per team)
+// section header: wide, in the team accent (the game's "TOP HEADLINES" style). In FRANCHISE, BE A PRO and MUSIC the title of Card.qml, `sub` = a smaller one
 Text {
-    color: App.header.accent; font.family: "Archivo W125"; font.weight: Font.ExtraBold
-    font.pixelSize: 15; font.letterSpacing: 0.5
+    readonly property bool card: typeof win !== "undefined" && (win.fr || win.bp || win.mus) === true
+    property bool sub: false
+    height: 18; verticalAlignment: Text.AlignVCenter
+    color: card ? "white" : App.header.accent
+    font.family: card ? "Barlow Condensed" : "Archivo W125"; font.weight: card ? Font.Bold : Font.ExtraBold
+    font.pixelSize: card ? (sub ? 19 : 23) : (sub ? 13 : 15); font.letterSpacing: card ? 0 : 0.5
 }

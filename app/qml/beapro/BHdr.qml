@@ -1,7 +1,6 @@
 import QtQuick
-import Nhl27
-// section header in the pro's team accent (BE A PRO mode; Hdr follows the franchise's team)
+// section title of the BE A PRO pages: the title of Card.qml
 Text {
-    color: BeAPro.info.accent || "#FFFFFF"; font.family: "Archivo W125"; font.weight: Font.ExtraBold
-    font.pixelSize: 15; font.letterSpacing: 0.5
+    height: 18; verticalAlignment: Text.AlignVCenter
+    color: "white"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 23
 }

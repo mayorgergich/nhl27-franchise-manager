@@ -95,12 +95,34 @@ def label(name, given) -> str:
     return b.title if b else given
 
 
+def effect(name) -> str:
+    """The short line under the name: what higher, lower, ON or a number does; without that, the first sentence of the tip."""
+    said = re.split(r"(?<=\.)\s+(?=[A-Z0-9])", basics()[name].tip)
+    return " ".join([x for x in said if " = " in x or x.startswith("Closer to")] or said[:1]).rstrip(".")
+
+
 def tip(name) -> str:
     b = basics().get(name)
     return f"{b.tip}\n\nName in the game: {name}" if b else f"Name in the game: {name}"
 
 
 # ---------------------------------------------------------------------- the areas
+@lru_cache(maxsize=1)
+def _groups() -> dict[str, str]:
+    out, group = {}, ""
+    for row in (FILE.parent / "tuning_groups.tsv").read_text(encoding="utf-8").splitlines():
+        if row.startswith("="):
+            group = row[1:].strip()
+        elif row and not row.startswith("#"):
+            out[row] = group
+    return out
+
+
+def group(name, given) -> str:
+    """The group the game says, else the one in data/tuning_groups.tsv."""
+    return given or _groups().get(name, "")
+
+
 # coach feedback, menus, replays, online ...: little or nothing to do with how a match plays; the page shows them only when asked
 SIDE = re.compile(r"CoachingFeedback|FE$|FE/|Online|HUT|PSTInit|Presentation|AR$|Replay|System|Audio|UI$|Debug|Touch|NIS|Cameras|AI_ControlHints|"
                   r"AI/(Coaching|ProfileTracker|StatOverlays|Replays|Debug|Telemetry|TrainingCamp|Mascot|PIP|Camera|Retina|AssistantCoach|"
@@ -113,7 +135,7 @@ def side(name, group) -> bool:
     return bool(SIDE.match(group) or BY_NAME.match(name)) and name not in basics()
 
 
-SAME = {"Aoo s": "AooS", "Beapro": "Be a Pro", "PUCK": "Puck", "Pucks": "Puck", "Check": "Checking", "Checking data": "Checking", "Penalty": "Penalties",
+SAME = {"Aoo s": "AooS", "Otffeedback": "OTF feedback", "Animation: align solver": "Animation: alignment solver", "Beapro": "Be a Pro", "PUCK": "Puck", "Pucks": "Puck", "Check": "Checking", "Checking data": "Checking", "Penalty": "Penalties",
         "Referee": "Referees", "Pickup": "Pickups", "Poke": "Poke check", "User contro": "User control", "Player": "Skater", "Predict": "Puck",
         "AI skating vision control": "Vision control", "Team strategy": "Strategy", "Arcade mode": "Arcade", "SKILLLEVEL": "Skill level", "Fator": "Gameplay",
         "Physics: aoo s": "Physics: AooS", "Physics: aoos": "Physics: AooS", "Physics: hitting": "Physics: hit", "Physics: revese hit": "Physics: reverse hit",

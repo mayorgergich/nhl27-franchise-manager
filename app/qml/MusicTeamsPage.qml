@@ -36,7 +36,8 @@ Item {
                 Keys.onReturnPressed: act()
                 Keys.onSpacePressed: act()
                 Rectangle { anchors.fill: parent; radius: 3; color: r.sel ? "#EDEDED" : rma.containsMouse ? "#1AFFFFFF" : "transparent"; border.color: r.activeFocus ? App.header.accent : "transparent"; border.width: 2 }
-                Txt { x: r.head ? 12 : 28; width: 282 - x - rt.width; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.name; color: r.sel ? "#111" : r.head ? "#A9B0BF" : "white"; font.pixelSize: r.head ? 17 : 19 }
+                Logo { visible: !r.head && !!r.modelData.logo; x: 14; anchors.verticalCenter: parent.verticalCenter; size: 28; source: r.modelData.logo || "" }
+                Txt { x: r.head ? 12 : 52; width: 292 - x - rt.width; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: r.modelData.name; color: r.sel ? "#111" : r.head ? "#A9B0BF" : "white"; font.pixelSize: r.head ? 17 : 19 }
                 Txt { id: rt; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15
                       text: r.head ? r.modelData.count + (r.modelData.open ? "  ▾" : "  ›") : r.modelData.own ? r.modelData.own + " OWN" : ""
                       color: r.sel ? "#1A5FA8" : r.modelData.own ? "#6FB7FF" : "#8D95A6" }
@@ -48,8 +49,9 @@ Item {
 
     Panel {
         x: 446; y: 200; width: 830; height: 760 + win.extra
-        Txt { objectName: "teamName"; x: 26; y: 12; width: 780 - buttons.width; elide: Text.ElideRight; text: tp.t.name || ""; font.pixelSize: 32 }
-        Txt { x: 26; y: 52; width: 780; elide: Text.ElideRight; text: tp.t.sub || ""; font.pixelSize: 16; color: "#8D95A6" }
+        Txt { objectName: "teamName"; x: tl.visible ? 92 : 26; y: 12; width: 806 - x - buttons.width; elide: Text.ElideRight; text: tp.t.name || ""; font.pixelSize: 32 }
+        Logo { id: tl; visible: !!tp.t.logo; x: 22; y: 14; size: 58; source: tp.t.logo || "" }
+        Txt { x: tl.visible ? 92 : 26; y: 52; width: 806 - x; elide: Text.ElideRight; text: tp.t.sub || ""; font.pixelSize: 16; color: "#8D95A6" }
         Row { id: buttons; anchors.right: parent.right; anchors.rightMargin: 20; y: 14; spacing: 8
               Chip { objectName: "toArena"; visible: !!tp.i.home; height: 36; fontSize: 15; text: "ARENA: " + (tp.i.home || ""); onClicked: Music.team("") }
               Chip { objectName: "musicUndo"; visible: !!tp.i.undo; height: 36; fontSize: 15; text: "UNDO"; onClicked: Music.undo() }
@@ -62,7 +64,7 @@ Item {
             Repeater {
                 model: tabs.open.keys
                 MusicLine { required property string modelData; key: modelData; width: 790; height: 46; split: 258; sourceW: 300; soft: true; quiet: v.source === "same"
-                            note: quiet ? "DEFAULT" : "ITS OWN"; noteColor: quiet ? "#6C7486" : "#6FB7FF" }
+                            note: quiet ? "" : "ITS OWN" }
             }
         }
     }

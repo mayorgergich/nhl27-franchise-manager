@@ -106,7 +106,7 @@ Item {
                     }
                     Info { visible: xr.modelData.tip !== ""; tip: xr.modelData.tip; anchors.verticalCenter: parent.verticalCenter }
                     }
-                    Small { visible: !!xr.modelData.needs.text; y: 40; font.pixelSize: 13; color: xr.modelData.needs.ok ? "#B9B9C0" : pg.down
+                    Small { visible: !!xr.modelData.needs.text; y: 40; font.pixelSize: 14; color: xr.modelData.needs.ok ? "#B9B9C0" : pg.down
                             text: (xr.modelData.needs.ok ? "NEEDS " : "NOT EQUIPPED  ·  NEEDS ") + (xr.modelData.needs.text || "") }
                 }
             }
@@ -153,7 +153,7 @@ Item {
                 width: nl.width; height: 48
                 Rectangle { x: 16; y: parent.height - 1; width: parent.width - 32; height: 1; color: "#14FFFFFF" }
                 Txt { x: 24; y: 3; width: 470; elide: Text.ElideRight; text: nr.modelData.label; font.pixelSize: 18; color: nr.modelData.added ? pg.up : "white" }
-                Small { x: 24; y: 26; width: 470; elide: Text.ElideRight; font.pixelSize: 13; text: nr.modelData.exp || nr.modelData.group }
+                Small { x: 24; y: 26; width: 470; elide: Text.ElideRight; font.pixelSize: 14; text: nr.modelData.exp || nr.modelData.group }
                 Chip { anchors.right: parent.right; anchors.rightMargin: 24; y: 8; width: 92; height: 32; fontSize: 15; primary: nr.modelData.added
                        text: nr.modelData.added ? "ADDED" : "ADD"; onClicked: { nl.keep = nl.contentY; ProEdit.toggleNode(nr.modelData.node) } }
             }

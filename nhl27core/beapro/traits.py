@@ -43,7 +43,7 @@ def label(n: dict) -> str:
     """Short node label: the game's node name when it has its own (Leader - 1, Importance - 2 ...), else family + step."""
     nm = n["name"]
     if nm.strip().lower() != n["familyName"].strip().lower():
-        return nm.upper()
+        return nm.upper().replace(" - ", " ")
     return f"{n['familyName'].upper()} {n['index']}"
 
 

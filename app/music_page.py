@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
-from nhl27core import faceoff as FO, gamepatch as GP, musiclink as ML
+from nhl27core import faceoff as FO, gamepatch as GP, media, musiclink as ML
 
 PLAYS = (("ALWAYS", 1.0), ("EVERY 2ND TIME", 0.5), ("EVERY 3RD TIME", 0.34), ("EVERY 4TH TIME", 0.25), ("EVERY 10TH TIME", 0.1))
 OPEN = "The Music Manager is open"              # how the engine's answer begins while the old program has the game's port
@@ -80,6 +80,11 @@ def what(x: dict, everyone: dict | None = None) -> str:
     return f"{n} game {x['thing']}{'s' * (n != 1)}" if n else "Game sound" if x["thing"] == "sound" else "Game music"
 
 
+def leagues(got):
+    """Each team as [key, name, full name]. The engine of an older version, still at work for a running game, sends no full name."""
+    return [{**g, "teams": [[*t, ""][:3] for t in g["teams"]]} for g in got]
+
+
 class MusicBoard(QObject):
     changed = Signal()
     linesChanged = Signal()
@@ -89,6 +94,7 @@ class MusicBoard(QObject):
     menChanged = Signal()
     songsChanged = Signal()
     _got = Signal(object, object, str, object)
+    _faces = Signal(object)
 
     def __init__(self, backend, presets, port=None):
         super().__init__()
@@ -96,7 +102,7 @@ class MusicBoard(QObject):
         self.link = ML.Link(self.folder, port)
         self._view, self._lines, self._groups = {}, {}, []
         self._error, self._problem = "", ""
-        self._section, self._chosen = "soundtrack", {"soundtrack": "menu", "teams": "goal-home:", "players": "my-goal"}       # the page, and its line
+        self._section, self._chosen = "soundtrack", {"soundtrack": "broadcast", "teams": "goal-home:", "players": "my-goal"}       # the page, and its line
         self._last = {}                                # (page, tab) -> the line that was selected there
         self._copied = False                           # the command that installs FFmpeg
         self._new_man = ""                             # a player who was just added
@@ -109,6 +115,8 @@ class MusicBoard(QObject):
         self._jobs: queue.Queue = queue.Queue()
         self._thread = None
         self._got.connect(self._on_got)
+        self._portraits = None                         # of the players in the game's own rosters
+        self._faces.connect(self._on_faces)
         presets.music_part, presets.music_used = self.part, self.used
 
     # ------------------------------------------------------------------ beside the window
@@ -153,7 +161,7 @@ class MusicBoard(QObject):
                 self._ask_songs()
         self._problem = lost
         if view:
-            pick = lambda groups: [{"name": g["name"].upper(), "keys": [x["key"] for x in g["lines"]]} for g in groups]       # noqa: E731
+            pick = lambda groups: [{"name": "MORE" if g["lines"][0]["team"] and g["name"] == "Menus and more" else g["name"].upper(), "keys": [x["key"] for x in g["lines"]]} for g in groups]       # noqa: E731
             groups, team, men = view.pop("groups"), view.pop("team"), sorted(view.pop("men"), key=lambda x: plain(x["name"]))
             raw = {x["key"]: x for x in [x for g in groups + team for x in g["lines"]] + men}
             lines = {k: self._line(x, raw.get(x["moment"])) for k, x in raw.items()}
@@ -184,11 +192,11 @@ class MusicBoard(QObject):
                 self.teamChanged.emit()
                 self.teamsChanged.emit()
         if answer and answer[0] == "teams":
-            self._leagues, self._men = answer[2]["leagues"], [(n, t, plain(n)) for n, t in answer[2]["men"]]
+            self._leagues, self._men = leagues(answer[2]["leagues"]), [(n, t, plain(n)) for n, t in answer[2]["men"]]
             self._where = {}
             for n, t, p in self._men:
                 self._where.setdefault(p, t)
-            if self._team not in {k for g in self._leagues for k, _ in g["teams"]}:
+            if self._team not in {k for g in self._leagues for k, *_ in g["teams"]}:
                 self.team(self._view.get("home_key") or next((g["teams"][0][0] for g in self._leagues), ""))
             self.teamsChanged.emit()
             self.teamChanged.emit()
@@ -294,13 +302,13 @@ class MusicBoard(QObject):
                 is_open = bool(self._find) or g["name"] in self._open
                 own = self._view.get("own", {})
                 out.append({"league": g["name"], "name": g["name"].upper(), "key": "", "count": len(teams), "open": is_open, "own": 0 if is_open else sum(own.get(t[0], 0) for t in teams)})
-                out += [{"league": "", "name": t[1].upper(), "key": t[0], "count": 0, "open": False, "own": own.get(t[0], 0)} for t in teams] if is_open else []
+                out += [{"league": "", "name": t[1].upper(), "key": t[0], "logo": media.club_logo(t[2]), "count": 0, "open": False, "own": own.get(t[0], 0)} for t in teams] if is_open else []
         return out
 
     def _team_info(self):
-        name, league = next(((t[1], g["name"]) for g in self._leagues for t in g["teams"] if t[0] == self._team), ("", ""))
+        name, league, full = next(((t[1], g["name"], t[2]) for g in self._leagues for t in g["teams"] if t[0] == self._team), ("", "", ""))
         n, total = self._view.get("own", {}).get(self._team, 0), sum(len(g["keys"]) for g in self._team_groups)
-        return {"key": self._team, "name": name.upper(), "sub": f"{league}  ·  HOME ARENA  ·  {n} OF {total} {'IS' if n == 1 else 'ARE'} ITS OWN".upper() if name else ""}
+        return {"key": self._team, "logo": media.club_logo(full), "name": name.upper(), "sub": f"{league}  ·  HOME ARENA  ·  {n} OF {total} {'IS' if n == 1 else 'ARE'} ITS OWN".upper() if name else ""}
 
     teamRows = Property("QVariantList", _team_rows, notify=teamsChanged)
     teamInfo = Property("QVariantMap", _team_info, notify=teamChanged)
@@ -365,6 +373,20 @@ class MusicBoard(QObject):
     menFound = Property("QVariantList", _found_men, notify=menChanged)
     menTeams = Property("QVariantMap", lambda self: {k: self._where.get(plain(k.partition(":")[2]), "") for k in self._men_keys} if self._men else {}, notify=menChanged)
 
+    def _men_faces(self):
+        """{line: address of the face}; empty until the game's own rosters are read, which is done once, beside the window."""
+        if self._portraits is None and self._men_keys:
+            self._portraits = {}
+            threading.Thread(target=lambda: self._faces.emit(media.portraits()), daemon=True).start()
+        return {k: url for k in self._men_keys if (url := media.portrait_url(self._portraits or {}, k.partition(":")[2]))}
+
+    @Slot(object)
+    def _on_faces(self, got):
+        self._portraits = got
+        self.menChanged.emit()
+
+    menFaces = Property("QVariantMap", _men_faces, notify=menChanged)
+
     @Slot(str)
     def findMan(self, words):
         self._find_man = words
@@ -406,8 +428,8 @@ class MusicBoard(QObject):
                 "count": f"{len(self._songs) - len(self._off)} OF {len(self._songs)} ON", "find": self._find_song}
 
     def _song_lines(self):
-        v, out = self._view, [{"key": "", "name": "ALL SONGS", "songs": self._view.get("all", 0), "off": self._view.get("off", 0)}]
-        return out + [{k: self._lines[key][k] for k in ("key", "name", "songs", "off")} for g in self._groups for key in g["keys"] if key != "my-goal"] if v else []
+        v, out = self._view, [{"key": "", "name": "ALL SONGS", "songs": self._view.get("all", 0), "off": self._view.get("off", 0), "part": False}]
+        return out + [{k: self._lines[key][k] for k in ("key", "name", "songs", "off", "part")} for g in self._groups for key in g["keys"] if key != "my-goal"] if v else []
 
     songRows = Property("QVariantList", _song_rows, notify=songsChanged)
     songLines = Property("QVariantList", _song_lines, notify=linesChanged)

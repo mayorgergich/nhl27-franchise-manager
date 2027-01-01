@@ -29,9 +29,9 @@ Item {
             Chip { text: "REMAINING (" + (cp.i.left || 0) + ")"; primary: cp.i.scope === "remaining"; height: 32; fontSize: 15; onClicked: Calendar.setScope("remaining") }
             Chip { text: "ALL GAMES"; primary: cp.i.scope === "all"; height: 32; fontSize: 15; onClicked: Calendar.setScope("all") }
         }
-        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12
+        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 15
                 text: (cp.i.goals ? cp.i.goals + " · " : "") + (cp.i.check || "") }
-        Txt { x: 24; y: 66; width: parent.width - 48; elide: Text.ElideRight; text: cp.i.next || ""; font.weight: Font.DemiBold; font.pixelSize: 19 }
+        Txt { x: 24; y: 66; width: parent.width - 48; elide: Text.ElideRight; text: cp.i.left ? cp.i.next || "" : "SEASON PLAYED"; font.weight: Font.DemiBold; font.pixelSize: 19 }
         Repeater {
             model: ["DATE", "STAGE", "GAME", "OPPONENT", "RESULT", "REST"]
             Small { required property string modelData; required property int index; x: schP.cx[index]; y: 100; text: modelData; color: App.header.accent }
@@ -50,14 +50,14 @@ Item {
                 Rectangle { x: 12; y: 6; width: 4; height: 20; visible: gr.modelData.b2b; color: "#FFB547" }
                 Txt { x: schP.cx[0]; anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.date; font.weight: Font.DemiBold; font.pixelSize: 17
                       color: gr.modelData.played ? "#B9B9C0" : "white" }
-                Small { x: schP.cx[1]; width: 128; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.stage; font.pixelSize: 12 }
+                Small { x: schP.cx[1]; width: 128; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.stage; font.pixelSize: 15 }
                 Txt { x: schP.cx[2]; anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.where + " " + gr.modelData.opp; font.pixelSize: 18 }
-                Small { x: schP.cx[3]; width: 186; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.oppName; font.pixelSize: 12 }
+                Small { x: schP.cx[3]; width: 186; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.oppName; font.pixelSize: 15 }
                 Txt { x: schP.cx[4]; width: schP.cx[5] - schP.cx[4] - 8; anchors.verticalCenter: parent.verticalCenter
                       text: gr.modelData.result; font.pixelSize: 17; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11
                       color: !gr.modelData.played ? "#B9B9C0" : gr.modelData.win ? "#3DDC5A" : "#FF8A8A" }
                 Small { x: schP.cx[5]; width: schP.width - schP.cx[5] - 20; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
-                        text: gr.modelData.rest; font.pixelSize: 12; color: gr.modelData.rest === "BACK-TO-BACK" ? "#FFB547" : "#B9B9C0" }
+                        text: gr.modelData.rest; font.pixelSize: 15; color: gr.modelData.rest === "BACK-TO-BACK" ? "#FFB547" : "#B9B9C0" }
             }
         }
     }
@@ -82,10 +82,10 @@ Item {
                 width: ml.width; height: 60
                 opacity: mr.modelData.state === "past" ? 0.55 : 1
                 Rectangle { x: 16; y: parent.height - 1; width: parent.width - 32; height: 1; color: "#18FFFFFF" }
-                Small { x: 24; y: 8; text: mr.modelData.date; font.pixelSize: 13 }
+                Small { x: 24; y: 8; text: mr.modelData.date; font.pixelSize: 15 }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 24; y: 6; text: mr.modelData.until; color: cp.stateColor[mr.modelData.state] || "white"; font.pixelSize: 16 }
                 Txt { x: 24; y: 28; width: parent.width - 48 - 150; elide: Text.ElideRight; text: mr.modelData.name; font.weight: Font.DemiBold; font.pixelSize: 17 }
-                Small { anchors.right: parent.right; anchors.rightMargin: 24; y: 32; font.pixelSize: 11
+                Small { anchors.right: parent.right; anchors.rightMargin: 24; y: 32; font.pixelSize: 15
                         text: mr.modelData.source + (mr.modelData.page ? "  ·  OPEN ⟶" : ""); color: mr.modelData.page ? App.header.accent : "#B9B9C0" }
                 MouseArea { anchors.fill: parent; enabled: mr.modelData.page !== ""; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: Calendar.openPage(mr.modelData.page) }
@@ -96,7 +96,7 @@ Item {
     // ------------------------------------------------------------ one game day of the league
     Panel {
         id: dayP
-        x: 1476; y: 200; width: 420; height: 760 + cp.ex
+        x: 1476; y: 200; width: 410; height: 760 + cp.ex
         Hdr { x: 24; y: 22; text: "LEAGUE DAY" }
         Row {
             x: 24; y: 50; spacing: 8
@@ -117,7 +117,7 @@ Item {
                 Rectangle { anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; radius: 3; visible: dr.modelData.mine; color: "#22FFFFFF" }
                 Txt { x: 24; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.away + "  @  " + dr.modelData.home; font.pixelSize: 18 }
                 Txt { x: 170; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.score; color: "#C9C9D0"; font.pixelSize: 17 }
-                Small { anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.stage; font.pixelSize: 11 }
+                Small { anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.stage; font.pixelSize: 15 }
             }
         }
     }

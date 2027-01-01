@@ -35,7 +35,7 @@ Item {
         id: listP
         x: 96; y: 200; width: 1180; height: 760 + fp.ex
         //                        PLAYER POS  AGE  OVR  NEXT UP   FIT  POTENTIAL VALUE ASK  BIDS  DECIDES
-        readonly property var cx: [24,   266, 310, 358, 410, 482, 556, 652,      808,  876, 1040, 1094]
+        readonly property var cx: [24,   258, 298, 340, 422, 486, 556, 652,      808,  876, 1040, 1094]
         readonly property var heads: [["PLAYER", "name"], ["POS", ""], ["AGE", "age"], ["OVR", "ovr"], ["NEXT", "next"],
                                       ["UPGRADE", "up"], ["FIT", "fit"], ["POTENTIAL", ""], ["VALUE", "tv"],
                                       [fp.i.mode === "rfa" ? "RIGHTS · ASK" : "ASK (ABOUT)", "ask"], ["BIDS", "bids"],
@@ -81,15 +81,16 @@ Item {
                 readonly property bool sel: ListView.isCurrentItem
                 readonly property color fg: sel ? "#111" : "white"
                 SelBar { visible: row.sel; anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8 }
-                Txt { x: listP.cx[0]; width: 236; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
+                Txt { x: listP.cx[0]; width: 228; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
                       text: row.modelData.name; color: row.fg; font.pixelSize: 20 }
                 Txt { x: listP.cx[1]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.pos; color: row.fg; font.weight: Font.DemiBold }
                 Txt { x: listP.cx[2]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.age; color: row.fg; font.weight: Font.DemiBold }
-                Txt { x: listP.cx[3]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.ovr + row.modelData.ovrMark; color: row.fg; font.weight: Font.ExtraBold; font.pixelSize: 22 }
+                Txt { x: listP.cx[3]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.ovr; color: row.fg; font.weight: Font.ExtraBold; font.pixelSize: 22
+                      Small { anchors.left: parent.right; anchors.leftMargin: 2; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.ovrMark; color: row.sel ? "#444" : "#B9B9C0"; font.letterSpacing: 0 } }
                 Row {
                     x: listP.cx[4]; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                     Txt { text: row.modelData.next; color: row.fg; font.weight: Font.Bold }
-                    Delta { value: row.modelData.dNext; onLight: row.sel; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                    Delta { value: row.modelData.dNext; onLight: row.sel; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
                 }
                 Txt { x: listP.cx[5]; anchors.verticalCenter: parent.verticalCenter; font.weight: Font.Bold
                       text: !row.modelData.upKnown ? "?" : (row.modelData.up > 0 ? "+" : "") + row.modelData.up
@@ -165,7 +166,7 @@ Item {
         Row {
             x: 24; y: parent.height - 30; width: parent.width - 48; spacing: 8
             Small {
-                width: parent.width - 26; elide: Text.ElideRight; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 26; elide: Text.ElideRight; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter
                 text: fp.rs ? "EXTENSION = PATIENCE (MONEY / YEARS REFUSALS LEFT) · INTEREST = IN YOUR CLUB (B') · TACTICS = FIT TO YOUR COACH, HIS LINE · LOWEST HE TAKES AT HIS YEARS"
                       : fp.i.game ? "GAME VIEW = YOUR PRO SCOUTS' REPORTS · ± FAIRLY ACCURATE, ±± SEMI-ACCURATE, ±±± NOT ACCURATE, ? UNKNOWN · BIDS = OPEN OFFERS · DECIDES = HIS NEXT DECISION DAY"
                       : "NEXT = NEXT SEASON'S RATING · UPGRADE = OVERALL MINUS YOUR WEAKEST AT HIS POSITION · VALUE = TRADE VALUE · BIDS = OPEN OFFERS · DECIDES = HIS NEXT DECISION DAY"
@@ -246,7 +247,7 @@ Item {
                 Repeater {
                     model: ["CLUB", "OFFER", "OF ASK", "A", "B'", "SCORE", ""]
                     Small { required property string modelData; required property int index
-                            x: [0, 62, 220, 296, 344, 392, 456][index]; text: modelData; color: App.header.accent; font.pixelSize: 13 }
+                            x: [0, 62, 220, 296, 344, 392, 456][index]; text: modelData; color: App.header.accent; font.pixelSize: 14 }
                 }
             }
             Repeater {
@@ -265,10 +266,10 @@ Item {
                 }
             }
             Small { visible: !!fp.c.mkReady && (fp.c.bids || []).length === 0; text: "NO BIDS"; font.pixelSize: 14; color: "#B9B9C0" }
-            Small { visible: (fp.c.bidsMore || 0) > 0; text: "+" + (fp.c.bidsMore || 0) + " MORE"; font.pixelSize: 13 }
+            Small { visible: (fp.c.bidsMore || 0) > 0; text: "+" + (fp.c.bidsMore || 0) + " MORE"; font.pixelSize: 14 }
             Flow {
                 width: parent.width; spacing: 6; visible: !!fp.c.mkReady && ((fp.c.dest || []).length > 0 || !!fp.c.noBid)
-                Small { text: "LIKELY DESTINATION"; font.pixelSize: 13; color: App.header.accent; height: 22; verticalAlignment: Text.AlignVCenter }
+                Small { text: "LIKELY DESTINATION"; font.pixelSize: 14; color: App.header.accent; height: 22; verticalAlignment: Text.AlignVCenter }
                 Repeater {
                     model: fp.c.mkReady ? (fp.c.dest || []) : []
                     Tag { required property var modelData; text: modelData.text; tint: modelData.color; tip: modelData.tip }
@@ -321,7 +322,7 @@ Item {
                 width: parent.width; height: 20; visible: (fp.c.fitRows || []).length > 0
                 Repeater {
                     model: [["WHAT HE WEIGHS", 0], ["WEIGHT", 150], ["CLUB", 206], ["", 0], ["WEIGHT", 421], ["CLUB", 477]]
-                    Small { required property var modelData; x: modelData[1]; text: modelData[0]; color: App.header.accent; font.pixelSize: 13 }
+                    Small { required property var modelData; x: modelData[1]; text: modelData[0]; color: App.header.accent; font.pixelSize: 14 }
                 }
             }
             Grid {

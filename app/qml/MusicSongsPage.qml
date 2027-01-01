@@ -27,7 +27,7 @@ Item {
                 Keys.onReturnPressed: Music.showSongs(modelData.key, false)
                 Keys.onSpacePressed: Music.showSongs(modelData.key, false)
                 Rectangle { anchors.fill: parent; radius: 3; color: t.sel ? "#EDEDED" : tma.containsMouse ? "#1AFFFFFF" : "transparent"; border.color: t.activeFocus ? App.header.accent : "transparent"; border.width: 2 }
-                Txt { x: 14; anchors.verticalCenter: parent.verticalCenter; text: t.modelData.name; color: t.sel ? "#111" : "white"; font.pixelSize: 18 }
+                Txt { x: t.modelData.part ? 30 : 14; anchors.verticalCenter: parent.verticalCenter; text: t.modelData.name; color: t.sel ? "#111" : "white"; font.pixelSize: 18 }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; text: (t.modelData.off ? t.modelData.songs - t.modelData.off + " / " : "") + t.modelData.songs
                       color: t.sel ? "#333" : t.modelData.off ? "#FFB547" : "#8D95A6" }
                 MouseArea { id: tma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Music.showSongs(t.modelData.key, false) }

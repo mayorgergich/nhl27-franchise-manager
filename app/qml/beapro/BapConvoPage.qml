@@ -46,7 +46,7 @@ Item {
                         Tag { anchors.verticalCenter: parent.verticalCenter; text: tc.modelData.open ? "OPEN" : "LOCKED · " + tc.modelData.lockText
                               tint: tc.modelData.open ? "#3DDC5A" : "#FF8A3D"
                               tip: tc.modelData.lock.length ? (tc.modelData.open ? "The pro owns " : "Needs the trait node ") + tc.modelData.lockText : "No trait node needed" }
-                        Small { anchors.verticalCenter: parent.verticalCenter; text: tc.modelData.answers + " ANSWERS"; font.pixelSize: 13 }
+                        Small { anchors.verticalCenter: parent.verticalCenter; text: tc.modelData.answers + " ANSWERS"; font.pixelSize: 14 }
                     }
                     Small { x: 30; y: 38; text: "FEEDS  " + tc.modelData.feeds; color: "#EDEDED"; font.pixelSize: 14 }
                     Grid {
@@ -58,7 +58,7 @@ Item {
                                 width: 272; height: 22
                                 Txt { width: 104; elide: Text.ElideRight; text: modelData.name; font.pixelSize: 14; font.weight: Font.DemiBold; color: "#C9C9D0" }
                                 Txt { x: 106; width: 128; elide: Text.ElideRight; text: modelData.text; font.pixelSize: 15 }
-                                Small { x: 238; text: "×" + (modelData.pos + modelData.neg); font.pixelSize: 12 }
+                                Small { x: 238; text: "×" + (modelData.pos + modelData.neg); font.pixelSize: 14 }
                             }
                         }
                     }
@@ -105,7 +105,7 @@ Item {
                         Rectangle { required property string modelData; width: 10; height: 10; radius: 5; anchors.verticalCenter: parent.verticalCenter
                                     color: ({ HUMBLE: "#5AC8FA", SWAGGER: "#FF8A3D", LEADER: "#FFD24A", INFLUENTIAL: "#B48CFF", CONFIDENT: "#3DDC5A" })[modelData] } }
                     Small { text: tr.modelData.answers + " ANSWERS" + (tr.modelData.locked ? "  ·  " + tr.modelData.locked + " LOCKED" : "")
-                            color: tr.sel ? "#333" : "#B9B9C0"; font.pixelSize: 12 }
+                            color: tr.sel ? "#333" : "#B9B9C0"; font.pixelSize: 14 }
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: BeAPro.selectTalk(tr.modelData.block) }
             }
@@ -121,10 +121,10 @@ Item {
         Row {
             x: 24; y: 20; spacing: 10
             BHdr { text: "TALK " + (aP.t.block !== undefined ? aP.t.block : "") }
-            Small { anchors.verticalCenter: parent.verticalCenter; text: aP.t.days ? "OPEN " + aP.t.days + " DAYS" : ""; font.pixelSize: 13 }
+            Small { anchors.verticalCenter: parent.verticalCenter; text: aP.t.days ? "OPEN " + aP.t.days + " DAYS" : ""; font.pixelSize: 14 }
             Unv { anchors.verticalCenter: parent.verticalCenter }
         }
-        Txt { id: npc; x: 24; y: 52; width: 592; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
+        Txt { id: npc; x: 24; y: 52; width: 592; wrapMode: Text.WordWrap; maximumLineCount: 9; elide: Text.ElideRight
               text: aP.t.line || "(NO TEXT)"; color: "#D6D6DC"; font.pixelSize: 17; font.weight: Font.DemiBold; font.italic: true }
         Rectangle { x: 24; y: npc.y + npc.height + 10; width: 592; height: 1; color: "#22FFFFFF" }
         ListView {
@@ -143,7 +143,7 @@ Item {
                     Tag { text: ar.modelData.label; tint: ar.modelData.color; tip: ar.modelData.when; height: 22 }
                     Tag { visible: ar.modelData.locked; text: "NEEDS " + ar.modelData.lockName; tint: "#FF8A3D"; tip: "Locked: the pro doesn't own this trait node" }
                 }
-                Txt { id: ansT; x: 24; y: 30; width: 592; elide: Text.ElideRight; text: ar.modelData.text ? "“" + ar.modelData.text + "”" : ""
+                Txt { id: ansT; x: 24; y: 30; width: 592; wrapMode: Text.WordWrap; maximumLineCount: 5; elide: Text.ElideRight; text: ar.modelData.text ? "“" + ar.modelData.text + "”" : ""
                       font.pixelSize: 15; color: "#EDEDED"; font.weight: Font.Medium; height: text ? implicitHeight : 0 }
                 Txt { id: effT; x: 24; y: ansT.y + ansT.height + 2; width: 592; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                       text: ar.modelData.effects.length ? ar.modelData.effects.join("   ·   ") : "NO CHANGE TO THE PRO"

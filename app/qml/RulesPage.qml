@@ -86,13 +86,13 @@ Item {
                   : rp.i.state === "ready" ? "NOBODY IN SCOPE NEEDS A CHANGE" : "" }
         Item {
             x: 24; y: 70; width: 1080; height: 18; visible: rp.i.state === "ready" && (rp.i.count || 0) > 0
-            Small { text: "PLAYER"; font.pixelSize: 12 }
-            Small { x: 300; text: "CLUB"; font.pixelSize: 12 }
-            Small { x: 370; text: "POS"; font.pixelSize: 12 }
-            Small { x: 420; text: "AGE"; font.pixelSize: 12 }
-            Small { x: 480; text: "OVERALL"; font.pixelSize: 12 }
-            Small { x: 600; text: "RATINGS"; font.pixelSize: 12 }
-            Small { x: 690; text: "BIGGEST CHANGES"; font.pixelSize: 12 }
+            Small { text: "PLAYER"; font.pixelSize: 14 }
+            Small { x: 300; text: "CLUB"; font.pixelSize: 14 }
+            Small { x: 370; text: "POS"; font.pixelSize: 14 }
+            Small { x: 420; text: "AGE"; font.pixelSize: 14 }
+            Small { x: 480; text: "OVERALL"; font.pixelSize: 14 }
+            Small { x: 600; text: "RATINGS"; font.pixelSize: 14 }
+            Small { x: 690; text: "BIGGEST CHANGES"; font.pixelSize: 14 }
         }
         ListView {
             x: 0; y: 94; width: pp.width; height: pp.height - 104; clip: true; boundsBehavior: Flickable.StopAtBounds

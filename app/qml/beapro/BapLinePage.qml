@@ -31,16 +31,19 @@ Item {
                 Repeater {
                     model: (pg.d.bands || []).slice().reverse()
                     Rectangle {
+                        id: bd
                         required property var modelData
+                        readonly property real mark: modelData.current ? bar.width * (pg.d.score || 0) / 10000 - x : 0      // his band's name keeps clear of the marker
                         width: bar.width * modelData.w; height: bar.height
                         color: modelData.current ? pg.acc : (modelData.name.indexOf("AHL") === 0 ? "#14FFFFFF" : "#2AFFFFFF")
                         border.color: "#40000000"; border.width: 1
                         Column {
-                            visible: parent.width > 70; anchors.centerIn: parent; spacing: 0
+                            visible: bd.width > 70; anchors.verticalCenter: parent.verticalCenter; spacing: 0
+                            x: ((bd.mark > bd.width / 2 ? bd.mark : bd.width + bd.mark) - width) / 2
                             Txt { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.name.replace("AHL ", "AHL ")
-                                  color: modelData.current ? "#111" : "white"; font.pixelSize: 14
+                                  color: "white"; font.pixelSize: 14
                                   width: Math.min(implicitWidth, bar.width * modelData.w - 8); elide: Text.ElideRight }
-                            Small { anchors.horizontalCenter: parent.horizontalCenter; text: pg.n(modelData.lo); color: modelData.current ? "#333" : "#B9B9C0"; font.pixelSize: 12 }
+                            Small { anchors.horizontalCenter: parent.horizontalCenter; text: pg.n(modelData.lo); color: modelData.current ? "white" : "#B9B9C0"; font.pixelSize: 14 }
                         }
                     }
                 }
@@ -52,9 +55,9 @@ Item {
                 x: bar.width * (pg.d.nhlCut || 0) / 10000 - 1; y: -4; width: 2; height: bar.height + 8; color: "#FF8A3D"
             }
         }
-        Small { x: 24; y: 142; text: "0"; font.pixelSize: 12 }
-        Small { x: 24 + 1052 - implicitWidth; y: 142; text: "10,000"; font.pixelSize: 12 }
-        Small { x: 24 + 1052 * (pg.d.nhlCut || 0) / 10000 - implicitWidth / 2; y: 142; text: "NHL CUT"; color: "#FF8A3D"; font.pixelSize: 12 }
+        Small { x: 24; y: 142; text: "0"; font.pixelSize: 14 }
+        Small { x: 24 + 1052 - implicitWidth; y: 142; text: "10,000"; font.pixelSize: 14 }
+        Small { x: 24 + 1052 * (pg.d.nhlCut || 0) / 10000 - implicitWidth / 2; y: 142; text: "NHL CUT"; color: "#FF8A3D"; font.pixelSize: 14 }
         Row {
             x: 24; y: 176; spacing: 46
             Column { Small { text: "LINE NOW"; color: pg.acc; font.pixelSize: 14 }
@@ -92,7 +95,7 @@ Item {
                 x: 150; spacing: 26
                 Repeater { model: pg.d.starts || []
                     Row { required property var modelData; spacing: 8
-                        Small { text: modelData.label; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+                        Small { text: modelData.label; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
                         Txt { text: pg.n(modelData.v); font.pixelSize: 19 } } }
             }
         }
@@ -130,7 +133,7 @@ Item {
         Repeater {
             model: (pg.d.mods || []).length > 0 ? ["LINE", "OFFENSE", "DEFENSE", "TEAM PLAY"] : []
             Small { required property string modelData; required property int index
-                    x: 500 + [0, 130, 250, 370][index]; y: 52; text: modelData; color: pg.acc; font.pixelSize: 13 }
+                    x: 500 + [0, 130, 250, 370][index]; y: 52; text: modelData; color: pg.acc; font.pixelSize: 14 }
         }
         Column {
             x: 500; y: 74
@@ -171,7 +174,7 @@ Item {
         Repeater {
             model: ["GRADE", "SCORE ≥", "EXP ×", "GOOD GAME EXP"]
             Small { required property string modelData; required property int index
-                    x: [24, 170, 320, 440][index]; y: 58; text: modelData; color: pg.acc; font.pixelSize: 13 }
+                    x: [24, 170, 320, 440][index]; y: 58; text: modelData; color: pg.acc; font.pixelSize: 14 }
         }
         Column {
             x: 0; y: 82; width: parent.width
