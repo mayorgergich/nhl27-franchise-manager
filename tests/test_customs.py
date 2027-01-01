@@ -4,9 +4,11 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
 
-from app import customs, headart as HA
+from app import clockart as CA, customs, headart as HA
+
+APP = QGuiApplication.instance() or QGuiApplication([])
 
 
 class Customs(unittest.TestCase):
@@ -46,6 +48,27 @@ class Cut(unittest.TestCase):
     def test_drawn_as_a_portrait(self):
         im = HA.cut(self.photo("#DDE6EE"))
         self.assertEqual((HA.draw(im, *HA.auto(im)).width(), HA.draw(im, *HA.auto(im)).height()), HA.SIZE)
+
+
+
+class NoLogo(unittest.TestCase):
+    def front(self, art, **kw):
+        im = QImage(600, 136, QImage.Format.Format_ARGB32_Premultiplied)
+        im.fill(0)
+        q = QPainter(im)
+        q.translate(-CA.at({**CA.NEW, **kw})[0], -CA.at({**CA.NEW, **kw})[1])
+        CA._front(q, {**CA.NEW, "left": "", "right": "", **kw}, art, SimpleNamespace(font=lambda *a: QFont()))
+        q.end()
+        return [x for x in range(600) if any(im.pixelColor(x, y).alpha() > 40 for y in (8, 60))]
+
+    def test_no_empty_box_without_a_logo(self):
+        art = QImage(40, 40, QImage.Format.Format_RGBA8888)
+        art.fill(QColor("#FFC21A"))
+        for corner in (0, 5, 14):
+            self.assertLess(self.front(art, corner=corner)[0], 20)
+            self.assertGreaterEqual(self.front(QImage(), corner=corner)[0], 100 - corner)
+        self.assertGreater(max(self.front(art, layout="line")), 580)
+        self.assertLess(max(self.front(QImage(), layout="line")), 545)
 
 
 if __name__ == "__main__":

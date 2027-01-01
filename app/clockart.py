@@ -18,6 +18,7 @@ NEW = {"name": "MY SCOREBUG", "left": "STANLEY CUP PLAYOFFS", "right": "", "stri
 CHOICES = {"corner": (0, 5, 14), "solid": (100, 85, 65), "team": ("full", "fade", "bar"), "layout": ("rows", "line"), "score": ("white", "gold")}
 STRIPS = ("#28629E", "#14305C", "#C8102E", "#7A1C2B", "#E8590C", "#F2B705", "#1E7A46", "#0F7C86", "#5B2A86", "#3A3F4A", "#0E0F12", "#B9BEC6", "#E9EBEF")
 BOXES = ("#0E0F12", "#1C1F26", "#2E323C", "#0E1E3C", "#123322", "#3A0F16", "#2A1440", "#3B2A12")
+LOOK = 2                                                    # raise it when the same design is drawn differently: one in use can then be made again
 AT = (-20, -34)                                             # where the picture in front of the clock begins
 WIDE, TALL, STRIP = 423, 80, 31
 LINE_AT = (-8, -40)                                         # the same, with everything on one line
@@ -174,8 +175,10 @@ def _back(q: QPainter, d: dict) -> None:
 def _line(q: QPainter, d: dict, art: QImage) -> None:
     """On one line: a bar with a shine, open where the clock's parts show through."""
     r, bar = min(d["corner"], 5), QColor(colour(d["strip"], SILVER))
-    way = _shape(*BAR, d["corner"], True, True, True, True)
-    boxes = (*HOLES, PERIOD, CLOCK, *([END] if d["frame"] else []))
+    wide = BAR[2] if not art.isNull() else CLOCK[0] + CLOCK[2] - 2 * BAR[0]       # no logo: the bar ends after the time
+    way = _shape(*BAR[:2], wide, BAR[3], d["corner"], True, True, True, True)
+    end = d["frame"] and not art.isNull()
+    boxes = (*HOLES, PERIOD, CLOCK, *([END] if end else []))
     for box in boxes:
         way = way.subtracted(_shape(*box, r, True, True, True, True))
     fill = QLinearGradient(0, BAR[1], 0, BAR[1] + BAR[3])
@@ -183,9 +186,9 @@ def _line(q: QPainter, d: dict, art: QImage) -> None:
         fill.setColorAt(to, c)
     q.fillPath(way, fill)
     q.setPen(QPen(bar.darker(190), 1))
-    q.drawPath(_shape(BAR[0] + .5, BAR[1] + .5, BAR[2] - 1, BAR[3] - 1, d["corner"], True, True, True, True))
+    q.drawPath(_shape(BAR[0] + .5, BAR[1] + .5, wide - 1, BAR[3] - 1, d["corner"], True, True, True, True))
     q.setPen(Qt.PenStyle.NoPen)
-    if d["frame"]:
+    if end:
         q.fillPath(_shape(*END, r, True, True, True, True), _seen(d))
     for x, y, w, h in boxes:         # glass: a light upper half
         q.fillPath(_shape(x, y, w, h / 2, r, lt=True, rt=True), QColor(255, 255, 255, 26))
@@ -202,25 +205,27 @@ def _front(q: QPainter, d: dict, art: QImage, kit: Kit) -> None:
         return
     box, strip, top = QColor(dark(d["box"])), QColor(colour(d["strip"], NEW["strip"])), bool(d["top"])
     r = d["corner"]
-    q.fillPath(_shape(AT[0], 0, 80 - AT[0], TALL, r, lt=not top, lb=True), _seen(d))
+    left = AT[0] if not art.isNull() else 80 - r            # no logo: it begins at the clubs, with room for the corner only
+    if left < 80:
+        q.fillPath(_shape(left, 0, 80 - left, TALL, r, lt=not top, lb=True), _seen(d))
     lines = QColor(box).lighter(100)
     lines.setHsl(max(box.hslHue(), 0), box.hslSaturation() // 2, min(255, box.lightness() + 62))
-    for line in ((79, 0, 1, 80), (273, 0, 1, 80), (323, 0, 1, 80), (274, 27, 49, 1), (274, 52, 49, 1)):
+    for line in (*([(79, 0, 1, 80)] if left == AT[0] else []), (273, 0, 1, 80), (323, 0, 1, 80), (274, 27, 49, 1), (274, 52, 49, 1)):
         q.fillRect(QRectF(*line), lines)
     q.fillRect(QRectF(80, 39.5, 193, 1), QColor(0, 0, 0, 110))                          # two clubs of the same colour stay apart
     if top:
         fill = QLinearGradient(0, -STRIP, 0, 0)
         fill.setColorAt(0, strip.lighter(108))
         fill.setColorAt(1, strip.darker(145))
-        q.fillPath(_shape(AT[0], -STRIP, WIDE - AT[0], STRIP, r, lt=True, rt=True), fill)
+        q.fillPath(_shape(left, -STRIP, WIDE - left, STRIP, r, lt=True, rt=True), fill)
         q.setPen(QColor("#14161B" if strip.lightness() > 165 else "white"))
-        room, size = WIDE - AT[0] - 24 - (24 if d["left"] and d["right"] else 0), 21
+        room, size = WIDE - left - 24 - (24 if d["left"] and d["right"] else 0), 21
         while size > 9 and sum(QFontMetricsF(kit.font("text", size)).horizontalAdvance(d[k]) for k in ("left", "right")) > room:
             size -= 1
         q.setFont(kit.font("text", size))
         m = QFontMetricsF(q.font())
         y = -STRIP / 2 + m.capHeight() / 2
-        q.drawText(QPointF(AT[0] + 12, y), d["left"])
+        q.drawText(QPointF(left + 12, y), d["left"])
         q.drawText(QPointF(WIDE - 12 - m.horizontalAdvance(d["right"]), y), d["right"])
     _put_logo(q, art, 30, 40, 92, 70)
 

@@ -125,7 +125,7 @@ class ScorebugBoard(QObject):
 
     def _state(self, key) -> str:
         """Which state of a design this is; its name does not count."""
-        h = hashlib.sha1(json.dumps({k: v for k, v in self._design(key).items() if k != "name"}, sort_keys=True).encode())
+        h = hashlib.sha1(json.dumps({**{k: v for k, v in self._design(key).items() if k != "name"}, "look": CA.LOOK}, sort_keys=True).encode())
         if self._art_file(key).is_file():
             h.update(self._art_file(key).read_bytes())
         return h.hexdigest()

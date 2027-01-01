@@ -20,7 +20,7 @@ The scorebug shows when the game is started from NHL 27 Manager. It works in eve
 |---|---|
 | **NAME** | The name in the list, and of the folder it is kept in |
 | **TWO ROWS / ONE LINE** | The clubs one above the other, or everything side by side on a bar |
-| **LOGO** | Your picture. **CUT OUT BACKGROUND** takes a plain backdrop away; switch it off when it takes too much |
+| **LOGO** | Your picture. **CUT OUT BACKGROUND** takes a plain backdrop away; switch it off when it takes too much. Without a logo the scorebug is narrower |
 | **BOX** (one line) | A box behind the logo. Without it the logo is larger |
 | **STRIP** (two rows) | The bar on top: on or off, a colour, or your own as a code such as `#14305C` |
 | **STRIP TEXT** (two rows) | One text on the left, one on the right |
