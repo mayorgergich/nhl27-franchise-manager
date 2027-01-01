@@ -6,11 +6,11 @@ Panel {
     readonly property var i: Music.info || ({})
     readonly property var p: Presets.info || ({})
     readonly property bool can: !!i.can
-    x: 1296; y: 200; width: 600; height: startCol.height + 74
+    x: 1296; y: 200; width: 600; height: startCol.height + 70
     Hdr { x: 24; y: 22; text: "START" }
     Column {
         id: startCol
-        x: 24; y: 54; width: 552; spacing: 12
+        x: 24; y: 54; width: 552; spacing: 6
         Rectangle {
             objectName: "startGame"
             width: parent.width; height: 74; radius: 4; opacity: start.p.canStart ? 1 : 0.45
