@@ -19,7 +19,7 @@ SOURCES, FILES = ("player", "song", "list", "silent", "game"), ("song", "list", 
 LISTS = (".m3u", ".m3u8", ".pls")
 ALONE = 20                                      # seconds without the Manager and without a game: the end
 STARTED = 300                                   # seconds a game may take after START (on Windows PLAY is pressed in Faceoff first)
-FIELDS = ("source", "path", "start", "shuffle", "go_on", "share", "volume", "fade_in", "fade_out", "under_horn")
+FIELDS = ("source", "path", "start", "shuffle", "go_on", "share", "volume", "fade_in", "fade_out", "under_horn", "goal_song")
 
 
 class Refused(Exception):
@@ -248,7 +248,7 @@ class Engine:
         out["changed"] = m.changed.get(key, 0)
         line = LINE_OF.get(moment, (moment,))[0]
         out.update(fade_in=float(c.get("fade_in", 0)), fade_out=float(c.get("fade_out", music_manager.usual_fade(moment))), under_horn=float(c.get("under_horn", music_manager.DIP)),
-                   can_fade=music_manager.usual_fade(moment) > 0, can_dip=line in music_manager.OPENING, part=moment in LINE_OF, part_of=[LABELS[x] for x in LINE_OF.get(moment, ())], hint=HINTS.get(moment, ""))
+                   can_fade=music_manager.usual_fade(moment) > 0, can_dip=line in music_manager.OPENING, goal_song=bool(c.get("goal_song")), can_goal_song=moment == "goal-horn" and kind in ("song", "list"), part=moment in LINE_OF, part_of=[LABELS[x] for x in LINE_OF.get(moment, ())], hint=HINTS.get(moment, ""))
         out["team_keys"], out["teams"] = out["teams"], [team_name(t) for t in out["teams"]]
         if kind == "list":
             found = m.found.get(out["path"]) or []
@@ -370,6 +370,8 @@ class Engine:
                 out["shuffle"] = True
             if kind == "player" and "go_on" in new and bool(new["go_on"]) != (moment in GO_ON):
                 out["go_on"] = bool(new["go_on"])
+            if kind in ("song", "list") and moment == "goal-horn" and new.get("goal_song"):
+                out["goal_song"] = True         # horn and goal song in one file
             if kind in OWN and not .999 < (share := max(.01, min(1.0, float(new.get("share", 1))))):
                 out["share"] = share
             if kind in OWN and (volume := max(.1, min(1.5, round(float(new.get("volume", 1)), 2)))) != 1:

@@ -557,6 +557,10 @@ class MusicBoard(QObject):
     def toggleFresh(self):
         self._set(go_on=self._lines[self._key()]["fresh"])
 
+    @Slot()
+    def toggleGoalSong(self):
+        self._set(goal_song=not self._lines[self._key()]["goal_song"])
+
     @Slot(str)
     def player(self, name):
         self._do("player", id=next((p["id"] for p in self._view.get("players", []) if p["name"].upper() == name), "auto"))
