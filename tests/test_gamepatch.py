@@ -74,6 +74,43 @@ class PresetFileTests(unittest.TestCase):
         self.assertEqual(GP.conflicts([preset("a", .5), preset("b", .6)]), [("Puck bounce", "a", "b")])
 
 
+class SmallProgramTests(unittest.TestCase):
+    """A made-up program with one constructor call: what stands before it decides whether a switch can be turned on."""
+    LEA_NAME = b"\x48\x8d\x15" + struct.pack("<i", 0x2000 - 0x1007)                 # lea rdx, [name]
+
+    def program(self, *before, kind="bool"):
+        code = self.LEA_NAME + b"".join(before)
+        call = 0x1000 + len(code)
+        g = GP.Game.__new__(GP.Game)
+        code += b"\xe8" + struct.pack("<i", 0x1800 - call - 5)
+        g.title, g.version = "PPSA34063", "01.003.001"
+        g.m = code.ljust(0x1000, b"\xcc") + b"gTest\0".ljust(0x100, b"\0")
+        g.segments = [(0x1000, 0x1000, 0, 5), (0x2000, 0x100, 0x1000, 4)]
+        g.code, g._types = g.segments[0], {0x1800: kind}
+        return g, call
+
+    def test_a_switch_that_is_off(self):
+        g, call = self.program(GP.OFF, b"\x45\x31\xc9")                              # xor r8d,r8d; xor r9d,r9d
+        s = g.at_call(call)
+        self.assertEqual((s.name, s.default, s.where), ("gTest", False, 0x1007))
+        g.m = g.m.replace(GP.OFF, GP.ON)
+        s = g.at_call(call)
+        self.assertEqual((s.default, s.where), (True, 0x1007))
+
+    def test_only_the_exact_instruction_used_for_the_default_alone(self):
+        for what, before, kind in (("made in another register", (b"\x45\x31\xc9", b"\x45\x89\xc8"), "bool"),       # xor r9d,r9d; mov r8d,r9d
+                                   ("copied from one that is changed later", (b"\x45\x31\xc9", b"\x45\x89\xc8", b"\x41\xb9" + bytes(4)), "bool"),
+                                   ("also used for something else", (GP.OFF, b"\x45\x89\xc1"), "bool"),              # mov r9d,r8d
+                                   ("a whole number", (GP.OFF, b"\x45\x31\xc9", b"\x6a\x00", b"\x6a\x09"), "int")):
+            g, call = self.program(*before, kind=kind)
+            s = g.at_call(call)
+            self.assertEqual((s.default, s.where), (0, None), what)
+            with self.assertRaises(GP.Refused, msg=what):
+                GP.takes(s, True if kind == "bool" else 1)
+        g, call = self.program(GP.ON, b"\x45\x31\xc9", kind="int")                   # only a part of a number: not understood
+        self.assertIsNone(g.at_call(call))
+
+
 @unittest.skipUnless((GAME / "eboot.bin").is_file(), "the game is not here")
 class GameTests(unittest.TestCase):
     @classmethod
@@ -93,7 +130,7 @@ class GameTests(unittest.TestCase):
     def test_check_gives_the_games_own_numbers_or_the_reason(self):
         ok, old, far, unknown, kind, zero, twice = GP.check(self.game, [
             self.bouncy, preset(version="01.004.000"), preset(value=1.5), preset(knob="gNoSuch"), preset(value=True),
-            preset(knob="gApplyRushHack", value=True), preset(knob="gGoalieDumpPuckSpeed")])
+            preset(knob="gMinHopSpeedEffect"), preset(knob="gGoalieDumpPuckSpeed")])
         self.assertEqual({k: round(v, 4) for k, v in ok["defaults"].items()},
                          {"gPuckCoefRest": 0.35, "gPuckAngularDampingIce": 0.1, "gPuckAngularDamping": 0.008})
         self.assertEqual(ok["error"], "")
@@ -138,6 +175,26 @@ class GameTests(unittest.TestCase):
         self.assertEqual(len(new), 1)
         self.assertEqual(GP.check(self.game, [preset(knob="gPuckRolledBackMinFramesForRollbackShot", value=2.5)])[0]["error"][-14:], "a whole number")
 
+    def test_switches_that_are_off(self):
+        """Puck hops: 3 bytes change and nothing else. Then every switch that is off at once: all are on afterwards."""
+        g, p = self.game, preset(knob="gDoPuckHops", value=True)
+        e, = GP.make(g, [p])["mods"][0]["memory"]
+        self.assertEqual((e["offset"], e["off"][:6], e["on"][:6], e["off"][6:] == e["on"][6:]), ("458560d", "4531c0", "41b001", True))
+        self.assertEqual(g.m.count(bytes.fromhex(e["off"])), 1)
+        self.assertEqual(GP.check(g, [p])[0], {"error": "", "defaults": {"gDoPuckHops": False}})
+        self.assertEqual(GP.make(g, [preset(knob="gDoPuckHops", value=False)])["mods"][0]["memory"], [])
+        off = [s for s, _, _ in g.all_settings() if s.type == "bool" and not s.default]
+        self.assertGreater(len(off), 1000)
+        self.assertEqual({g.read(s.where, 3) for s in off}, {GP.OFF})
+        p["changes"] = [{"name": s.name, "label": s.name, "value": True} for s in off]
+        d = GP.make(g, [p])
+        self.assertEqual(GP.join(g, [d]), d)
+        t = copy.copy(g)
+        t.m = bytes(self.apply(d)[0])
+        self.assertEqual(len(t.m), len(g.m))
+        for s in off:
+            self.assertEqual(t.at_call(s.call), s._replace(default=True), s.name)
+
     def test_all_settings(self):
         rows = self.game.all_settings()
         by = {s.name: (s, group) for s, group, _ in rows}
@@ -145,7 +202,8 @@ class GameTests(unittest.TestCase):
         self.assertGreater(len(rows), 19_000)
         self.assertEqual(by["gPuckCoefRest"][1], "Physics/Materials")
         self.assertEqual(by["gACTOR_IsLeaving_NewMethod"][1], "AI/LineChange")      # its group comes from a register set long before
-        self.assertNotIn("gApplyRushHack", by)                                       # off in the game: no room
+        self.assertNotIn("gMinHopSpeedEffect", by)                                   # a number that is 0 in the game: no room
+        self.assertEqual((by["gDoPuckHops"][0].default, by["gDoPuckHops"][1]), (False, "Physics/Puck/Hops"))
         self.assertNotIn("gGoalieDumpPuckSpeed", by)                                 # set in two places
         # every setting offered by the editor must be one that can really be patched: a sample from the whole list
         pick = [s for s, _, _ in rows[::97]]
@@ -168,7 +226,7 @@ class GameTests(unittest.TestCase):
         """A copy changed the way other tuning tools do it: immediates in place, loads pointed at a
         constant or at padding in the code; plus a changed maximum and a change that is no tuning at all."""
         g, m = self.game, bytearray(self.game.m)
-        names = ["gPuckCoefRest", "gPuckAngularDamping", "gPuckRolledBackMinFramesForRollbackShot", "gCFEnableEASHLInstruction", "gHustleStrengthMalus"]
+        names = ["gPuckCoefRest", "gPuckAngularDamping", "gPuckRolledBackMinFramesForRollbackShot", "gCFEnableEASHLInstruction", "gHustleStrengthMalus", "gDoPuckHops"]
         leas = g.names(names)
         s = {n: g.setting(n, leas[n]) for n in names}
         code, size, place, _ = g.code
@@ -185,13 +243,15 @@ class GameTests(unittest.TestCase):
         for n, v in (("gPuckRolledBackMinFramesForRollbackShot", 9), ("gCFEnableEASHLInstruction", 0)):
             p = g.place(s[n].where, 4)
             m[p:p + 4] = struct.pack("<i", v)
+        p = g.place(s["gDoPuckHops"].where, 3)
+        m[p:p + 3] = GP.ON
         text = m.index(b"gPuckCoefRest\0")
         m[text + 20] ^= 1
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "eboot.bin").write_bytes(m)
             found = GP.compare(g, Path(d) / "eboot.bin")
             self.assertEqual({c["name"]: c["value"] for c in found["changes"]},
-                             {"gPuckCoefRest": 0.65, "gPuckAngularDamping": 0.0371234, "gPuckRolledBackMinFramesForRollbackShot": 9, "gCFEnableEASHLInstruction": False})
+                             {"gPuckCoefRest": 0.65, "gPuckAngularDamping": 0.0371234, "gPuckRolledBackMinFramesForRollbackShot": 9, "gCFEnableEASHLInstruction": False, "gDoPuckHops": True})
             self.assertEqual((len(found["refused"]), found["other"]), (1, 1))
             self.assertIn("gHustleStrengthMalus", found["refused"][0])
             a, b = GP.save_preset(Path(d) / "p", "My  Tuning!", found), GP.save_preset(Path(d) / "p", "My tuning", found)

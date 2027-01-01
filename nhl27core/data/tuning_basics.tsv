@@ -11,11 +11,12 @@ gIceCoefFricPuckUnstable	Ice friction: wobbling puck	How much the ice slows a pu
 gBoardsTangFric	Boards friction	How much speed the puck loses when it rubs along the boards. Lower = faster rims.
 gBoardsKickplateTangFric	Kickplate friction	The same for the yellow kickplate at the bottom of the boards. Lower = faster rims along the ice.
 gStickCoefRest	Stick bounce	How strongly the puck rebounds off a stick. Higher = it jumps off the blade more.
-gBoardHitHopMaxHeightFeet	Hop off the boards: height	How high the puck can hop after it hits the boards, in feet.
-gRollChance	Chance the puck rolls	How often a hopping puck ends up rolling on its edge. 0 = never, 1 = always.
-gMPHForMinHop	Hops start at this speed	Puck speed in mph where hops begin. Lower = slower pucks hop too.
-gMPHForMaxHop	Hops are biggest at this speed	Puck speed in mph where hops reach full size. Lower = bigger hops sooner.
-gPreventPuckHopsOnOffensiveZoneBackPasses	No hops on passes back to the point	ON = the puck does not hop on back passes in the offensive zone. OFF = it can.
+gDoPuckHops	Puck hops	ON = a low, fast puck can hop off the boards. OFF = it can't.
+gBoardHitHopMaxHeightFeet	Hop off the boards: height	How low the puck must be to hop when it hits the boards, in feet. Only with Puck hops ON.
+gRollChance	Chance the puck rolls	How often a hopping puck ends up rolling on its edge. 0 = never, 1 = always. Only with Puck hops ON.
+gMPHForMinHop	Hops start at this speed	Puck speed in mph where hops begin. Lower = slower pucks hop too. Only with Puck hops ON.
+gMPHForMaxHop	Hops are biggest at this speed	Puck speed in mph where hops reach full size. Lower = bigger hops sooner. Only with Puck hops ON.
+gPreventPuckHopsOnOffensiveZoneBackPasses	No hops on passes back to the point	ON = the puck does not hop on back passes in the offensive zone. OFF = it can. Only with Puck hops ON.
 gGlassBreakPuckProbability	Chance a puck breaks the glass	How often a hard shot shatters the glass. 0 = never, 1 = always.
 gGlassBreakPuckMinSpeed	Puck speed needed to break the glass	How fast the puck must be to break the glass. Lower = it breaks more easily.
 kMaxFramesNoPossessionBeforeWhistle	Time before a stuck puck is whistled	How long a stuck puck stays in play, in game ticks. Higher = a later whistle.

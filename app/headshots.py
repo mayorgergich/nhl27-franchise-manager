@@ -25,6 +25,12 @@ from nhl27core.gamefiles import gamefolder as GF
 
 FILE, PHOTO, PORTRAIT = "headshot.json", "photo.png", "portrait.png"
 WHAT = {"number": 0, "pid": 0, "name": "", "size": 0.0, "x": 0.0, "y": 0.0, "cut": True, "was": [0, 0]}
+ADDED = range(40000, 50000)     # numbers other mods add to the game (portrait packs, pictures of a save editor): a franchise may use them
+
+
+def free_number(faces, taken) -> int:
+    """The highest portrait of the game itself that nobody in `taken` has; 0 = none."""
+    return max((n for n in set(faces) - set(taken) if 0 < n < 65535 and n not in ADDED), default=0)
 
 
 class HeadPictures(QQuickImageProvider):
@@ -220,7 +226,7 @@ class HeadshotBoard(QObject):
             if cut is not None and not cut.isNull():
                 cut = HA.soften(cut)
             base = photo if cut is None or cut.isNull() else cut
-            number = had["number"] if had else max((n for n in set(MD.faces()) - self._numbers() - set(self._all) if 0 < n < 65535), default=0)
+            number = had["number"] if had else free_number(MD.faces(), self._numbers() | set(self._all))
             return cut, HA.auto(base), number
 
         def after(got):

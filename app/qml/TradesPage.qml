@@ -1,10 +1,9 @@
 import QtQuick
 import Nhl27
 
-// Trade builder (advice only): players and draft picks on both sides, salary kept on players you send,
-// buyouts of your own players in the same move; the CPU's likely answer (decoded rule B, MEDIUM difficulty), both clubs'
-// cap this season and the next two, and every rule the deal breaks (nhl27core.tradebuilder.scenario). APPLY → NEW SLOT
-// hands a CPU <-> CPU trade to the TxDialog (nhl27core.txwrite); trades with your own club stay behind one switch.
+// Trade builder: a club's list on each side, both offers in the middle, below them the other club's answer (the game's
+// decoded accept rule), both clubs' cap this season and the next two, and the rules the deal breaks (nhl27core.tradebuilder).
+// MAKE THE TRADE hands it to the TxDialog, which writes it into a new slot (nhl27core.txwrite); Trade.stops says why it cannot.
 Item {
     id: tp
     readonly property var i: Trade.info
@@ -17,83 +16,124 @@ Item {
         x: 420; y: 146; spacing: 10       // clear of the page title
         Chip { text: "BUILD A TRADE"; primary: !tp.offers; height: 38; fontSize: 16; onClicked: Trade.setMode("build") }
         Chip { text: "OFFERS RECEIVED (" + (tp.i.offerCount || 0) + ")"; primary: tp.offers; height: 38; fontSize: 16; onClicked: Trade.setMode("offers") }
-        Item { width: 14; height: 1 }
-        Drop { visible: !tp.offers; label: "FROM"; value: tp.i.mine || ""; options: tp.i.leftClubs || []; onPicked: (v) => Trade.setLeft(v) }
-        Drop { visible: !tp.offers; label: "PARTNER"; value: tp.i.partner || ""; options: tp.i.clubs || []; onPicked: (v) => Trade.setPartner(v) }
         Chip { visible: !tp.offers; text: "CLEAR"; height: 38; fontSize: 16; onClicked: Trade.clear() }
     }
 
+    // one club's list: the club on top, then the groups (NHL, farm, rights, picks; buy-outs on your side)
     component SideList: Panel {
         id: side
-        property string title
         property var rows: []
         property bool partner: false
-        property string mode: "players"           // players | picks | buyout (your side only)
-        readonly property var cx: mode === "buyout" ? [16, 228, 268, 310, 362, 452, 504] : [16, 228, 268, 310, 362, 412, 504]
-        Hdr { x: 16; y: 18; width: modeRow.x - 26; elide: Text.ElideRight; text: side.title }
+        property string mode: "nhl"
+        readonly property bool deep: mode === "picks" || mode === "buyout"
+        readonly property var cx: mode === "picks" ? [60, 220, 0, 0, 376, 440, 0] : mode === "buyout" ? [60, 232, 274, 308, 352, 424, 0] : [60, 252, 296, 334, 380, 430, 500]
+        y: 200; width: 530; height: 760 + tp.ex
+        Logo { x: 14; y: 11; size: 50; source: (side.partner ? tp.i.partnerLogo : tp.i.mineLogo) || "" }
+        Drop { x: 76; y: 17; width: 438; label: ""; value: (side.partner ? tp.i.partner : tp.i.mine) || ""; options: (side.partner ? tp.i.clubs : tp.i.leftClubs) || []
+               onPicked: (v) => side.partner ? Trade.setPartner(v) : Trade.setLeft(v) }
         Row {
-            id: modeRow
-            anchors.right: parent.right; anchors.rightMargin: 14; y: 10; spacing: 6
+            x: 16; y: 72; spacing: 6
             Repeater {
-                model: side.partner ? [["players", "PLAYERS"], ["picks", "PICKS"]]
-                                    : [["players", "PLAYERS"], ["picks", "PICKS"], ["buyout", "BUY OUT"]]
-                Chip { required property var modelData; text: modelData[1]; primary: side.mode === modelData[0]; height: 30; fontSize: 14
+                model: [["nhl", "NHL"], ["farm", "FARM"], ["rights", "RIGHTS"], ["picks", "PICKS"]].concat(side.partner ? [] : [["buyout", "BUY OUT"]])
+                Chip { required property var modelData; text: modelData[1]; primary: side.mode === modelData[0]; height: 30; fontSize: 15
                        onClicked: Trade.setSideMode(side.partner ? "partner" : "mine", modelData[0]) }
             }
         }
-        Repeater {
-            model: side.mode === "picks" ? ["PICK", "THEIR STATUS", "", "", "VALUE", "ORIGINAL", ""]
-                 : side.mode === "buyout" ? ["PLAYER", "POS", "AGE", "OVR", "SAVES NOW", "CHARGE × YRS", ""]
-                 : ["PLAYER", "POS", "AGE", "OVR", "VALUE", "CAP HIT", "YRS"]
-            Small { required property string modelData; required property int index
-                    x: side.cx[index]; y: 52; text: modelData; color: App.header.accent }
-        }
-        ListView {
-            id: lv
-            x: 0; y: 76; width: parent.width; height: Math.floor((parent.height - 76 - 34) / 34) * 34; clip: true
-            model: side.rows
-            boundsBehavior: Flickable.StopAtBounds
-            delegate: Item {
-                id: row
-                required property var modelData
-                width: lv.width; height: 34
-                readonly property color fg: modelData.sel ? "#111" : (modelData.league === "AHL" ? "#B9B9C0" : "white")
-                SelBar { visible: row.modelData.sel; anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6 }
-                readonly property string tag: row.modelData.block ? "BLOCK" : (row.modelData.rights ? "RIGHTS" : "")
-                readonly property bool fitCol: side.partner && side.mode === "players"
-                FitIcon { x: side.cx[0]; anchors.verticalCenter: parent.verticalCenter; size: 14; visible: row.fitCol && !!row.modelData.fitLabel
-                          label: row.modelData.fitLabel || ""; tip: row.modelData.fitTip || "" }
-                Txt { x: side.cx[0] + 2; anchors.verticalCenter: parent.verticalCenter; visible: row.fitCol && row.modelData.fitText === "?"
-                      text: "?"; color: "#B9B9C0"; font.pixelSize: 15 }
-                Txt { x: side.cx[0] + (row.fitCol ? 22 : 0); width: (row.tag ? 152 : 206) - (row.fitCol ? 22 : 0); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
-                      text: row.modelData.name; color: row.fg; font.pixelSize: 18 }
-                Rectangle {     // BLOCK = on the club's trading block; RIGHTS = an unsigned RFA / draft pick the club holds
-                    visible: row.tag !== ""; x: 172; anchors.verticalCenter: parent.verticalCenter; width: 50; height: 18; radius: 3
-                    color: row.tag === "RIGHTS" ? "#7048E8" : (side.partner ? "#2F9E44" : "#5C5F66")
-                    Txt { anchors.centerIn: parent; text: row.tag; font.pixelSize: 14; color: "white" }
-                }
-                Txt { x: side.cx[1]; width: side.mode === "picks" ? 128 : 38; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.pos; color: row.fg; font.weight: Font.DemiBold; font.pixelSize: 17 }
-                Txt { x: side.cx[2]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.age; color: row.fg; font.weight: Font.DemiBold; font.pixelSize: 17 }
-                Txt { x: side.cx[3]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.ovr; color: row.fg; font.weight: Font.ExtraBold; font.pixelSize: 19 }
-                Txt { x: side.cx[4]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.tv; color: row.fg; font.weight: Font.DemiBold; font.pixelSize: 17 }
-                Txt { x: side.cx[5]; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.hit; color: row.fg; font.weight: Font.DemiBold; font.pixelSize: 17 }
-                Txt { x: side.cx[6]; visible: side.mode !== "buyout"; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.years; color: row.fg; font.weight: Font.DemiBold; font.pixelSize: 17 }
-                MouseArea { anchors.fill: parent; onClicked: Trade.click(row.modelData.rec, side.partner)
-                            onDoubleClicked: if (row.modelData.rec >= 0) Trade.openPlayer(row.modelData.rec) }
-            }
-        }
-        Info { x: 16; y: parent.height - 30
+        Info { anchors.right: parent.right; anchors.rightMargin: 16; y: 78
                tip: side.mode === "picks" ? "Click to add or remove (5 items a side). Value = the game's pick value (the original club's status or rank)."
                   : side.mode === "buyout" ? "Click to buy out in the same move (up to 3). The game's rule: 1/3 of the cap hit (1/6 under 26) for twice the years left."
                   : "Click to add or remove (5 items a side). Double-click opens the player. Value = the game's trade value." }
+        Repeater {
+            model: side.mode === "picks" ? ["PICK", "STATUS", "", "", "VALUE", "FROM", ""]
+                 : side.mode === "buyout" ? ["PLAYER", "POS", "AGE", "OVR", "SAVES NOW", "CHARGE × YRS", ""]
+                 : ["PLAYER", "POS", "AGE", "OVR", "VALUE", "CAP HIT", "YRS"]
+            Small { required property string modelData; required property int index; x: side.cx[index]; y: 114; text: modelData }
+        }
+        ListView {
+            id: lv
+            x: 0; y: 136; width: parent.width; height: Math.floor((parent.height - 136 - 8) / 40) * 40; clip: true
+            model: side.rows; boundsBehavior: Flickable.StopAtBounds
+            delegate: Item {
+                id: row
+                required property var modelData
+                width: lv.width; height: 40
+                readonly property color fg: modelData.sel ? "#111" : "white"
+                readonly property bool fit: side.partner && side.mode !== "picks"
+                readonly property string tag: modelData.block && side.mode !== "buyout" ? "BLOCK" : ""
+                SelBar { visible: row.modelData.sel; anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6 }
+                Rectangle { visible: !row.modelData.sel; x: 14; width: parent.width - 28; height: 1; anchors.bottom: parent.bottom; color: "#14FFFFFF" }
+                Face { visible: side.mode !== "picks"; x: 10; width: 44; anchors.bottom: parent.bottom; anchors.bottomMargin: 1; source: row.modelData.face || "" }
+                Txt { visible: side.mode === "picks"; x: 18; anchors.verticalCenter: parent.verticalCenter; text: "●"; color: row.modelData.sel ? "#111" : "#5A6274"; font.pixelSize: 12 }
+                FitIcon { x: 60; anchors.verticalCenter: parent.verticalCenter; size: 14; visible: row.fit && !!row.modelData.fitLabel; label: row.modelData.fitLabel || ""; tip: row.modelData.fitTip || "" }
+                Txt { x: 62; anchors.verticalCenter: parent.verticalCenter; visible: row.fit && row.modelData.fitText === "?"; text: "?"; color: "#B9B9C0"; font.pixelSize: 15 }
+                Txt { x: side.cx[0] + (row.fit ? 20 : 0); width: side.cx[1] - x - (row.tag && side.mode !== "picks" ? 60 : 8); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name; color: row.fg; font.pixelSize: 18 }
+                Rectangle {     // on the club's trading block
+                    visible: row.tag !== "" && side.mode !== "picks"; x: side.cx[1] - 54; anchors.verticalCenter: parent.verticalCenter; width: 46; height: 18; radius: 3; color: "#2F9E44"
+                    Txt { anchors.centerIn: parent; text: "BLOCK"; font.pixelSize: 13 }
+                }
+                Repeater {
+                    model: [row.modelData.pos, row.modelData.age, row.modelData.ovr, row.modelData.tv, row.modelData.hit, side.deep || row.modelData.rights ? "" : row.modelData.years]
+                    Txt { required property var modelData; required property int index
+                          x: side.cx[index + 1]; anchors.verticalCenter: parent.verticalCenter; text: modelData; color: row.fg
+                          font.pixelSize: index === 2 ? 19 : 17; font.weight: index === 2 ? Font.ExtraBold : Font.DemiBold }
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Trade.click(row.modelData.rec, side.partner)
+                            onDoubleClicked: if (row.modelData.rec >= 0 && side.mode !== "picks") Trade.openPlayer(row.modelData.rec) }
+            }
+        }
+        Small { visible: side.rows.length === 0; x: 16; y: 148; text: "NOBODY"; font.pixelSize: 15 }
     }
 
-    SideList { visible: !tp.offers; x: 96; y: 200; width: 560; height: 760 + tp.ex; rows: Trade.mineRows; mode: tp.i.mineMode || "players"
-               title: (tp.i.mineMode === "buyout" ? "BUY OUT · " + (tp.i.mine || "")
-                       : tp.i.leftOwn === false ? (tp.i.mineAbbr || "") + " SENDS" : "YOU SEND · " + (tp.i.mine || "")) }
-    SideList { visible: !tp.offers; x: 676; y: 200; width: 560; height: 760 + tp.ex; rows: Trade.partnerRows; partner: true
-               title: tp.i.leftOwn === false ? (tp.i.partnerAbbr || "") + " SENDS" : "YOU GET · " + (tp.i.partner || "")
-               mode: tp.i.partnerMode || "players" }
+    SideList { visible: !tp.offers; x: 96; rows: Trade.mineRows; mode: tp.i.mineMode || "nhl" }
+    SideList { visible: !tp.offers; x: 1356; rows: Trade.partnerRows; partner: true; mode: tp.i.partnerMode || "nhl" }
+
+    // ------------------------------------------------------------ the deal: both offers side by side
+    component Offer: Panel {
+        id: of
+        property var d: ({})
+        property string title
+        property bool partner: false
+        readonly property var cards: d.cards || []
+        readonly property int rowH: 62
+        y: 200; width: 335; height: 410
+        Hdr { x: 16; y: 15; width: parent.width - 32; elide: Text.ElideRight; text: of.title }
+        Repeater {
+            model: 5
+            Item {
+                id: slot
+                required property int index
+                readonly property var c: of.cards[index] || null
+                x: 10; y: 46 + index * of.rowH; width: of.width - 20; height: of.rowH - 6
+                Rectangle { anchors.fill: parent; radius: 3; color: slot.c ? "#1E2430" : "transparent"; border.width: 1; border.color: slot.c ? "#2C3444" : "#1D2330" }
+                Item {
+                    visible: !!slot.c; anchors.fill: parent
+                    Face { visible: !!slot.c && !slot.c.pick; x: 4; width: 58; anchors.bottom: parent.bottom; anchors.bottomMargin: 1; source: slot.c ? slot.c.face : "" }
+                    Logo { visible: !!slot.c && slot.c.pick; x: 15; anchors.verticalCenter: parent.verticalCenter; size: 36; source: slot.c && slot.c.logo ? slot.c.logo : "" }
+                    Rectangle { visible: !!slot.c && !!slot.c.tag; width: 3; height: parent.height; radius: 1; color: slot.c && slot.c.good ? "#3DDC5A" : "#FFB547" }
+                    Txt { x: 68; y: 6; width: val.x - 74; elide: Text.ElideRight; text: slot.c ? slot.c.name : ""; font.pixelSize: 18 }
+                    Small { x: 68; y: 31; width: slot.c && slot.c.canRetain && !of.partner ? 130 : 200; elide: Text.ElideRight; text: slot.c ? slot.c.line : ""; font.pixelSize: 14; font.letterSpacing: 0 }
+                    Txt { id: ov; anchors.right: parent.right; anchors.rightMargin: 32; y: 5; text: slot.c ? slot.c.ovr : ""; font.pixelSize: 20; font.weight: Font.ExtraBold }
+                    Rectangle {     // the share of his salary you keep: a click goes 0, 25, 50 %
+                        visible: !!slot.c && slot.c.canRetain && !of.partner; anchors.right: parent.right; anchors.rightMargin: 30; y: 31; width: 76; height: 19; radius: 3
+                        color: slot.c && slot.c.retain ? "#EDEDED" : "#1AFFFFFF"
+                        Txt { anchors.centerIn: parent; text: "KEEP " + (slot.c ? slot.c.retain : 0) + " %"; font.pixelSize: 14; color: slot.c && slot.c.retain ? "#111" : "#C9CEDA" }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Trade.setRetain(slot.c.rec, slot.c.retain === 0 ? 25 : slot.c.retain === 25 ? 50 : 0) }
+                    }
+                    Txt { id: val; visible: !!slot.c; anchors.right: ov.left; anchors.rightMargin: slot.c && slot.c.pick ? 0 : 10; y: 8; text: slot.c ? slot.c.tv : ""; font.pixelSize: 15; color: "#B9B9C0" }
+                    Txt { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "✕"; font.pixelSize: 14; color: rm.containsMouse ? "white" : "#7A8296"
+                          MouseArea { id: rm; anchors.fill: parent; anchors.margins: -9; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                      onClicked: slot.c.pick ? Trade.togglePick(slot.c.rec, of.partner) : Trade.toggle(slot.c.rec) } }
+                }
+            }
+        }
+        Small { x: 16; y: of.height - 39; text: "VALUE"; font.pixelSize: 14 }
+        Txt { x: 62; y: of.height - 43; text: of.d.value || 0; font.pixelSize: 19 }
+        Small { anchors.right: ht.left; anchors.rightMargin: 8; y: of.height - 39; text: "CAP HIT"; font.pixelSize: 14 }
+        Txt { id: ht; anchors.right: parent.right; anchors.rightMargin: 16; y: of.height - 43; text: of.d.hit || "$0"; font.pixelSize: 19 }
+    }
+    readonly property var t: Trade.table || ({})
+    Offer { visible: !tp.offers; x: 646; d: tp.t.mine || {}; title: tp.i.leftOwn === false ? (tp.i.mineAbbr || "") + " GIVE" : "YOU GIVE" }
+    Offer { visible: !tp.offers; x: 1001; d: tp.t.partner || {}; partner: true; title: tp.i.leftOwn === false ? (tp.i.partnerAbbr || "") + " GIVE" : "YOU GET" }
 
     // ------------------------------------------------------------ offers received
     Panel {
@@ -162,152 +202,69 @@ Item {
         }
 
     }
-    // the partner's trading block as the game stores it, and the CPU-to-CPU chance each asset moves
-    component NeedsBlock: Column {
-        readonly property var n: Trade.needs || ({})
-        spacing: 3
-        visible: !!(n.wants || n.assets)
-        Item { width: 1; height: 6 }
-        Row { spacing: 8
-              Small { text: "THEIR BLOCK"; color: App.header.accent; font.pixelSize: 14 }
-              Info { anchors.verticalCenter: parent.verticalCenter
-                     tip: "What they want, what they give and their named block assets, read from the save. Chance to move = how often such assets moved in CPU-to-CPU trades (mostly on deadline day); not a prediction." } }
-        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 14; text: "WANT: " + (parent.n.wants || []).join(" · ") }
-        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 14; text: "GIVE: " + (parent.n.gives || []).join(" · ") }
-        Repeater {
-            model: parent.n.assets || []
-            Item {
-                required property var modelData
-                width: parent ? parent.width : 0; height: 22
-                Txt { width: parent.width - 200; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: modelData.name + " · " + modelData.value; font.pixelSize: 15; font.weight: Font.DemiBold }
-                Small { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 14
-                        text: modelData.move ? "LIKELY TO MOVE " + modelData.move : "" }
-            }
-        }
-        Small { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 14; visible: !!parent.n.core; text: "KEEPS: " + (parent.n.core || "") }
-
-    }
-
     Panel {
+        id: ans
         visible: !tp.offers
-        x: 1256; y: 200; width: 630; height: 760 + tp.ex
-        Hdr { x: 24; y: 18; text: "THEIR ANSWER" }
-        Small { x: 24; y: 56; width: parent.width - 48; visible: !!tp.r.empty; text: "PICK PLAYERS OR DRAFT PICKS ON BOTH SIDES"; color: "#FFB547"; font.pixelSize: 15 }
-        NeedsBlock { x: 24; y: 84; width: parent.width - 48; visible: !!tp.r.empty && !!((Trade.needs || {}).wants || (Trade.needs || {}).assets) }
-        Flickable {
-            x: 24; y: 48; width: parent.width - 48; height: parent.height - 48 - 70; clip: true
-            contentHeight: resCol.height; boundsBehavior: Flickable.StopAtBounds; visible: !tp.r.empty
-            Column {
-                id: resCol
-                width: parent.width; spacing: 8
-                readonly property real cw: (width - 64 - 20) / 3          // one cap season column
+        x: 646; y: 630; width: 690; height: 330 + tp.ex
+        readonly property color tint: tp.t.accept ? "#3DDC5A" : tp.t.almost ? "#FFB547" : "#FF5A5A"
+        readonly property real sent: (tp.t.mine || {}).value || 0
+        readonly property real asked: (tp.t.partner || {}).value || 0
+        Hdr { x: 20; y: 15; text: "THEIR ANSWER" }
+        Txt { visible: !tp.t.verdict; x: 20; y: 42; text: "PICK ON BOTH SIDES"; font.pixelSize: 26; color: "#7A8296" }
+        Txt { id: vd; visible: !!tp.t.verdict; x: 20; y: 38; text: tp.t.verdict || ""; font.pixelSize: 34; font.weight: Font.ExtraBold; color: ans.tint }
+        Small { visible: !!tp.t.verdict && !!tp.t.near; anchors.left: vd.right; anchors.leftMargin: 14; anchors.baseline: vd.baseline; text: "CLOSE CALL"; color: "#FFB547"; font.pixelSize: 16 }
+        Item {      // what you give against what you get
+            x: 20; y: 88; width: 650; height: 12; visible: ans.sent + ans.asked > 0
+            Rectangle { width: parent.width; height: 12; radius: 2; color: "#4A5366" }
+            Rectangle { width: Math.round(parent.width * ans.sent / Math.max(1, ans.sent + ans.asked)); height: 12; radius: 2; color: ans.tint }
+            Rectangle { x: parent.width / 2 - 1; y: -4; width: 2; height: 20; color: "white" }
+        }
+        Row { x: 20; y: 112; width: 650; spacing: 8
+              Small { text: "THEY WANT"; font.pixelSize: 14; color: App.header.accent }
+              Small { width: 560; elide: Text.ElideRight; font.pixelSize: 14; text: ((Trade.needs || {}).wants || []).join("  ·  ") } }
+        Rectangle { x: 20; y: 140; width: 650; height: 1; color: "#232936" }
+        Repeater {
+            model: tp.r.capHead || []
+            Small { required property string modelData; required property int index; x: 92 + index * 196; y: 150; text: modelData; font.pixelSize: 14 }
+        }
+        Repeater {
+            model: tp.r.capRows || []
+            Item {
+                id: capRow
+                required property var modelData
+                required property int index
+                y: 172 + index * 28; width: 690; height: 26
+                Txt { x: 20; text: capRow.modelData.label; font.pixelSize: 18; font.weight: Font.ExtraBold }
                 Repeater {
-                    model: tp.r.answers || []
-                    Row {
-                        required property var modelData
-                        width: resCol.width; spacing: 10
-                        Small { width: 200; anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.pixelSize: 14 }
-                        Txt { width: parent.width - 210; elide: Text.ElideRight; text: modelData.text; font.pixelSize: 24; font.weight: Font.ExtraBold
-                              color: modelData.ok ? "#3DDC5A" : "#FF5A5A" }
-                    }
+                    model: capRow.modelData.cells
+                    Txt { required property var modelData; required property int index; x: 92 + index * 196; text: modelData.text; font.pixelSize: 17; font.weight: Font.DemiBold; color: modelData.over ? "#FF5A5A" : "white" }
                 }
-                Small { width: parent.width; wrapMode: Text.Wrap; visible: !!tp.r.hint; text: tp.r.hint || ""; font.pixelSize: 14 }
-                // why: how they score each piece (the game's code; values estimated)
-                Column {
-                    width: resCol.width; spacing: 3; visible: !!(tp.r.interest && tp.r.interest.line)
-                    Small { text: "WHY · HOW THEY SCORE IT"; color: App.header.accent; font.pixelSize: 14 }
-                    Txt { width: parent.width; wrapMode: Text.Wrap; text: tp.r.interest ? (tp.r.interest.level || "") : ""; font.pixelSize: 18; font.weight: Font.Bold
-                          color: tp.r.interest && tp.r.interest.ok ? "#3DDC5A" : "#FFB547" }
-                    Small { width: parent.width; wrapMode: Text.Wrap; text: tp.r.interest ? (tp.r.interest.line || "") + " · " + (tp.r.interest.window || "") : ""; font.pixelSize: 14 }
-                    Repeater {
-                        model: tp.r.interest ? (tp.r.interest.rows || []) : []
-                        Item {
-                            required property var modelData
-                            width: resCol.width; height: 22
-                            Small { width: 74; anchors.verticalCenter: parent.verticalCenter; text: modelData.side; font.pixelSize: 14 }
-                            Txt { x: 78; width: parent.width - 78 - 250; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: modelData.name + " · " + modelData.value; font.pixelSize: 15; font.weight: Font.DemiBold }
-                            Small { anchors.right: parent.right; width: 244; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight
-                                    text: modelData.verdict; color: modelData.good ? "#3DDC5A" : "#FFB547"; font.pixelSize: 14 }
-                        }
-                    }
-                }
-                Small { text: "YOU SEND" + ((tp.r.send || []).length ? " · KEEP SALARY (≤ 50 %)" : ""); font.pixelSize: 14 }
-                Repeater {
-                    model: tp.r.send || []
-                    Item {
-                        id: sendRow
-                        required property var modelData
-                        width: resCol.width; height: 28
-                        Txt { width: parent.width - retRow.width - 10; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
-                              text: modelData.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-                        Row {
-                            id: retRow
-                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 4; visible: modelData.canRetain
-                            Repeater {
-                                model: [0, 25, 50]
-                                Chip { required property int modelData
-                                       text: modelData + " %"; primary: (sendRow.modelData.retain || 0) === modelData; height: 24; fontSize: 13
-                                       onClicked: Trade.setRetain(sendRow.modelData.rec, modelData) }
-                            }
-                        }
-                    }
-                }
-                Repeater {
-                    model: tp.r.sendPicks || []
-                    Txt { required property string modelData; width: resCol.width; elide: Text.ElideRight; text: modelData; font.pixelSize: 17; font.weight: Font.DemiBold }
-                }
-                Txt { visible: !(tp.r.send || []).length && !(tp.r.sendPicks || []).length; text: "NOTHING"; font.pixelSize: 17; color: "#B9B9C0" }
-                Repeater {
-                    model: tp.r.buyouts || []
-                    Small { required property string modelData; width: resCol.width; wrapMode: Text.Wrap; text: modelData; font.pixelSize: 14; color: "#C9A0FF" }
-                }
-                Column { width: parent.width; spacing: 2
-                    Small { text: "YOU GET"; font.pixelSize: 14 }
-                    Txt { width: parent.width; wrapMode: Text.Wrap; text: tp.r.get || ""; font.pixelSize: 17; font.weight: Font.DemiBold } }
-                Txt { width: parent.width; wrapMode: Text.Wrap; text: tp.r.values || ""; font.pixelSize: 16; font.weight: Font.Bold }
-                Small { width: parent.width; wrapMode: Text.Wrap; visible: !!tp.r.block; text: tp.r.block || ""; font.pixelSize: 14; color: "#FFB547" }
-                Rectangle { width: parent.width; height: 1; color: "#30FFFFFF" }
-                Small { text: "SALARY CAP · BEFORE → AFTER"; font.pixelSize: 14; color: App.header.accent }
-                Item {
-                    width: resCol.width; height: 16
-                    Repeater { model: tp.r.capHead || []
-                        Small { required property string modelData; required property int index
-                                x: 64 + index * (resCol.cw + 10); width: resCol.cw; elide: Text.ElideRight; text: modelData; font.pixelSize: 14 } }
-                }
-                Repeater {
-                    model: tp.r.capRows || []
-                    Item {
-                        id: capRow
-                        required property var modelData
-                        width: resCol.width; height: 22
-                        Txt { width: 58; elide: Text.ElideRight; text: capRow.modelData.label; font.pixelSize: 16; font.weight: Font.ExtraBold }
-                        Repeater {
-                            model: capRow.modelData.cells
-                            Txt { required property var modelData; required property int index
-                                  x: 64 + index * (resCol.cw + 10); width: resCol.cw; elide: Text.ElideRight
-                                  text: modelData.text; font.pixelSize: 15; font.weight: Font.DemiBold
-                                  color: modelData.over ? "#FF5A5A" : "white" }
-                        }
-                    }
-                }
-                Small { width: parent.width; wrapMode: Text.Wrap; text: tp.r.capNote || ""; font.pixelSize: 14 }
-                Repeater {
-                    model: tp.r.problems || []
-                    Txt { required property var modelData; width: resCol.width; wrapMode: Text.Wrap; text: modelData.text
-                          font.pixelSize: 15; font.weight: Font.Bold; color: modelData.illegal ? "#FF5A5A" : "#FFB547" }
-                }
-                Txt { visible: !tp.r.empty && (tp.r.problems || []).length === 0; width: parent.width; wrapMode: Text.Wrap
-                      text: "✓ LEGAL FOR BOTH CLUBS · CAP · RETENTION · BUYOUT"; font.pixelSize: 15; font.weight: Font.Bold; color: "#3DDC5A" }
-                NeedsBlock { width: resCol.width }
             }
         }
-        Info { x: 24; y: parent.height - 34
-               tip: "The game's own trade and pick values, accept rule (medium) and cap rules; the answer rule reproduces all seven answers of a test run. Two answers: whether your side fills their wants." }
-        Row {       // write the trade into a new slot (nhl27core.txwrite: CPU <-> CPU now; own-club trades behind one switch)
-            anchors.right: parent.right; anchors.rightMargin: 24; y: parent.height - 50; spacing: 12
-            Small { anchors.verticalCenter: parent.verticalCenter; visible: !tp.i.applyOk; text: tp.i.applyWhy || ""; font.pixelSize: 14; color: "#B9B9C0" }
-            Chip { text: "APPLY → NEW SLOT"; height: 38; fontSize: 15; enabled_: !!tp.i.applyOk && !tp.r.empty
-                   onClicked: Trade.applyNewSlot() }
+        readonly property var notes: {          // the rules the deal breaks, then why it cannot be written into a save
+            var bad = (tp.r.problems || []).map(x => ({text: x.text, color: x.illegal ? "#FF5A5A" : "#FFB547"}))
+            if (tp.r.empty === false && bad.length === 0) bad = [{text: "✓ LEGAL FOR BOTH CLUBS", color: "#3DDC5A"}]
+            return bad
         }
+        Column {
+            x: 20; y: 234; width: 650; spacing: 1
+            Repeater {
+                model: ans.notes.slice(0, 2)
+                Txt { required property var modelData; width: 650; elide: Text.ElideRight; text: modelData.text; font.pixelSize: 16; color: modelData.color }
+            }
+        }
+        Column {
+            id: why
+            visible: Trade.stops.length > 0; x: 48; y: ans.height - 14 - height; width: go.x - 48 - 14; spacing: 1
+            Small { text: "CAN'T BE WRITTEN TO THE SAVE"; font.pixelSize: 14; color: "#FFB547" }
+            Repeater {
+                model: Trade.stops.length > 3 ? Trade.stops.slice(0, 2).concat(["+ " + (Trade.stops.length - 2) + " MORE"]) : Trade.stops
+                Small { required property string modelData; width: why.width; elide: Text.ElideRight; text: modelData; font.pixelSize: 14; color: "#E2E2E8" }
+            }
+        }
+        Info { x: 20; y: ans.height - 36
+               tip: "The game's own trade and pick values, accept rule (medium) and cap rules; the answer rule reproduces all seven answers of a test run. On the cards: green = they want him, amber = they don't, or they'd rather keep him." }
+        Chip { id: go; anchors.right: parent.right; anchors.rightMargin: 16; y: ans.height - 54; text: "MAKE THE TRADE"; primary: enabled_; height: 40; fontSize: 18; enabled_: tp.r.empty === false && Trade.stops.length === 0
+               onClicked: Trade.applyNewSlot() }
     }
 }

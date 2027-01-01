@@ -6,9 +6,10 @@ finished patch file contains bytes of the game and is not for sharing.
 How: the game creates each value in its start code (default, minimum, maximum, name, constructor call; `Game.at_call` reads
 23,866 of the 24,412 known ones, the rest is refused). Whole numbers and on/off values stand in the instruction
 and are changed there. Decimals are loaded from read-only data shared with other values: only the address in that one load is
-changed, to a place that already holds the wanted number, else to a page of new memory (NEW). A value that is 0 or off is
-made by a shorter instruction with no room for another number: refused. `compare` finds the same kind of change in a copy of
-the game that was tuned with another tool. Faceoff loads one patch file per start, so `join` puts the
+changed, to a place that already holds the wanted number, else to a page of new memory (NEW). A switch that is off is made
+by xor r8d,r8d; mov r8b,1 has the same 3 bytes and takes its place: the constructor keeps only the low byte of r8, and r8 does
+not outlive the call. A number that is 0 has no room there for another: refused. `compare` finds the same kind of change in a
+copy of the game that was tuned with another tool. Faceoff loads one patch file per start, so `join` puts the
 presets and another mod's part (the Music Manager's) into one. Played with on 2026-12-31: puck presets, also together
 with the music, and new decimals. tests/test_gamepatch.py"""
 from __future__ import annotations
@@ -29,6 +30,7 @@ MAX_FILE = 2_000_000                                        # bytes of a preset 
 LEA = re.compile(rb"[\x48\x4c]\x8d[\x05\x0d\x15\x1d\x25\x2d\x35\x3d]")       # lea reg, [rip + d]
 CALL = re.compile(rb"\xe8")
 KEPT = {3, 5, 12, 13, 14, 15}                                # registers that keep their value over a call
+OFF, ON = b"\x45\x31\xc0", b"\x41\xb0\x01"                 # xor r8d,r8d and mov r8b,1: a switch that is off, and the same one on
 KNOWN = {"gPuckCoefRest": "float", "gPuckRolledBackMinFramesForRollbackShot": "int", "gCFEnableEASHLInstruction": "bool"}
 
 
@@ -177,7 +179,12 @@ class Game:
             elif op == "load":
                 regs[v[0]] = ("load", at + n + v[1], at)
             elif op == "imm":
-                regs[v[0]] = ("number", v[1], at + n - 4 if len(v) == 2 else None)
+                if len(v) == 2:
+                    regs[v[0]] = ("number", v[1], at + n - 4)
+                elif v[2] == "byte" and kind != "bool":
+                    regs[v[0]] = None                       # the rest of the register is not known
+                else:
+                    regs[v[0]] = ("number", v[1], at if kind == "bool" and self.read(at, 3) in (OFF, ON) else None)
             elif op == "mov":
                 regs[v[0]] = regs.get(v[1])
             elif op == "push":
@@ -203,7 +210,7 @@ class Game:
             return None
         if kind == "bool":
             default, least, most = bool(default), None, None
-        where = first[2]                                    # a value that is 0 has no place of its own to change
+        where = first[2]                                    # a number that is 0 has no place of its own to change
         if where is not None and [r for r in regs.values() if r].count(first) > 1:
             where = None                                    # the same instruction sets the minimum or maximum too
         return Setting(text, kind, default, least, most, where, call, name[1])
@@ -298,7 +305,8 @@ class Game:
 
 
 class Setting(NamedTuple):
-    """One value of the game's start code. `where` = the instruction (decimals) or the 4 bytes (others) that set it."""
+    """One value of the game's start code. `where` = the instruction (decimals, switches that are off) or the 4 bytes
+    (others) that set it."""
     name: str
     type: str
     default: object
@@ -332,6 +340,8 @@ def decode(m, i):
         return (5, "call", struct.unpack_from("<i", m, i + 1)[0])
     if 0xB8 <= c <= 0xBF and not rex & 8:
         return (5 + n, "imm", c & 7 | (rex & 1) << 3, struct.unpack_from("<i", m, i + 1 + n)[0])
+    if rex == 0x41 and c == 0xB0:                           # mov r8b, number: how `make` switches something on
+        return (3, "imm", R8, b[2], "byte")
     if c == 0x6A:
         return (2 + n, "push", struct.unpack_from("<b", m, i + 1 + n)[0])
     if c == 0x68:
@@ -470,6 +480,8 @@ def make(game: Game, presets) -> dict:
             if at is None:
                 at = new.setdefault(number, NEW + 4 * len(new))
             place, what = s.where + 4, struct.pack("<i", at - s.where - 8)
+        elif s.type == "bool" and not s.default:
+            place, what = s.where, ON
         else:
             place, what = s.where, struct.pack("<i", int(v))
         # Faceoff takes the first place where all old bytes of the file fit, so at least one entry must occur only once in
@@ -481,7 +493,7 @@ def make(game: Game, presets) -> dict:
                 old = game.read(s.where, s.call + 5 - s.where)
                 sure = game.m.count(old) == 1
         i = place - s.where
-        memory.append({"offset": f"{s.where:x}", "off": old.hex(), "on": (old[:i] + what + old[i + 4:]).hex()})
+        memory.append({"offset": f"{s.where:x}", "off": old.hex(), "on": (old[:i] + what + old[i + len(what):]).hex()})
     if memory and not sure:
         raise Refused("its places in the game are not unique")
     if len(new) > 4096:
