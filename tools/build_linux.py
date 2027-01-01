@@ -215,7 +215,7 @@ def main():
     for f in sorted((ROOT / "tools/licenses").iterdir()):
         shutil.copy(f, lic / f.name)
     skip = shutil.ignore_patterns("__pycache__", "*.pyc")
-    for d in ("app", "nhl27core"):
+    for d in ("app", "nhl27core", "music"):
         shutil.copytree(ROOT / d, out / d, ignore=skip)
     shutil.copy(ROOT / "LICENSE", out / "LICENSE")
     shutil.copy(PARTS / "AppRun", out / "AppRun")
@@ -231,7 +231,7 @@ def main():
         sys.exit(f"these libraries are neither in the package nor on every system: {unknown}")
     # the file is read-only when it runs: compile now, or every start would do it again (-s, -p: without this PC's folder names)
     subprocess.run([py / "bin/python3", "-IB", "-m", "compileall", "-qf", "--invalidation-mode", "unchecked-hash",
-                    "-s", out, "-p", "/nhl27-franchise-manager", out / "app", out / "nhl27core", lib],
+                    "-s", out, "-p", "/nhl27-franchise-manager", out / "app", out / "nhl27core", out / "music", lib],
                    check=True, stdout=subprocess.DEVNULL)
 
     named = [str(p.relative_to(out)) for p in out.rglob("*") if p.is_file() and str(ROOT).encode() in p.read_bytes()]

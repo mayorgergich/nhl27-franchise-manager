@@ -11,12 +11,17 @@ from __future__ import annotations
 
 import argparse
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+if sys.argv[1:2] == ["--music-engine"]:                 # this program without a window: the music, see music/engine.py
+    sys.argv[:] = [str(ROOT / "music/engine.py"), *sys.argv[2:]]
+    runpy.run_path(sys.argv[0], run_name="__main__")
 
 from PySide6.QtCore import Qt, QtMsgType, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon  # noqa: E402
@@ -46,8 +51,8 @@ def parse_args(argv):
                     "projection (growth target + labels, new slot: copies only) | "
                     "settings (the settings strip at unproven values) | "
                     "beapro (the Be a Pro pages; no franchise is opened) | rosters (the Rosters pages) | "
-                    "rosterclicks (edits and saves a roster: copies only) | presets (the MODS pages)")
-    ap.add_argument("--mode", default=None, choices=("franchise", "rosters", "beapro", "mods"), help="start in this mode (default: "
+                    "rosterclicks (edits and saves a roster: copies only) | presets (the MODS pages) | music (the MUSIC page)")
+    ap.add_argument("--mode", default=None, choices=("franchise", "rosters", "beapro", "mods", "music"), help="start in this mode (default: "
                     "franchise; Be a Pro or Rosters when the save folder holds only those)")
     ap.add_argument("--shot-delay", type=int, default=1500)
     ap.add_argument("--shot-part", default="", help="K/N: render only the K-th of N equal parts of a long script (the steps before it "

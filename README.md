@@ -3,13 +3,14 @@
 **Franchise, Be a Pro, roster and gameplay editor for NHL 27.** Until version 0.7.0 it was called NHL 27 Franchise Manager.
 
 A desktop app for your NHL 27 saves, for people who play the PS5 version on PC with
-[Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator. It has four modes; click the
+[Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator. It has five modes; click the
 name next to NHL27 at the top left to switch:
 
 - [**Franchise**](#franchise-mode): see what the game keeps from you, and change your franchise.
 - [**Be a Pro**](#be-a-pro): see where your career stands, and edit your pro.
 - [**Rosters**](#roster-editor): edit rosters for the game and for new franchises.
 - [**Mods**](#mods): change how the game plays, and share it as a small file.
+- [**Music**](#music): your own music, horns and goal songs in the game.
 
 **New here?** The [quick start](docs/QUICK-START.md) shows the first steps, also together with the NHL 27 Music Manager.
 
@@ -160,6 +161,20 @@ Good to know:
 <!-- pictures -->
 In all pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
 <!-- /pictures -->
+
+## Music
+
+Choose what plays at each moment of a game: in the menus, at whistles, for a goal, after a win and more. This is the engine of the
+[NHL 27 Music Manager](https://github.com/mayorgergich/nhl27-music-manager), now inside this app. Your game files are never changed.
+
+- Click a line, then choose **MY PLAYER** (the music player or browser that is open), **FILE**, **FOLDER**, **SILENCE** or **GAME**.
+- **START NHL 27** starts the game with your music and with the presets that are on. Changes you make while the game runs are heard at once.
+- You can close the app while you play: the music goes on, and ends with the game.
+- Settings of the Music Manager are taken over the first time. Close the Music Manager before you use this page; only one of them can play.
+- Own songs need FFmpeg. Windows: open PowerShell, type `winget install Gyan.FFmpeg`, press Enter and open the app again. Linux: install the
+  package `ffmpeg`.
+- Not here yet: choosing songs for one team or one player, and the list of the game's songs. What you have set for them in the Music Manager
+  is kept and still plays.
 
 ## Start
 

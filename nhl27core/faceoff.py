@@ -219,6 +219,12 @@ def listening(port: int) -> bool:
         return False
 
 
+def music_settings() -> Path:
+    """The settings of the NHL 27 Music Manager."""
+    base = os.environ.get("APPDATA") if WINDOWS else os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(base or Path.home()) / "nhl27-music-manager/config.json"
+
+
 def music_patch(faceoff: Path | None, title: str) -> Path | None:
     """The Music Manager's patch file while it is open; None = it is not in use."""
     if faceoff is None:

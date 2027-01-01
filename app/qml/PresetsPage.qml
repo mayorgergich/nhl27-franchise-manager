@@ -9,19 +9,6 @@ Item {
     readonly property var i: Presets.info || ({})
     readonly property real ex: win.extra
     readonly property var im: Presets.importInfo || ({})
-    component Switch: Rectangle {
-        id: sw
-        property bool on: false
-        property bool can: true
-        signal clicked()
-        width: 64; height: 32; radius: 16; opacity: can ? 1 : 0.35
-        color: on ? "#3DDC7A" : "#2A303D"; border.color: activeFocus ? "white" : on ? "#3DDC7A" : "#4A5366"; border.width: activeFocus ? 2 : 1
-        activeFocusOnTab: can
-        Keys.onReturnPressed: if (can) clicked()
-        Keys.onSpacePressed: if (can) clicked()
-        Rectangle { x: sw.on ? 35 : 4; anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24; radius: 12; color: sw.on ? "#0A2014" : "#A9B0BF" }
-        MouseArea { anchors.fill: parent; enabled: sw.can; cursorShape: Qt.PointingHandCursor; onClicked: sw.clicked() }
-    }
 
     Panel {
         x: 96; y: 200; width: 1080; height: 760 + pp.ex
@@ -46,7 +33,7 @@ Item {
                 width: list.width; height: vals.y + vals.height + (note ? 34 : 0) + 22
                 Rectangle { anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; anchors.topMargin: 4; anchors.bottomMargin: 4; radius: 4
                             color: row.modelData.on ? "#1EFFFFFF" : "#0CFFFFFF"; border.color: row.note ? "#FF5A5A" : row.modelData.on ? "#603DDC7A" : "transparent" }
-                Switch { objectName: "switch-" + row.modelData.key; x: 32; y: 24; on: row.modelData.on; can: row.modelData.on || !row.modelData.error; onClicked: Presets.toggle(row.modelData.key) }
+                Toggle { objectName: "switch-" + row.modelData.key; x: 32; y: 24; on: row.modelData.on; can: row.modelData.on || !row.modelData.error; onClicked: Presets.toggle(row.modelData.key) }
                 Row { x: 120; y: 18; spacing: 10
                       Txt { text: row.modelData.name; font.pixelSize: 28; width: Math.min(implicitWidth, 470); elide: Text.ElideRight; color: row.modelData.error ? "#8D95A6" : "white" }
                       Info { visible: row.modelData.tip !== ""; anchors.verticalCenter: parent.verticalCenter; tip: row.modelData.tip }
@@ -109,9 +96,9 @@ Item {
             Rectangle { width: parent.width; height: 1; color: "#2B3240" }
             Item { width: parent.width; height: 34
                    Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
-                         Txt { text: "MUSIC MANAGER"; font.pixelSize: 22 }
-                         Info { anchors.verticalCenter: parent.verticalCenter; tip: "For the NHL 27 Music Manager: when it is open, its music is loaded together with the presets. Faceoff takes only one patch file, so this app makes one out of both." } }
-                   Switch { objectName: "switch-music"; anchors.right: parent.right; on: !!pp.i.music; onClicked: Presets.toggleMusic() } }
+                         Txt { text: "OWN MUSIC"; font.pixelSize: 22 }
+                         Info { anchors.verticalCenter: parent.verticalCenter; tip: "What is set in the MUSIC mode is loaded together with the presets. Without anything there, the game keeps its own music." } }
+                   Toggle { objectName: "switch-music"; anchors.right: parent.right; on: !!pp.i.music; onClicked: Presets.toggleMusic() } }
             Item { width: parent.width; height: 34
                    Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
                          Txt { text: "PLAY"; font.pixelSize: 22 }
@@ -141,28 +128,7 @@ Item {
         }
     }
 
-    // ------------------------------------------------------------ presets are on and Faceoff can go online
-    Rectangle {
-        objectName: "overlay"
-        visible: !!pp.i.ask
-        x: 31; width: 1920; height: win.stageH; color: "#B8000000"; z: 5
-        onVisibleChanged: if (visible) askCancel.forceActiveFocus()
-        MouseArea { anchors.fill: parent; hoverEnabled: true }
-        Panel {
-            x: 510; width: 900; height: 250; y: (win.stageH - height) / 2; color: "#F2141216"; border.color: "#40FFFFFF"
-            Row { x: 40; y: 32; spacing: 12
-                  Big { text: "PLAY OFFLINE?"; font.pixelSize: 32 }
-                  Info { anchors.verticalCenter: parent.verticalCenter; tip: "There is an online ID in this Faceoff, so it can go online by itself. Presets change how the game plays and must stay out of online play. If the game doesn't start, Faceoff tried to go online with them." } }
-            Txt { x: 40; y: 92; width: parent.width - 80; elide: Text.ElideRight; color: "#FFB547"; text: "FACEOFF HAS AN ONLINE ID" }
-            Txt { x: 40; y: 122; width: parent.width - 80; elide: Text.ElideRight; color: "#3DDC7A"; text: "PRESETS ON: " + (pp.i.on || []).join(", ") }
-            Row {
-                anchors.right: parent.right; anchors.rightMargin: 40; y: parent.height - 68; spacing: 12
-                Chip { id: askCancel; objectName: "askCancel"; text: "CANCEL"; onClicked: Presets.answer("") }
-                Chip { objectName: "askOnline"; text: "OPEN FACEOFF WITHOUT PRESETS"; onClicked: Presets.answer("online") }
-                Chip { objectName: "askOffline"; text: "PLAY OFFLINE"; primary: true; onClicked: Presets.answer("offline") }
-            }
-        }
-    }
+    OfflineAsk {}
 
     FileDialog {
         id: tunedDialog

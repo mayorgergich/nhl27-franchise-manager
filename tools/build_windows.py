@@ -177,7 +177,7 @@ def main():
     for f in sorted((ROOT / "tools/licenses").iterdir()):
         shutil.copy(f, lic / f.name)
     skip = shutil.ignore_patterns("__pycache__", "*.pyc")
-    for d in ("app", "nhl27core"):
+    for d in ("app", "nhl27core", "music"):
         shutil.copytree(ROOT / d, out / d, ignore=skip)
     shutil.copy(ROOT / "LICENSE", out / "LICENSE")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")                      # its pictures are only on the project's page

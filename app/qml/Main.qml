@@ -11,15 +11,15 @@ Window {
     id: win
     width: 1920; height: 1080; minimumWidth: 1280; minimumHeight: 720; visible: true
     color: "#090B10"
-    title: win.mode === "mods" ? "NHL 27 Presets" : win.mode === "rosters" ? "NHL 27 Roster Manager" + (Rosters.info.title ? "  ·  " + Rosters.info.title : "")
+    title: win.mode === "music" ? "NHL 27 Music" : win.mode === "mods" ? "NHL 27 Presets" : win.mode === "rosters" ? "NHL 27 Roster Manager" + (Rosters.info.title ? "  ·  " + Rosters.info.title : "")
          : win.mode === "beapro" ? "NHL 27 Be a Pro" + (BeAPro.info.ready ? "  ·  " + BeAPro.info.name + " (" + BeAPro.info.slot + ")" : "")
                                   : "NHL 27 Manager" + (App.header.ready ? "  ·  " + App.header.title + " (" + App.header.slot + ")" : "")
 
     property string page: "dashboard"
-    property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves) | mods (gameplay presets)
+    property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves) | mods (gameplay presets) | music
     readonly property var rosterPages: ["rlibrary", "rplayers", "rsave"]
     readonly property var bapPages: ["bhome", "bpro", "bedit", "bskill", "bconvo", "bline", "benergy", "bsim", "bcareer"]
-    readonly property var modPages: ["presets", "tuning"]
+    readonly property var modPages: ["presets", "tuning", "soundtrack"]
     property var history: []
     property string dashMode: "proj"     // Trends page's projections panel: proj = the game's projections, watch = season end
     readonly property real stageH: Math.round(Math.max(1080, Math.min(1440, 1920 * height / Math.max(1, width))))
@@ -30,7 +30,7 @@ Window {
     property int identityRec: -1               // the player whose identity editor is open
     readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", history: "HISTORY", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
-                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING",
+                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING", soundtrack: "SOUNDTRACK",
                                         bhome: "HOME", bpro: "RATINGS", bedit: "EDIT PRO", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
                                         bsim: "SIM CHECK", bcareer: "CAREER" })
     // The top menu, per mode. A menu's `tabs` are its pages (the drop-down, and the tab row under the bar); `tab` opens
@@ -60,7 +60,7 @@ Window {
           tabs: [{ page: "review", label: "REVIEW CHANGES", hint: "CTRL+4" }, { page: "rules", label: "LEAGUE RULES", hint: "CTRL+U" },
                  { page: "saves", label: "SAVES & BACKUPS", hint: "CTRL+5" }] }]
     function single(pages) { return pages.map(p => ({ key: p, label: ({ benergy: "ENERGY", bedit: "EDIT", bconvo: "TALKS" })[p] || pageNames[p], tabs: [{ page: p, label: pageNames[p] }] })) }
-    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : mode === "mods" ? modPages : rosterPages)
+    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : mode === "mods" ? ["presets", "tuning"] : mode === "music" ? ["soundtrack"] : rosterPages)
     property var groupLast: ({})             // menu key -> the tab index last open in it
     function tabShown(t) { return t.show !== "owner" || !!(Owner.info && Owner.info.ownerOn) || win.page === "owner" }
     function tabOn(t) { return t.page === win.page && (!t.tab || (Talks.info && Talks.info.tab === t.tab)) && (!t.lt || (League.info && League.info.tab === t.lt)) && (!t.ht || (Seasons.info && (Seasons.info.tab === t.ht || t.ht === "book" && Seasons.info.tab === "standings"))) }
@@ -92,9 +92,11 @@ Window {
 
     function setMode(m) {
         if (m === mode) return
+        if (mode === "music") Music.leave()
         mode = m
         history = []
         if (m === "rosters") { Rosters.refresh(); page = "rlibrary" }
+        else if (m === "music") { Presets.refresh(); Music.enter(); page = "soundtrack" }
         else if (m === "mods") { Presets.refresh(); page = "presets" }
         else if (m === "beapro") { if (!BeAPro.info.ready) BeAPro.refresh(); page = "bhome" }
         else page = App.header.ready ? "dashboard" : "picker"
@@ -130,7 +132,8 @@ Window {
 
     readonly property bool fr: mode === "franchise"
     readonly property bool bp: mode === "beapro"
-    readonly property bool mods: mode === "mods"
+    readonly property bool mus: mode === "music"
+    readonly property bool mods: mode === "mods" || mus        // both: no save is open
     Shortcut { sequence: "Ctrl+1"; enabled: !win.mods; onActivated: win.go(win.fr ? "dashboard" : win.bp ? "bhome" : "rlibrary") }
     Shortcut { sequence: "Ctrl+2"; enabled: !win.mods; onActivated: win.go(win.fr ? "players" : win.bp ? "bpro" : "rplayers") }
     Shortcut { sequence: "Ctrl+3"; enabled: win.bp; onActivated: win.go("bskill") }
@@ -238,7 +241,7 @@ Window {
             source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 || win.modPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", history: "HistoryPage.qml", trends: "DashboardPage.qml",
                        bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bedit: "beapro/BapEditPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
                        bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml", bsim: "beapro/BapSimPage.qml", bcareer: "beapro/BapCareerPage.qml",
-                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml", presets: "PresetsPage.qml", tuning: "TuningPage.qml",
+                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml", presets: "PresetsPage.qml", soundtrack: "MusicPage.qml", tuning: "TuningPage.qml",
                        players: "PlayersPage.qml", teams: "TeamsPage.qml", draft: "DraftPage.qml", contracts: "ContractsPage.qml", trades: "TradesPage.qml", freeagents: "FreeAgentsPage.qml", roster: "RosterPage.qml", morale: "MoralePage.qml", lines: "LinesPage.qml", staff: "StaffPage.qml", owner: "OwnerPage.qml", awards: "AwardsPage.qml", league: "LeaguePage.qml", expansion: "ExpansionPage.qml", rules: "RulesPage.qml", calendar: "CalendarPage.qml", talks: "TalksPage.qml", review: "ReviewPage.qml",
                        saves: "SavesPage.qml", picker: "PickerPage.qml" })[win.page] : ""
         }
@@ -250,6 +253,7 @@ Window {
                 model: win.page === "players" ? [["ENTER", "Edit"], ["↑ ↓", "Change rating"], ["ESC", "Back"], ["CTRL+S", "Apply"], ["/", "Search"], ["TAB", "Next field"]]
                      : win.page === "picker" ? [["ENTER", "Open"], ["↑ ↓", "Choose"]].concat(App.header.ready ? [["ESC", "Stay on " + App.header.slot]] : [])
                      : win.page === "tuning" ? [["TAB", "Next"], ["CTRL+S", "Save preset"], ["/", "Search"]]
+                     : win.mus ? [["TAB", "Next"], ["ENTER", "Choose"]]
                      : win.mods ? [["TAB", "Next"], ["ENTER", "Switch"], ["CTRL+R", "Refresh"]]
                      : win.bp ? [["ESC", "Back"], ["CTRL+1…8", "Screens"], ["CTRL+R", "Refresh"], ["CTRL+SHIFT+B", "Franchise"]]
                      : !win.fr ? [["ESC", "Back"], ["CTRL+S", "Save roster"], ["/", "Search"], ["CTRL+1…2", "Screens"], ["CTRL+SHIFT+R", "Franchise"]]

@@ -30,7 +30,7 @@ Item {
                text: "NHL<font color=\"" + String(tb.accent) + "\">27</font>"
                font.family: "Archivo W118"; font.weight: Font.ExtraBold; font.pixelSize: 22 }
         Txt { id: md; x: nm.x + nm.implicitWidth + 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; color: "#A9B0BF"
-              text: win.fr ? "FRANCHISE" : win.bp ? "BE A PRO" : win.mods ? "MODS" : "ROSTERS" }
+              text: win.fr ? "FRANCHISE" : win.bp ? "BE A PRO" : win.mus ? "MUSIC" : win.mods ? "MODS" : "ROSTERS" }
         Chevron { x: md.x + md.implicitWidth + 7; anchors.verticalCenter: parent.verticalCenter }
         Rectangle { visible: Updates.state === "newer"; x: md.x + md.implicitWidth - 1; y: 17; width: 8; height: 8; radius: 4; color: "#3DDC7A" }      // a newer version was found
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#232936" }
@@ -112,8 +112,13 @@ Item {
                width: 300; label: "SAVE"; value: BeAPro.info.slotLabel || ""; options: BeAPro.info.slots || []; onPicked: function(v) { BeAPro.setSlot(v) } }
         Txt { visible: !win.fr && !win.bp && !win.mods; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 16; rightPadding: 6
               text: tb.closed ? "●  SAFE TO SAVE ROSTERS" : "●  SAVE AFTER YOU QUIT NHL 27"; color: tb.closed ? "#3DDC7A" : "#FFB547" }
+        Row { visible: win.mus; anchors.verticalCenter: parent.verticalCenter; spacing: 12; rightPadding: 6       // MUSIC: what is heard in the game now
+              Rectangle { width: 10; height: 10; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: Music.info.connected ? "#3DDC7A" : "#6C7486" }
+              Column { anchors.verticalCenter: parent.verticalCenter
+                       Txt { objectName: "musicNow"; width: Math.min(implicitWidth, 560); elide: Text.ElideRight; text: Music.info.title || ""; font.pixelSize: 18; font.weight: Font.DemiBold; color: Music.info.connected ? "white" : "#A9B0BF" }
+                       Txt { visible: text !== ""; text: Music.info.sub || ""; font.pixelSize: 14; font.weight: Font.DemiBold; color: Music.info.mine ? "#3DDC7A" : "#8D95A6" } } }
         TopBtn { readonly property bool fresh: win.bp ? !!BeAPro.info.diskChanged : win.fr && !!App.header.diskChanged    // the game has saved since the load
-                 visible: win.fr ? (App.header.ready || win.page === "picker") : true; anchors.verticalCenter: parent.verticalCenter
+                 visible: win.fr ? (App.header.ready || win.page === "picker") : !win.mus; anchors.verticalCenter: parent.verticalCenter
                  text: fresh ? "NEW SAVE · REFRESH" : "REFRESH"; primary: fresh
                  onClicked: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : win.mods ? Presets.refresh() : Rosters.refresh() }
         TopBtn { visible: win.fr && tb.ready; anchors.verticalCenter: parent.verticalCenter; primary: App.header.canApply; warn: App.header.conflicts > 0
@@ -129,7 +134,7 @@ Item {
         x: tb.open === "club" ? Math.min(1920 - width - 10, right.x + club.x) : tb.open === "mode" ? 0 : tb.menuX(tb.open)
         y: 63; radius: 4; color: "#11141B"; border.color: "#394153"
         width: tb.open === "club" ? 470 : tb.open === "mode" ? 236 : 292
-        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? 5 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12 + (tb.open === "mode" ? 11 : 0))
+        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? 6 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12 + (tb.open === "mode" ? 11 : 0))
         HoverHandler { id: dropHover; onHoveredChanged: if (!hovered) closer.restart() }
         MouseArea { anchors.fill: parent }       // clicks between the rows stay here
         component Line: Item {
@@ -150,7 +155,7 @@ Item {
                 Line { required property var modelData; label: modelData.label; hint: modelData.hint || ""; on: win.tabOn(modelData); onClicked: win.openTab(modelData) }
             }
             Repeater {
-                model: tb.open === "mode" ? [["franchise", "FRANCHISE"], ["rosters", "ROSTERS"], ["beapro", "BE A PRO"], ["mods", "MODS"]] : []
+                model: tb.open === "mode" ? [["franchise", "FRANCHISE"], ["rosters", "ROSTERS"], ["beapro", "BE A PRO"], ["mods", "MODS"], ["music", "MUSIC"]] : []
                 Line { required property var modelData; label: modelData[1]; on: win.mode === modelData[0]; onClicked: win.setMode(modelData[0]) }
             }
             Item { visible: tb.open === "mode"; width: 236; height: 11; Rectangle { x: 22; y: 5; width: 192; height: 1; color: "#394153" } }

@@ -512,6 +512,84 @@ class ShotRunner(QObject):
                 ("presets-running", lambda: running(True, ["Presets: Bouncy puck", "Music Manager"])),
                 ("presets-nothing-loaded", lambda: running(False, []))]
 
+    def _music_steps(self, nav):
+        """The MUSIC mode with a real mouse and a real engine of its own, without a game, a player or the speakers."""
+        import json
+        import shutil
+        import struct
+        from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtTest import QTest
+        from app import presets_page
+        from nhl27core import faceoff as FO
+        w, mu, pr = self.win, self.music, self.presets
+        presets_page.emulator.find_emulators = lambda: []
+        fo = self.b.home.root / "Faceoff"
+        (fo / "builds/rc1").mkdir(parents=True, exist_ok=True)
+        for name in ("Faceoff.exe", "builds/rc1/kyty_emulator.exe") if FO.WINDOWS else ("kyty_emulator", "nhl27.env"):
+            (fo / name).write_bytes(b"")
+        pr.chooseFaceoff(str(fo))
+        songs = self.b.home.root / "songs"
+        songs.mkdir(exist_ok=True)
+        tone = b"".join(struct.pack("<h", 9000 if n // 50 % 2 else -9000) for n in range(48000))
+        for name in ("My goal song", "Another one with a name that is far too long for the line it stands in, really"):
+            (songs / (name + ".wav")).write_bytes(b"RIFF" + struct.pack("<I", 36 + len(tone)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 48000, 96000, 2, 16) + b"data" + struct.pack("<I", len(tone)) + tone)
+
+        def item(name):
+            todo = [w.contentItem()]
+            while todo:
+                x = todo.pop()
+                if x.objectName() == name and x.isVisible():
+                    return x
+                todo += x.childItems()
+
+        def click(name, at=.5):
+            it = item(name)
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, it.mapToScene(QPointF(it.width() * at, it.height() / 2)).toPoint())
+
+        def want(what, got, expected):
+            print(f"MUSIC {'ok  ' if got == expected else 'FAIL'} {what}" + ("" if got == expected else f": {got!r}, expected {expected!r}"), flush=True)
+
+        def line(key, *names):
+            return tuple(mu._lines.get(key, {}).get(n) for n in names)
+
+        def saved():
+            try:
+                return json.loads((mu.folder / "config.json").read_text(encoding="utf-8"))["events"]
+            except OSError:
+                return None
+
+        def typed():
+            click("musicStart")
+            QTest.keyClick(w, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+            for c in "1:05":
+                QTest.keyClick(w, c)
+            QTest.keyClick(w, Qt.Key.Key_Return)
+        file, folder = str(songs / "My goal song.wav"), str(songs)
+        wait = [(f".w{n}", lambda: None) for n in range(12)]
+        return [("soundtrack-begin", lambda: want("page", (w.property("mode"), w.property("page")), ("music", "soundtrack"))), *wait,
+                ("soundtrack", lambda: want("songs of the game", (mu.info["ready"], mu.info["note"], line("win", "what"), line("organ", "what")), (True, "", ("24 GAME SONGS",), ("6 GAME SOUNDS",)))),
+                (".a", lambda: click("music-organ")), (".b", lambda: click("source-silent")), (".b2", lambda: None),
+                ("line-silent", lambda: want("silence", (mu.selected, line("organ", "source", "what")), ("organ", ("silent", "SILENCE")))),
+                (".c", lambda: click("source-player")), (".c2", lambda: None), (".d", lambda: want("no player for a sound", line("organ", "source"), ("silent",))),
+                (".e", lambda: click("music-stoppage")), (".f", lambda: click("source-player")), (".f2", lambda: None), (".g", lambda: click("musicFresh")), (".g2", lambda: None), (".h", lambda: click("musicVolume", .1)), (".h2", lambda: None),
+                ("line-player", lambda: want("player", (line("stoppage", "source", "fresh", "volume"), item("musicVolume").property("value")), (("player", False, 25), 25))),
+                (".i", lambda: click("music-win")), (".j", lambda: mu.choose("song", file)), (".j2", lambda: None), (".k", lambda: typed()), (".k2", lambda: None),
+                ("line-file", lambda: want("file", line("win", "source", "file", "start", "at"), ("song", "My goal song.wav", 65, "1:05"))),
+                (".l", lambda: click("source-silent")), (".l2", lambda: None), (".m", lambda: click("source-song")), (".m2", lambda: None), (".n", lambda: want("the file is not asked for again", line("win", "source", "start"), ("song", 65))),
+                (".o", lambda: click("music-goal-home")), (".p", lambda: mu.choose("list", folder)), (".p2", lambda: None), (".q", lambda: click("musicShuffle")), (".q2", lambda: None),
+                ("line-folder", lambda: want("folder", line("goal-home", "source", "own_songs", "shuffle", "problem"), ("list", 2, True, "" if shutil.which("ffmpeg") else "FFMPEG IS MISSING"))),
+                (".r", lambda: mu.plays("EVERY 2ND TIME")), (".r2", lambda: None), (".s", lambda: want("share", line("goal-home", "share", "plays"), (.5, "EVERY 2ND TIME"))),
+                (".t", lambda: mu.choose("song", folder)), (".t2", lambda: None), ("line-refused", lambda: want("a folder is no song", (line("goal-home", "source"), mu.info["note"].split("  ·  ")[-1]), (("list",), "NOT A SONG FILE"))),
+                (".u", lambda: click("musicMine")), (".u2", lambda: None), ("everywhere", lambda: want("my player everywhere", (line("menu", "source"), line("loss", "source"), line("goal-home", "source"), mu.info["undo"]), (("player",), ("player",), ("list",), True))),
+                (".v", lambda: click("musicUndo")), (".v2", lambda: None), (".w", lambda: want("undo", (line("menu", "source"), mu.info["undo"]), (("game",), False))), (".w0", lambda: None),
+                (".x", lambda: want("saved", saved(), {"organ": {"source": "silent"}, "stoppage": {"source": "player", "go_on": True, "volume": .25}, "win": {"source": "song", "path": file, "start": 65.0}, "goal-home": {"source": "list", "path": folder, "shuffle": True, "share": .5}})),
+                (".y", lambda: want("START takes the music", [m["name"] for m in json.loads(pr.build([], True).read_text())["mods"]] != [], True)),
+                (".z", lambda: click("toPresets")), ("to-presets", lambda: want("to the presets", w.property("page"), "presets")), (".za", lambda: self._menu("mode")), ("menu", lambda: None),
+                (".zb", lambda: QMetaObject.invokeMethod(w, "setMode", Q_ARG("QVariant", "music"))), (".zc", lambda: want("and back", w.property("page"), "soundtrack")),
+                ("starting-with-error", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())),
+                ("play-in-faceoff", lambda: (setattr(pr, "_start_error", ""), setattr(pr, "_state", "play"), pr.changed.emit())), ("offline-ask", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())),
+                (".zd", lambda: click("askCancel")), (".ze", lambda: want("question closed", pr._state, "")), (".zf", lambda: mu.link.ask("end"))]
+
     def _league_steps(self, nav):
         lb = getattr(self, "league", None)
         if lb is None:
@@ -763,7 +841,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -786,6 +864,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
+            (lambda: self._music_steps(nav)) if script == "music" else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -1638,7 +1717,8 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters") or \
-            (self.script == "presets" and self.win.property("mode") == "mods")
+            (self.script == "presets" and self.win.property("mode") == "mods") or \
+            (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
         self.started = True
@@ -1653,6 +1733,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "expansion", None), "_state", "") == "loading" or \
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
+                (self.script == "music" and self.music._view.get("reading") is not None) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

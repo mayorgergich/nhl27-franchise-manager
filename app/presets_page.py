@@ -61,6 +61,7 @@ class PresetsBoard(QObject):
         self._start_error = ""
         self._seen = False                   # a game started here with a patch file: its result is shown
         self._patched = False
+        self.music_part = lambda root, title: FO.music_patch(self.faceoff(), title)       # with the MUSIC mode: its own (music_page.py)
         self._offline = False                # the player said "play offline" for this start
         self._locked = False                 # this start has presets
         self._closed = False
@@ -430,7 +431,7 @@ class PresetsBoard(QObject):
         """The patch file for these presets and the music; None = nothing to patch."""
         root, fo = self.root(), self.faceoff()
         game = GP.Game(root)
-        part = FO.music_patch(fo, game.title) if music else None
+        part = self.music_part(root, game.title) if music else None
         if not presets and not part:
             return None
         parts = [GP.make(game, presets)] if presets else []
@@ -441,7 +442,7 @@ class PresetsBoard(QObject):
                 parts.append(json.loads(part.read_text(encoding="utf-8")))
                 joined = GP.join(game, parts)
             except (GP.Refused, ValueError, KeyError, TypeError) as e:
-                raise GP.Refused(f"Music Manager: {e}") from e
+                raise GP.Refused(f"Music: {e}") from e
         else:
             joined = GP.join(game, parts)
         # on Windows in Faceoff's own folder: its path has to get through a script and a command line
