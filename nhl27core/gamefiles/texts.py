@@ -2,15 +2,18 @@
 
 A language file holds two tables of (text id, text), each followed by the texts themselves, squeezed with a code table of its own.
 An entry only says where its text begins. The new words go where the patch notes of NHL 16 still lie, which no menu shows, and the
-entry is pointed there: a new name may be longer than the old one, and the file keeps its size. No checksum covers the texts."""
+entry is pointed there: a new name may be longer than the old one, and the file keeps its size. The last four bytes of a table are the checksum of everything
+from its list of fields on: with a wrong one the game crashes as it starts (2027-01-01)."""
 from __future__ import annotations
 
 import re
 import struct
 
+from ..container import crc_mpeg2
 from ..tdb import TDB
 from .archive import GameFiles
 
+EMPTY = 0xFFFFFFFF                                          # where an entry without a text points
 ROOM = re.compile(r"TXT_NHL16_PATCH_(3_)?NOTES(_GAMEPLAY)?")
 # what an entry says about a team -> the ids it goes by; {} is the number of the team or its short name
 IDS = {"name": ("NHLTeamName_{}",), "abbr": ("NHLTeamName_Abbr3_{}", "X_XLA_TEAM_{}"), "city": ("NHLCityName_{}", "CITYLINE1_{}", "TEAMLINE1_{}"),
@@ -66,17 +69,21 @@ class _Part:
 
 def change(data: bytes, words: dict[str, str]) -> list[tuple[int, bytes]]:
     """[(place in the language file, bytes)] that give the ids of `words` their new texts. Every id must be there."""
-    parts, out, left = [_Part(data, t) for t in TDB(data).tables if t.cur_records], [], {k.lower(): v for k, v in words.items()}
+    tables = TDB(data).tables
+    ends = {t.start: min([x.start for x in tables if x.start > t.start], default=len(data)) for t in tables}
+    parts, out, left = [_Part(data, t) for t in tables if t.cur_records], [], {k.lower(): v for k, v in words.items()}
     for p in parts:
         mine = {k: left.pop(k) for k in list(left) if k in p.ids}
         if not mine:
             continue
-        room = []
+        first, end, room, before = p.t.fields_end - 16 * p.t.field_count, ends[p.t.start] - 4, [], len(out)
+        if struct.unpack_from("<I", data, end)[0] != crc_mpeg2(data[first:end]):
+            raise TextsError("this version of the game keeps its texts in another way: not supported")
         for k, i in p.ids.items():
             if ROOM.fullmatch(k.upper()):
                 at = p.entries[i][1]
-                room.append([at + 2, at + p.text(at, 2)[1]])                # its own entry stays, as an empty text
-                out.append((p.base + at, b"\0\0"))
+                room.append([at, at + p.text(at, 2)[1]])                    # its own entry stays, without a text
+                out.append((p.t.records_start + i * p.t.rec_bytes + 4, struct.pack("<I", EMPTY)))
         placed = {}
         for k, text in mine.items():
             if text not in placed:
@@ -88,6 +95,7 @@ def change(data: bytes, words: dict[str, str]) -> list[tuple[int, bytes]]:
                 out.append((p.base + spot[0], b))
                 spot[0] += len(b)
             out.append((p.t.records_start + p.ids[k] * p.t.rec_bytes + 4, struct.pack("<I", placed[text])))
+        out.append((end, struct.pack("<I", crc_mpeg2(apply(data, out[before:])[first:end]))))
     if left:
         raise TextsError("this version of the game has no text " + ", ".join(sorted(left)))
     return out

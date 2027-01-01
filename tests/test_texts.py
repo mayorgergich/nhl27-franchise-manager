@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from nhl27core.container import crc_mpeg2                             # noqa: E402
 from nhl27core import tdb                                              # noqa: E402
 from nhl27core.gamefiles import gamefolder as F, texts as X            # noqa: E402
 from nhl27core.gamefiles.archive import GameFiles                      # noqa: E402
@@ -30,7 +31,15 @@ def part(words):
     for k, v in words.items():
         recs += struct.pack("<IIQ", put(k, 1), put(v, 2), 7)
     fields = b"".join(struct.pack("<II4sI", *f) for f in ((14, 0, b"ZbYb", 32), (3, 32, b"ZaYb", 32), (3, 64, b"jhKj", 64)))
-    return struct.pack("<IIIIHHIBBHII", 2, 16, 127, 0, len(words), len(words), 0, 3, 0, 0, 0, 0) + fields + recs + bytes(heap)
+    body = fields + recs + bytes(heap)
+    return struct.pack("<IIIIHHIBBHII", 2, 16, 127, 0, len(words), len(words), 0, 3, 0, 0, 0, 0) + body + struct.pack("<I", crc_mpeg2(body))
+
+
+def sums(data):
+    """Is the checksum at the end of each table right?"""
+    t = tdb.TDB(data).tables
+    ends = [x.start for x in t[1:]] + [len(data)]
+    return [struct.unpack_from("<I", data, e - 4)[0] == crc_mpeg2(data[x.fields_end - 16 * x.field_count:e - 4]) for x, e in zip(t, ends)]
 
 
 def language(*tables):
@@ -60,7 +69,10 @@ class Small(unittest.TestCase):
         want = {**self.old, "NICKLINE2_15": "A much longer nickname", "NHLTeamName_15": "Testville Bears", "NHLTeamName_MTL": "Testville Bears", "NHLTeamName_Abbr3_15": "TST",
                 "TXT_NHL16_PATCH_3_NOTES_GAMEPLAY": "", "TXT_NHL16_PATCH_NOTES": ""}
         self.assertEqual((len(got), read_strings(got)), (len(self.data), want))
-        self.assertEqual([t.cur_records for t in tdb.TDB(got).tables], [4, 8])
+        self.assertEqual(([t.cur_records for t in tdb.TDB(got).tables], sums(got)), ([4, 8], [True, True]))
+        broken = self.data[:-1] + bytes([self.data[-1] ^ 1])
+        with self.assertRaises(X.TextsError):
+            X.change(broken, words)
 
     def test_refused(self):
         for words in ({"NO_SUCH_TEXT": "x"}, {"OTHER": "x" * 200}, {"OTHER": "\u00e9"}, {"OTHER": "a\nb"}):
@@ -80,7 +92,9 @@ class RealGame(unittest.TestCase):
     def test_second_folder(self):
         def strings(root):
             with GameFiles(root) as g:
-                return read_strings(g.read(g.find("loc/eng_us.db")))
+                data = g.read(g.find("loc/eng_us.db"))
+            self.assertEqual(sums(data), [True, True])
+            return read_strings(data)
         old, before = strings(GAME), F.signature(GAME)
         new = X.team(old, 15, "MTL", {"name": "Testville Bears", "abbr": "TST", "city": "Testville", "nickname": "Bears"})
         with tempfile.TemporaryDirectory(dir=os.environ.get("NHL27FM_TEST_ROOM")) as t:
