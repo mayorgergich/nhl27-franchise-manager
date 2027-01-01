@@ -87,6 +87,15 @@ Start from the default roster of your own copy of the game or from a custom rost
   spare takes the free place in the old club's lines.
 - **New players:** copy a similar player, then choose the name, the club and whether to keep the X-Factors.
 - **All fields:** every value the roster holds for a player, with a search. Most of them can be changed.
+- **Spreadsheet (CSV):** export every field of every player, or of one league, and open the files in Excel, LibreOffice or
+  Google Sheets. Skaters and goalies get a file each, sorted by league and team or by name, and a third file says what every
+  column takes. Import the changed files and the app lists every difference before you save:
+  - Change any cell. Empty cells change nothing, and a value that isn't possible is named and left out.
+  - Change **Team** to move, release or sign a player.
+  - Add a row without an ID for a **new player**. First, Last and Pos are enough: the rest comes from a similar player. Or copy
+    a whole row and empty its ID.
+  - A player who joins an NHL or AHL club without a contract gets one year at $850,000, unless you fill in another.
+  - Keep the ID column. Age, League and the columns marked "(calc)" are for reading.
 - **Save:** check the list of your edits, take single ones out, and save them as a new custom roster.
 
 <!-- pictures -->
@@ -94,7 +103,7 @@ Start from the default roster of your own copy of the game or from a custom rost
 
 | | |
 |---|---|
-| ![Organisation: a club, its farm team and the players it holds the rights to](docs/roster-organisation.jpg) | ![Save: the list of edits and the name of the new roster](docs/roster-save.jpg) |
+| ![Organisation: a club, its farm team and the players it holds the rights to](docs/roster-organisation.jpg) | ![Save: the list of edits, the name of the new roster and the spreadsheet buttons](docs/roster-save.jpg) |
 
 <!-- /pictures -->
 
@@ -103,7 +112,7 @@ Start from the default roster of your own copy of the game or from a custom rost
 - To use it, load it in the game. A new franchise can then start with it (choose Custom).
 - A roster made this way on Linux, with changed ratings, moves and new players, has been loaded in the game, played with, and
   used to start a new franchise.
-- Rosters the game downloads are encrypted and can't be opened, and free agents can't be signed to a club.
+- Rosters the game downloads are encrypted and can't be opened. Free agents are signed through the spreadsheet only.
 
 ## Mods
 

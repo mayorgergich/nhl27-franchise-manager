@@ -7,10 +7,11 @@ open roster with pending edits (ratings with overall recalculated, potential, te
 the module the format notes). Registered in QML as the singleton `Rosters` (module Nhl27)."""
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 
 from nhl27core import chemistry as CH
 from nhl27core import gamedata
@@ -19,6 +20,7 @@ from nhl27core import projection as PJ
 from nhl27core import rostergrowth as RG
 from nhl27core import ratings as R
 from nhl27core import rostermoves as RM
+from nhl27core import rostercsv as RC
 from nhl27core import rosters as RS
 from nhl27core import store
 
@@ -31,6 +33,9 @@ BASE_KEY = "base"
 class RosterManagerBoard(QObject):
     changed = Signal()
     cardChanged = Signal()
+    CSV_ORDERS = ["LEAGUE AND TEAM", "NAME A TO Z"]
+    CHANGES_MAX = 300                        # pending edits the SAVE page lists
+    imported = Signal()                      # a CSV import added edits: the SAVE page shows them
 
     def __init__(self, backend):
         super().__init__()
@@ -56,6 +61,7 @@ class RosterManagerBoard(QObject):
         self._name = ""
         self._msg = ""
         self._msg_ok = True
+        self._csv = {"msg": "", "ok": True, "notes": [], "exported": False, "league": "ALL LEAGUES", "order": self.CSV_ORDERS[0], "busy": False}
         self._lib: list[dict] = []
         self._active: dict = {}
         self._error = ""
@@ -156,6 +162,7 @@ class RosterManagerBoard(QObject):
             self._gt = {}
             self._error = ""
             self._name = ""
+            self._csv.update(msg="", notes=[], exported=False)
             self._msg = ""
             rows = self._rows()
             self._sel = rows[0]["pid"] if rows else -1
@@ -168,6 +175,12 @@ class RosterManagerBoard(QObject):
     def _player(self, pid):
         return self._r.by_pid.get(pid) if self._r else None
 
+    def _type(self, p) -> int:
+        return self._edits.get(p.pid, {}).get(f"{self._r.table(p).name}.sFgQ", p.ptype)
+
+    def _posn(self, p) -> str:
+        return RS.POS.get(self._edits.get(p.pid, {}).get(f"cPbu.{RS.code_of('cPbu', 'position')}"), p.pos)
+
     def _ratings(self, p) -> dict:
         return {**self._r.ratings(p), **{k: v for k, v in self._edits.get(p.pid, {}).items() if k not in (RS.TIER, RS.CONF)}}
 
@@ -175,7 +188,7 @@ class RosterManagerBoard(QObject):
         ed = self._edits.get(p.pid)
         if not ed or not any(k not in (RS.TIER, RS.CONF) for k in ed):
             return self._r.overall(p)
-        return R.compute(p.kind, p.ptype, self._ratings(p))["FLFh"]
+        return R.compute(p.kind, self._type(p), self._ratings(p))["FLFh"]
 
     def _pot(self, p):
         base = self._r.potential(p)
@@ -222,9 +235,9 @@ class RosterManagerBoard(QObject):
             mv = self._move_of(p.pid)
             out.append({"pid": p.pid, "name": p.name.upper(),
                         "team": ("→ " + self._team_name(mv["dst"])) if mv else p.team.upper(), "league": p.league,
-                        "pos": p.pos, "ovr": self._ovr(p), "tier": pot[0] if pot else 99,
+                        "pos": self._posn(p), "ovr": self._ovr(p), "tier": pot[0] if pot else 99,
                         "edited": p.pid in self._edits or bool(mv),
-                        "type": R.type_name(p.kind, p.ptype).upper(), **self._pot_view(p)})
+                        "type": R.type_name(p.kind, self._type(p)).upper(), **self._pot_view(p)})
         key = {"ovr": lambda r: (-r["ovr"], r["name"]), "name": lambda r: r["name"],
                "team": lambda r: (r["team"] == "", r["team"], -r["ovr"]), "tier": lambda r: (r["tier"], -r["ovr"])}
         out.sort(key=key[self._sort])
@@ -291,8 +304,7 @@ class RosterManagerBoard(QObject):
             "teams": ["ALL TEAMS"] + sorted({p.team.upper() for p in r.players if p.team and (
                 self._league == "ALL LEAGUES" or p.extra.get("leagueName", "").upper() == self._league)}) if r else ["ALL TEAMS"],
             "league": self._league, "fieldFilter": self._ffilter,
-            "leagues": ["ALL LEAGUES"] + sorted({p.extra.get("leagueName", "").upper() for p in r.players
-                                                 if p.extra.get("leagueName")}) if r else ["ALL LEAGUES"],
+            "leagues": self._leagues(),
             "editedPlayers": len(set(self._edits) | {o["pid"] for o in self._ops if o["op"] == "move"})
                              + sum(1 for o in self._ops if o["op"] == "create"), "editedFields": n_fields,
             "tab": self._tab, "opMsg": self._op_msg, "opOk": self._op_ok,
@@ -305,6 +317,9 @@ class RosterManagerBoard(QObject):
         }
 
     info = Property("QVariantMap", _get_info, notify=changed)
+
+    def _leagues(self) -> list[str]:
+        return ["ALL LEAGUES", *sorted({x.upper() for p in (self._r.players if self._r else ()) if (x := p.extra.get("leagueName"))})]
 
     def _get_library(self):
         a = self._active.get("name", "")
@@ -325,7 +340,7 @@ class RosterManagerBoard(QObject):
         r = self._r
         base = r.ratings(p)
         cur = self._ratings(p)
-        calc = R.compute(p.kind, p.ptype, cur)
+        calc = R.compute(p.kind, self._type(p), cur)
         pot0 = r.potential(p)
         pot = self._pot(p)
         groups = []
@@ -336,14 +351,14 @@ class RosterManagerBoard(QObject):
         g = p.group
         sh = PT.shown(r.age(p))
         ok = self._overall_ok(p)
-        lev = R.levers(p.kind, p.ptype, cur) if ok and (R.type_exact(p.kind, p.ptype) or p.ptype in R.PARAMS) else []
+        lev = R.levers(p.kind, self._type(p), cur) if ok and (R.type_exact(p.kind, self._type(p)) or self._type(p) in R.PARAMS) else []
         return {
-            "pid": p.pid, "name": p.name.upper(), "team": (p.team or "NO TEAM").upper(), "pos": p.pos,
+            "pid": p.pid, "name": p.name.upper(), "team": (p.team or "NO TEAM").upper(), "pos": self._posn(p),
             "age": r.age(p) if r.age(p) is not None else "", "ovrOk": ok, "ovrMsg": self._ovr_msg,
             "levers": [{"label": R.label(p.kind, k).upper(), "gain": f"+{v:.2f}"} for k, v in lev],
             "tierShown": sh["tier"], "confShown": sh["acc"], **{k: v for k, v in self._pot_view(p).items()},
             "growth": self._growth_view(p),
-            "type": R.type_name(p.kind, p.ptype).upper(), "kind": p.kind,
+            "type": R.type_name(p.kind, self._type(p)).upper(), "kind": p.kind,
             "ovr": calc["FLFh"], "ovr0": r.overall(p), "groups": groups,
             "hasPot": pot is not None,
             "tier": pot[0] if pot else 0, "tier0": pot0[0] if pot0 else 0,
@@ -385,7 +400,7 @@ class RosterManagerBoard(QObject):
     def _overall_ok(self, p) -> bool:
         """An overall can be solved into ratings (projection.solve_target) for goalies and the skater types whose
         formula is known."""
-        return p.kind == "goalie" or p.ptype in R.PARAMS
+        return p.kind == "goalie" or self._type(p) in R.PARAMS
 
     # ------------------------------------------------------------------ next season (rolled at franchise creation)
     def _curve(self, p) -> int:
@@ -539,18 +554,18 @@ class RosterManagerBoard(QObject):
 
     def _get_changes(self):
         out = []
-        for pid, ch in self._edits.items():
+        shown = sorted(self._edits, key=lambda x: p.name.upper() if (p := self._player(x)) else "")[:self.CHANGES_MAX]
+        for pid, ch in ((x, self._edits[x]) for x in shown):
             p = self._player(pid)
             if p is None:
                 continue
             base = {**self._r.ratings(p)}
             pot0 = self._r.potential(p) or (0, 0)
-            parts = []
+            parts, fields = [], None
             for k, v in ch.items():
                 if "." in k:
-                    tn, code = k.split(".", 1)
-                    fr = next((x for x in self._r.field_rows(p) if x["table"] == tn and x["code"] == code), None)
-                    parts.append(f"{fr['name'] if fr else k} {fr['value'] if fr else '?'} → {v}")
+                    fields = fields or {f"{x['table']}.{x['code']}": x["value"] for x in self._r.field_rows(p)}
+                    parts.append(RC.describe(self._r, p, k, fields.get(k, "?"), v))
                 elif k == RS.TIER:
                     parts.append(f"POTENTIAL {RS.tier_label(pot0[0], p.group)} → {RS.tier_label(v, p.group)}")
                 elif k == RS.CONF:
@@ -559,9 +574,14 @@ class RosterManagerBoard(QObject):
                     parts.append(f"{R.label(p.kind, k).upper()} {base[k]} → {v}")
             o0, o1 = self._r.overall(p), self._ovr(p)
             out.append({"pid": pid, "name": p.name.upper(), "team": p.team.upper(),
-                        "ovr": f"{o0} → {o1}" if o0 != o1 else str(o1), "text": " · ".join(parts)})
-        for i, o in enumerate(self._ops):
-            if o["op"] == "move":
+                        "ovr": f"{o0} → {o1}" if o0 != o1 else str(o1), "text": " · ".join([x for x in parts if x][:40]) + (f" · AND {len(parts) - 40} MORE" if len(parts) > 40 else "")})
+        for i, o in enumerate(self._ops[:self.CHANGES_MAX]):
+            if o.get("fields") is not None:
+                kind = self._player(o["template"]).kind
+                typ = o["fields"].get(f"{'yvSd' if kind == 'skater' else 'yuHm'}.sFgQ", self._player(o["template"]).ptype)
+                out.append({"pid": o["template"], "name": f"{o['first']} {o['last']}".upper(), "team": "NEW PLAYER", "ovr": str(o["ovr"]), "op": i,
+                            "text": f"{o['pos']} · {R.type_name(kind, typ).upper()} · {self._team_name(o.get('team'))}"})
+            elif o["op"] == "move":
                 p = self._player(o["pid"])
                 out.append({"pid": o["pid"], "name": p.name.upper() if p else str(o["pid"]), "team": p.team.upper() if p else "",
                             "ovr": "", "text": self._move_text(o), "op": i})
@@ -572,7 +592,9 @@ class RosterManagerBoard(QObject):
                             "text": f"COPY OF {tp.name.upper() if tp else '?'} · "
                                     + self._team_name(o.get("team"))
                                     + (" · X-FACTORS CLEARED" if o.get("clearXf") else "")})
-        return sorted(out, key=lambda x: (x.get("op", -1) >= 0, x["name"]))
+        out.sort(key=lambda x: (x.get("op", -1) >= 0, x["name"]))
+        more = max(0, len(self._edits) - self.CHANGES_MAX) + max(0, len(self._ops) - self.CHANGES_MAX)
+        return out + ([{"pid": -1, "name": f"AND {more} MORE", "team": "", "ovr": "", "text": ""}] if more else [])
 
     changes = Property("QVariantList", _get_changes, notify=changed)
 
@@ -703,7 +725,7 @@ class RosterManagerBoard(QObject):
         if not self._overall_ok(p):
             return
         target = max(0, min(99, target))
-        res = PJ.solve_target(p.kind, p.ptype, self._ratings(p), target)
+        res = PJ.solve_target(p.kind, self._type(p), self._ratings(p), target)
         base = self._r.ratings(p)
         ed = self._edits.setdefault(p.pid, {})
         for k, v in res["ratings"].items():
@@ -908,6 +930,66 @@ class RosterManagerBoard(QObject):
     def setName(self, text):
         self._name = text[:60]
         self.changed.emit()
+
+    # ------------------------------------------------------------------ spreadsheets
+    def _get_csv(self):
+        c = self._csv
+        return {**c, "can": self._r is not None and not c["busy"], "folder": str(self.b.csv_dir()), "orders": self.CSV_ORDERS,
+                "leagues": self._leagues(), "folderUrl": QUrl.fromLocalFile(str(self.b.csv_dir())).toString()}
+
+    csv = Property("QVariantMap", _get_csv, notify=changed)
+
+    def _csv_run(self, text, work):
+        if self._r is None or self._csv["busy"]:
+            return
+        r = self._r
+
+        def run():
+            self._csv["busy"] = False
+            try:
+                if self._r is r:
+                    work()
+            except (OSError, ValueError, KeyError) as e:
+                self._csv.update(msg=f"NOT DONE: {e}".upper(), ok=False)
+            self._dirty()
+        self._csv.update(busy=True, msg=text, ok=True, notes=[], exported=False)
+        self.changed.emit()
+        QTimer.singleShot(50, run)                            # a few seconds of work: show that first
+
+    @Slot(str, str)
+    def setCsv(self, key, value):
+        if key in ("league", "order"):
+            self._csv[key] = value
+            self.changed.emit()
+
+    @Slot()
+    def exportCsv(self):
+        def work():
+            c, all_ = self._csv, self._csv["league"] == "ALL LEAGUES"
+            title = next((x["title"] for x in self._lib if x["key"] == self._key), "roster") + ("" if all_ else " " + c["league"])
+            safe = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60] or "roster"
+            files = RC.export(self._r, self.b.csv_dir(create=True) / f"{safe}-{time.strftime('%Y%m%d-%H%M%S')}", self._edits, self._ops,
+                              by_name=c["order"] == self.CSV_ORDERS[1], league="" if all_ else c["league"])
+            new = sum(o["op"] == "create" for o in self._ops)
+            c.update(msg=f"EXPORTED {sum(k for _, k in files)} PLAYERS: {files[0][0].name}, {files[1][0].name}", exported=True,
+                     notes=[f"{new} new player{'s are' if new != 1 else ' is'} not in the files yet: save the roster first."] if new else [])
+        self._csv_run("EXPORTING…", work)
+
+    @Slot("QVariantList")
+    def importCsv(self, urls):
+        paths = [QUrl(u).toLocalFile() if str(u).startswith("file:") else str(u.toLocalFile() if isinstance(u, QUrl) else u) for u in urls]
+
+        def work():
+            got = RC.read(self._r, paths, self._edits, self._ops)
+            self._edits, self._ops = got["edits"], got["ops"]
+            parts = [f"{got[k]} {w}{'S' if got[k] != 1 else ''}" for k, w in (("values", "CHANGED VALUE"), ("moved", "TEAM CHANGE"), ("created", "NEW PLAYER")) if got[k]]
+            more = len(got["notes"]) - 200
+            self._csv.update(msg=" · ".join(parts) + ": ADDED TO THE PENDING EDITS" if parts else "NOTHING CHANGED IN THE FILES" if got["rows"] else "NOTHING IMPORTED",
+                             ok=bool(parts or got["rows"]), notes=got["notes"][:200] + ([f"… and {more} more"] if more > 0 else []))
+            self._msg = ""
+            if parts:
+                self.imported.emit()
+        self._csv_run("IMPORTING…", work)
 
     # ------------------------------------------------------------------ save
     @Slot()

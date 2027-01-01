@@ -23,6 +23,7 @@ overall and the six categories itself (nhl27core.ratings, exact like the game).
 - `save_new` is the only way into the save folder."""
 from __future__ import annotations
 
+import copy
 import datetime
 import hashlib
 import json
@@ -34,6 +35,7 @@ from pathlib import Path
 
 from . import gamedata, potential as PT
 from . import ratings as R
+from . import rosterbatch as RB
 from . import rostermoves as RM
 from . import tdb as T
 from .container import SlotData, peek, read_param, read_slot, read_vfile, write_slot
@@ -155,7 +157,10 @@ class Roster:
             raise ValueError(f"{self.slot.name} is not a custom roster")
         if not T.crcs_ok(self.sd.dec):
             raise ValueError(f"{self.slot.name}: the roster database checksums do not verify; not touching it")
-        self.db = T.TDB(self.sd.dec)
+        self._load(self.sd.dec)
+
+    def _load(self, dec: bytes) -> None:
+        self.db = T.TDB(dec)
         self.meta = self._meta()
         bio = self.db.table("cPbu")
         self.bio = {bio.get(i, "zIBw"): (_txt(bio.text(i, "PedH")), _txt(bio.text(i, "RMbQ")), bio.get(i, "aljv"))
@@ -271,7 +276,7 @@ class Roster:
                 v = t.get(row, code)
                 lo = _num(f["lo"])
                 out.append({"table": tn, "code": code, "name": f["name"].upper(), "type": f["type"],
-                            "stored": v, "value": v if isinstance(v, str) else v + lo, "lo": f["lo"], "hi": f["hi"],
+                            "stored": v, "value": t.text(row, code) if isinstance(v, str) else v + lo, "lo": f["lo"], "hi": f["hi"],
                             "status": f["status"], "constant": bool(f["constant"]),
                             "locked": locked_reason(p.kind, tn, code, f["name"])})
         order = {"cPbu": 0, "yvSd": 1, "yuHm": 1, "ajmx": 2, "lVMf": 2}
@@ -364,12 +369,58 @@ class Roster:
         {"op": "move", "pid", "dst" (team number), "swap" (pid or None)} and {"op": "create", "first",
         "last", "template" (pid), "team" (team number or None = free agent)}; every TDB checksum recomputed. Refused
         when the moves leave a consistency problem the source roster did not have."""
-        buf = bytearray(self.sd.dec)
+        return self._build(changes, ops)[0]
+
+    def _build(self, changes, ops=(), failed: list | None = None) -> tuple[bytes, list[dict]]:
+        """(the new database, the operations in the order done). failed: leave impossible operations and sheet fields out and
+        add them here, as (operation, None, reason) and (player id, key, reason)."""
+        buf, ops = bytearray(self.sd.dec), list(ops)
+        sheet = self._write_fields(buf, changes)
+        T.fix_crcs(buf)
+        if ops or sheet:
+            before, base, done, k, lost = set(RM.check(buf)), bytes(buf), [], 0, []
+            while k < len(ops):
+                if ops[k].get("swap") is not None:
+                    self._swap(buf, ops[k])
+                    done.append(ops[k])
+                    k += 1
+                    continue
+                n = next((i for i in range(k, len(ops)) if ops[i].get("swap") is not None), len(ops))
+                done += RB.apply(buf, ops[k:n], None if failed is None else lost)
+                k = n
+            new = {o["newPid"]: o["fields"] for o in done if o.get("fields")}
+            if new:                                       # created players get their own values on top of the template's
+                T.fix_crcs(buf)
+                v = copy.copy(self)
+                v.__dict__ = {k: x for k, x in self.__dict__.items() if not k.startswith("_")}
+                v._load(bytes(buf))
+                sheet.update(v._write_fields(buf, new))
+            bad = None if failed is None else []
+            RB.identity(buf, sheet, bad)
+            T.fix_crcs(buf)
+            if failed is not None:
+                failed += [(o, None, why) for o, why in lost] + [(pid, what, why) for pid, what, why in bad]
+            ops = done
+            wrong = sorted(set(RM.check(buf)) - before) + RM.check_all(buf, base)
+            if wrong:
+                raise ValueError("the roster would not be consistent: " + "; ".join(wrong[:3]))
+        return bytes(buf), ops
+
+    def _write_fields(self, buf: bytearray, changes: dict[int, dict]) -> dict[int, dict]:
+        """Write the values that live in the player's own records -> what the team sheets need as well (rosterbatch.identity)."""
+        sheet: dict[int, dict] = {}
         for pid, ch in changes.items():
             p = self.by_pid[pid]
             t = self.table(p)
             ins = set(R.inputs(p.kind))
-            generic = {k: v for k, v in ch.items() if "." in k}
+            special = {SHEET_KEYS[name]: _stored(k, v) for k, v in ch.items() if (name := sheet_name(k))}
+            if "rights" in special:
+                special["rights"] -= 1                    # stored: team number + 1
+            ptype = special.get("type", p.ptype)
+            if special:
+                self._check_sheet(p, special, ptype)
+                sheet[pid] = special
+            generic = {k: v for k, v in ch.items() if "." in k and not sheet_name(k)}
             ch = {k: v for k, v in ch.items() if "." not in k}
             for key, v in generic.items():
                 _set_field(self, buf, p, key, v)
@@ -383,51 +434,45 @@ class Roster:
                     raise ValueError(f"{p.name}: {k} {v} outside 0-99")
             if TIER in ch and ch[TIER] not in TIERS or CONF in ch and ch[CONF] not in CONFS:
                 raise ValueError(f"{p.name}: potential outside its range")
-            if rat:
-                res = R.compute(p.kind, p.ptype, {**self.ratings(p), **rat})
+            if rat or "type" in special:
+                res = R.compute(p.kind, ptype, {**self.ratings(p), **rat})
                 out["FLFh"] = res["FLFh"]
                 for c in R.composites(p.kind):
                     out[c] = res[c]
+            if "type" in special:
+                out["sFgQ"] = ptype
             start = t.records_start + p.row * t.rec_bytes
             for k, v in out.items():
                 f = t.f[k]
                 T.set_bits(buf, start, t.rec_bytes, f["bit"], f["bits"], v)
-        T.fix_crcs(buf)
-        if ops:
-            before = set(RM.check(buf))
-            base = bytes(buf)
-            for op in ops:
-                if op["op"] == "move" and not tested_path(RM.player_team(buf, op["pid"]), op["dst"]):
-                    # any other club: the all-leagues move; it moves the primary club itself
-                    rows = RM.memberships(buf, op["pid"])
-                    if op["dst"] in {x["team"] for x in rows}:
-                        raise ValueError(f"{self.by_pid[op['pid']].name} is on that team already")
-                    RM.move_any(buf, op["pid"], op["dst"], src_team=RM.club(rows), swap_with=op.get("swap"))
-                elif op["op"] == "move":
-                    src = RM.player_team(buf, op["pid"])
-                    RM.move(buf, op["pid"], op["dst"], swap_with=op.get("swap"))
-                    # the all-leagues move also moves the primary club cPbu.team (index + 1) when
-                    # the club he left was his primary; the NHL / AHL move does not, so set it here for both
-                    _follow_primary(buf, op["pid"], src, op["dst"])
-                    if op.get("swap") is not None:
-                        _follow_primary(buf, op["swap"], op["dst"], src)
-                elif op["op"] == "create" and op.get("team") is not None and not nhl_ahl(op["team"]):
-                    op["newPid"], _ = RM.create_any(buf, op["first"], op["last"], op["template"], op["team"])
-                    _zero_clauses(buf, op["newPid"])
-                    if op.get("clearXf"):
-                        _clear_xf(buf, op["newPid"])
-                elif op["op"] == "create":
-                    op["newPid"], _ = RM.create(buf, op["first"], op["last"], op["template"], team=op.get("team"))
-                    _zero_clauses(buf, op["newPid"])
-                    _set_primary(buf, op["newPid"], op.get("team"))     # not the template's club
-                    if op.get("clearXf"):
-                        _clear_xf(buf, op["newPid"])
-                else:
-                    raise ValueError(f"unknown roster operation {op['op']}")
-            new = sorted(set(RM.check(buf)) - before) + RM.check_all(buf, base)
-            if new:
-                raise ValueError("the roster would not be consistent: " + "; ".join(new[:3]))
-        return bytes(buf)
+        return sheet
+
+    def _check_sheet(self, p: RPlayer, special: dict, ptype: int) -> None:
+        pos = special.get("position")
+        if pos is None and "positionprimary" in special or pos is not None and (pos not in POS or (pos == 4) != (p.kind == "goalie")):
+            raise ValueError(f"{p.name}: no such position")
+        group = p.group if pos is None else "G" if pos == 4 else "D" if pos == 3 else "F"
+        if ("type" in special or pos is not None) and ptype not in TYPES[group]:
+            raise ValueError(f"{p.name}: the type does not go with the position")
+        if not 1 <= special.get("jersey", 1) <= 99:
+            raise ValueError(f"{p.name}: jersey number outside 1-99")
+        if not -1 <= special.get("rights", -1) < 32:
+            raise ValueError(f"{p.name}: no such NHL club")
+
+    def _swap(self, buf: bytearray, op: dict) -> None:
+        if not tested_path(RM.player_team(buf, op["pid"]), op["dst"]):
+            # any other club: the all-leagues move; it moves the primary club itself
+            rows = RM.memberships(buf, op["pid"])
+            if op["dst"] in {x["team"] for x in rows}:
+                raise ValueError(f"{self.by_pid[op['pid']].name} is on that team already")
+            RM.move_any(buf, op["pid"], op["dst"], src_team=RM.club(rows), swap_with=op["swap"])
+            return
+        src = RM.player_team(buf, op["pid"])
+        RM.move(buf, op["pid"], op["dst"], swap_with=op["swap"])
+        # the all-leagues move also moves the primary club cPbu.team (index + 1) when the club he left was his primary;
+        # the NHL / AHL move does not, so set it here for both
+        _follow_primary(buf, op["pid"], src, op["dst"])
+        _follow_primary(buf, op["swap"], op["dst"], src)
 
     def _shell(self) -> SlotData:
         """The slot whose wrapping a new custom roster gets: its own; the default roster's when this one is a download (the
@@ -473,6 +518,30 @@ def _num(x) -> int:
 LOCKED_NAMES = {"game_id": "THE PLAYER'S ID", "team": "USE THE TEAM TAB", "proteam": "USE THE TEAM TAB",
                 "jersey": "SET BY A MOVE (THE NUMBER MUST BE FREE ON THE TEAM)", "overall": "CALCULATED BY THE GAME",
                 "c_overall": "CALCULATED BY THE GAME"}
+
+
+# fields that are on the team sheets as well, or follow from something else: written by rosterbatch.identity
+SHEET_KEYS = {"position": "position", "positionprimary": "positionprimary", "jersey": "jersey", "proteam": "rights", "playertype": "type"}
+TYPES = {"F": range(5, 11), "D": range(1, 5), "G": range(0, 3)}
+
+
+def code_of(tn: str, name: str) -> str | None:
+    """The stored code of a field by its name."""
+    return next((c for c, f in _world()["fields"].get(tn, {}).items() if f["name"] == name), None)
+
+
+def sheet_name(key: str) -> str:
+    """"position" ... of SHEET_KEYS for an edit key "table.code", else ""."""
+    tn, _, code = key.partition(".")
+    if code == "sFgQ":
+        return "playertype"
+    f = _world()["fields"].get(tn, {}).get(code) if tn == "cPbu" else None
+    return f["name"] if f and f["name"] in SHEET_KEYS else ""
+
+
+def _stored(key: str, value: int) -> int:
+    tn, code = key.split(".", 1)
+    return int(value) - _num((_world()["fields"].get(tn, {}).get(code) or {}).get("lo"))
 
 
 def locked_reason(kind: str, tn: str, code: str, name: str) -> str:
@@ -540,35 +609,6 @@ def xfactors(r: "Roster", p: RPlayer) -> list[tuple[int, int]]:
     return out
 
 
-def _clear_xf(buf: bytearray, pid: int) -> None:
-    """A created player copies his template's X-Factors (seen in-game); clear all three."""
-    db = T.TDB(bytes(buf))
-    for tn in ("yvSd", "yuHm"):
-        t = db.table(tn)
-        row = next((i for i in range(t.cur_records) if t.get(i, "zIBw") == pid), None)
-        if row is None:
-            continue
-        start = t.records_start + row * t.rec_bytes
-        for ab, tier in XF_FIELDS:
-            for code in (ab, tier):
-                if code in t.f:
-                    g = t.f[code]
-                    T.set_bits(buf, start, t.rec_bytes, g["bit"], g["bits"], 0)
-    T.fix_crcs(buf)
-
-
-def _set_primary(buf: bytearray, pid: int, team: int | None) -> None:
-    """cPbu.team (primary club, stored index + 1; 0 = none) of a created player: his team, not his template's."""
-    db = T.TDB(bytes(buf))
-    t = db.table("cPbu")
-    row = next((i for i in range(t.cur_records) if t.get(i, "zIBw") == pid), None)
-    if row is not None:
-        g = t.f["BSXd"]
-        T.set_bits(buf, t.records_start + row * t.rec_bytes, t.rec_bytes, g["bit"], g["bits"],
-                   0 if team is None else team + 1)
-        T.fix_crcs(buf)
-
-
 def _follow_primary(buf: bytearray, pid: int, src: int | None, dst: int) -> None:
     if src is None:
         return
@@ -579,23 +619,6 @@ def _follow_primary(buf: bytearray, pid: int, src: int | None, dst: int) -> None
         g = t.f["BSXd"]
         T.set_bits(buf, t.records_start + row * t.rec_bytes, t.rec_bytes, g["bit"], g["bits"], dst + 1)
         T.fix_crcs(buf)
-
-
-def _zero_clauses(buf: bytearray, pid: int) -> None:
-    """A created player copies his template's contract clauses; the game zeroes them when it saves the roster
-    (contractclausemntcnumteams4), so the writer does too."""
-    db = T.TDB(bytes(buf))
-    t = db.table("cPbu")
-    row = next((i for i in range(t.cur_records) if t.get(i, "zIBw") == pid), None)
-    if row is None:
-        return
-    names = _world()["fields"]["cPbu"]
-    start = t.records_start + row * t.rec_bytes
-    for code, f in names.items():
-        if f["name"].startswith("contractclause") and code in t.f and t.get(row, code):
-            g = t.f[code]
-            T.set_bits(buf, start, t.rec_bytes, g["bit"], g["bits"], 0)
-    T.fix_crcs(buf)
 
 
 _WORLD = None
@@ -711,7 +734,7 @@ def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: 
 
 def _verify(r: Roster, changes: dict[int, dict], ops: list[dict]) -> None:
     """Every edit and every move is in the roster just written."""
-    for pid, ch in changes.items():
+    for pid, ch in [*changes.items(), *((o["newPid"], o["fields"]) for o in ops if o.get("fields"))]:
         p = r.by_pid[pid]
         got = {**r.ratings(p), **dict(zip((TIER, CONF), r.potential(p) or (None, None)))}
         if any("." in k for k in ch):

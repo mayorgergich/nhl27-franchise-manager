@@ -66,5 +66,6 @@ Item {
             Chip { text: "SAVE NEW ROSTER  ⟶"; primary: !!rs.i.canSave; enabled_: !!rs.i.canSave; width: 260; height: 46; onClicked: Rosters.save() }
             Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.msg; text: rs.i.msg || ""; color: rs.i.msgOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
         }
+        RosterCsv { x: 24; y: parent.height - height - 24; width: parent.width - 48 }
     }
 }

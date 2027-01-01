@@ -1,7 +1,9 @@
 """The Roster Manager. Most of it needs no game: a small made-up roster (invented players and clubs) goes through the same code
 as the game's. With NHL27FM_TEST_GAME set to a game folder, also the default roster of that game. python -m unittest"""
+import csv
 import datetime
 import hashlib
+import io
 import json
 import os
 import random
@@ -28,8 +30,8 @@ SPOTS = [("l1c", "sp1c"), ("l1lw", "sp1l"), ("d1ld", "sp1d"), ("g1", "sp_g"), ("
 # table -> [(name, code, bits)]; more than 16 bits = text
 SCHEMA = {
     "cPbu": [("game_id", "zIBw", 16), ("firstname", "PedH", 160), ("lastname", "RMbQ", 240), ("position", "aljv", 3), ("team", "BSXd", 10),
-             ("jersey", "jrsy", 7), ("proteam", "prot", 7), ("hasportrait", "port", 1), ("birthyear", "dnFq", 8), ("birthmonth", "pLKJ", 4),
-             ("birthday", "iwsK", 5), ("draftround", "Ujcc", 4), ("draftyear", "WzKY", 8), ("contractclause0", "clau", 3), ("cupswon", "cups", 4)],
+             ("jersey", "jrsy", 7), ("proteam", "prot", 7), ("hasportrait", "port", 1), ("year", "dnFq", 8), ("month", "pLKJ", 4),
+             ("day", "iwsK", 5), ("draftround", "Ujcc", 4), ("draftyear", "WzKY", 8), ("contractclause0", "clau", 3), ("cupswon", "cups", 4)],
     "yvSd": CARD, "yuHm": CARD, "ajmx": [("game_id", "zIBw", 16)], "lVMf": [("game_id", "zIBw", 16)],
     "ulGe": [("team", "BSXd", 10), ("key", "kkey", 16), ("playerindex", "TWSX", 16), ("jersey", "jrsy", 7), ("captain", "capt", 2),
              ("playerstyle", "styl", 4), ("rosterstatus", "rsta", 1)] + [(n, c, 1) for n, c in SPOTS],
@@ -74,7 +76,7 @@ def made_up_roster() -> bytes:
         goalie = pos == 4
         # name as the game stores it: UTF-8
         rows["cPbu"].append({"game_id": pid, "firstname": f"Åke{n}", "lastname": f"Test{pid}", "position": pos, "team": club + 1 if club is not None else 0,
-                             "jersey": n + 1, "proteam": {0: 1, 36: 1, 1: 2, 37: 2}.get(club, 0), "birthyear": 100, "birthmonth": 3, "birthday": 9, "draftyear": 255,
+                             "jersey": n + 1, "proteam": {0: 1, 36: 1, 1: 2, 37: 2}.get(club, 0), "year": 100, "month": 3, "day": 9, "draftyear": 255,
                              "contractclause0": 2})
         kind, ptype = ("goalie", 1) if goalie else ("skater", 4 if pos == 3 else 6)
         own = dict.fromkeys(R.inputs(kind), 60 + n)
@@ -285,8 +287,8 @@ class Rosters(unittest.TestCase):
             self.default.build_db({}, [{"op": "move", "pid": 100 + 96 + 23, "dst": 101}, {"op": "move", "pid": 100 + 96 + 18, "dst": 101}])
         with self.assertRaisesRegex(ValueError, "already"):
             self.default.build_db({}, [{"op": "move", "pid": 196, "dst": 100}])
-        with self.assertRaisesRegex(ValueError, "0 clubs"):
-            self.default.build_db({}, [{"op": "move", "pid": 244, "dst": 101}])
+        with self.assertRaisesRegex(ValueError, "on no club"):
+            self.default.build_db({}, [{"op": "move", "pid": 244, "dst": None}])
 
     # ---------------------------------------------------------------- downloaded rosters
     def test_encrypted_and_broken_rosters_do_not_open(self):
@@ -340,6 +342,7 @@ class Rosters(unittest.TestCase):
             headerChanged, toast = Signal(), Signal(str, str)
         b = Backend()
         b.home, b.folder, b.save_dir, b._lock = self.home, self.folder, self.saves, self.look()
+        b.csv_dir = lambda create=False: self.d
         board = RosterManagerBoard(b)
         board.refresh()
         return board
@@ -398,6 +401,151 @@ class Rosters(unittest.TestCase):
                 build.build("no game", self.d / "gd")
             self.assertTrue(gamedata.ready())
             self.assertFalse(RS.has_default() or gamedata.default_roster().exists())
+
+    # ---------------------------------------------------------------- many at once
+    def test_many_at_once_gives_what_one_by_one_gives(self):
+        """rosterbatch against rostermoves' single functions, which were tested in the game."""
+        one = bytearray(self.db)
+        RM.move(one, 101, 1)
+        RM.move_any(one, 200, 101, src_team=100)
+        pid, _ = RM.create(one, "New", "Van", 105, team=36)
+        fa, _ = RM.create(one, "Net", "Minder", 119, team=None)
+        ops = [{"op": "move", "pid": 101, "dst": 1}, {"op": "move", "pid": 200, "dst": 101},
+               {"op": "create", "first": "New", "last": "Van", "template": 105, "team": 36}, {"op": "create", "first": "Net", "last": "Minder", "template": 119, "team": None}]
+        m, n = RM._model(one), RM._model(bytearray(self.default.build_db({}, ops)))
+        self.assertEqual([o["newPid"] for o in ops[2:]], [pid, fa])
+        for m_ in (m, n):                                    # the contract clauses and primary clubs are cleared / set on top
+            for p in (101, 200, pid, fa):
+                m_.r.setf("cPbu", m_.bio[p], "contractclause0", 0)
+                m_.r.setf("cPbu", m_.bio[p], "team", 0)
+        for t in SCHEMA:
+            self.assertEqual(m.r.rows(t), n.r.rows(t), t)
+
+    def test_numbers_can_be_swapped_and_taken_ones_are_refused(self):
+        j = "cPbu.jrsy"
+        r = self.reopen({100: {j: 2}, 101: {j: 1}})
+        self.assertEqual([next(f["value"] for f in r.field_rows(r.by_pid[p]) if f["name"] == "JERSEY") for p in (100, 101)], [2, 1])
+        with self.assertRaisesRegex(ValueError, "#3 is not free"):
+            self.default.build_db({100: {j: 3}})
+
+    def reopen(self, edits, ops=()):
+        ops = [dict(o) for o in ops]
+        out = RS.save_new(self.default, self.folder, self.home, "x", edits, ops)
+        return RS.Roster(self.saves / out["slot"])
+
+    # ---------------------------------------------------------------- spreadsheets
+    @staticmethod
+    def label(code):
+        from nhl27core import ratings as R
+        return R.label("skater", code)
+
+    def sheet(self, r=None, **kw):
+        """An export -> ((skaters' rows, goalies' rows), a function that writes rows to a file and imports it)."""
+        from nhl27core import rostercsv as RC
+        r = r or self.default
+        files = [f for f, _ in RC.export(r, self.d / "x", **kw)]
+        rows = [list(csv.DictReader(io.StringIO(f.read_text(encoding="utf-8-sig")))) for f in files]
+
+        def read(sk, go=(), encoding="utf-8-sig", delimiter=",", **kw):
+            paths = []
+            for n, part in (("sk", sk), ("go", go)):
+                if part:
+                    paths.append(self.d / f"{n}.csv")
+                    with open(paths[-1], "w", newline="", encoding=encoding) as fh:
+                        w = csv.DictWriter(fh, part[0].keys(), delimiter=delimiter)
+                        w.writeheader()
+                        w.writerows(part)
+            return RC.read(r, paths, **kw)
+        return rows, read
+
+    def test_csv_untouched_changes_nothing(self):
+        (sk, go), read = self.sheet()
+        for how in ({}, {"encoding": "cp1252", "delimiter": ";"}, {"encoding": "utf-16", "delimiter": "\t"}):
+            got = read(sk, go, **how)
+            self.assertEqual((got["edits"], got["ops"], got["notes"], got["rows"]), ({}, [], [], len(sk) + len(go)), how)
+        for x in sk:                                          # a spreadsheet's 88.0
+            x["Number"] += ".0"
+        self.assertEqual(read(sk)["edits"], {})
+
+    def test_csv_is_sorted_for_reading(self):
+        (sk, _), _ = self.sheet()
+        order = [(x["League"], x["Team"]) for x in sk]
+        self.assertEqual(list(dict.fromkeys(order)), [("NHL", "Alba Owls"), ("NHL", "Bree Foxes"), ("AHL", "Alba Owlets"), ("AHL", "Bree Cubs"),
+                                                      ("Testligan", "Norrby IF"), ("Testligan", "Tavla HK"), ("", ""), ("", "Free agent")])
+        self.assertEqual(list(sk[0])[:8], ["ID", "First", "Last", "Team", "League", "Pos", "Number", "Type"])
+        (sk, _), _ = self.sheet(by_name=True)
+        self.assertEqual([x["Last"] for x in sk], sorted(x["Last"] for x in sk))
+        (sk, go), _ = self.sheet(league="AHL")
+        self.assertEqual({x["Team"] for x in sk + go}, {"Alba Owlets", "Bree Cubs"})
+        self.assertIn("Number: 1 to 99", (self.d / "x-columns.txt").read_text(encoding="utf-8-sig"))
+
+    def test_csv_edits_trades_and_new_players(self):
+        (sk, go), read = self.sheet()
+        by = {x["ID"]: x for x in sk + go}
+        rating = self.label("oRUd")
+        by["100"].update({"First": "Zoë", "Last": "Other", rating: "88", "Birth year": "2004"})
+        by["101"]["Team"], by["125"]["Team"] = "Bree Foxes", "alba owls"                       # a trade
+        by["102"]["Team"], by["244"]["Team"] = "Free agent", "Tavla HK"                        # a release, a signing
+        by["113"].update({"Pos": "C", "Type": "Sniper"})
+        new = [{**by["103"], "ID": "", "First": "Åsa", "Last": "New", "Number": "77", rating: "91"},
+               {**dict.fromkeys(sk[0], ""), "First": "Only", "Last": "Few", "Pos": "D", "Team": "Norrby IF", "Birth year": "2007"}]
+        net = {**dict.fromkeys(go[0], ""), "First": "Net", "Last": "Minder", "Pos": "G"}
+        got = read(sk + new, [*go, net])
+        self.assertEqual((got["notes"], got["moved"], got["created"]), ([], 4, 3))
+        r = self.reopen(got["edits"], got["ops"])
+        (sk2, go2), read2 = self.sheet(r)
+        now = {x["ID"]: x for x in sk2 + go2}
+        self.assertEqual([now["100"][h] for h in ("First", "Last", rating, "Birth year")], ["Zoë", "Other", "88", "2004"])
+        self.assertEqual([now[p]["Team"] for p in ("101", "125", "102", "244")], ["Bree Foxes", "Alba Owls", "Free agent", "Tavla HK"])
+        self.assertEqual((now["113"]["Pos"], now["113"]["Type"]), ("C", "Sniper"))
+        added = {x["Last"]: x for x in sk2 + go2 if x["ID"] not in by}
+        self.assertEqual({k: (x["First"], x["Team"], x["Pos"]) for k, x in added.items()},
+                         {"New": ("Åsa", "Alba Owls", by["103"]["Pos"]), "Few": ("Only", "Norrby IF", "LD"), "Minder": ("Net", "Free agent", "G")})
+        self.assertEqual((added["New"][rating], added["New"]["Number"], added["Few"]["Birth year"]), ("91", "77", "2007"))
+        with mock.patch("nhl27core.rostercsv.LAST_OWN_ID", 245):
+            again = read2(sk + new, [*go, net])              # the same file once more: nobody twice, nobody moves again
+        self.assertEqual((again["ops"], set(again["edits"]) - {101, 125}), ([], set()))      # their old numbers may be free now
+
+    def test_csv_bad_cells_are_named_and_left_out(self):
+        (sk, go), read = self.sheet()
+        by = {x["ID"]: x for x in sk}
+        by["100"].update({self.label("oRUd"): "120", self.label("iCvN"): "fast", "Team": "Nowhere", "Birth month": "2", "Birth day": "31"})
+        by["101"].update({"Number": by["102"]["Number"]})
+        by["103"].update({"Pos": "G"})
+        rows = [*sk, {**by["105"], "First": "Copied", "Last": "Row"}, {**dict.fromkeys(sk[0], ""), "First": "Half"}, {**by["106"], "ID": "x"}]
+        got = read(rows)
+        self.assertEqual((got["edits"], got["ops"]), ({}, []))
+        text = "\n".join(got["notes"])
+        for want in (": 120 is not possible", ": fast is not possible", "no club Nowhere", "is no date", "is not free", "Pos: G", "Empty the ID cell to add Copied Row",
+                     "Half not added", "x is not a number"):
+            self.assertIn(want, text)
+        self.assertEqual(len(got["notes"]), 9, got["notes"])
+        (self.d / "other.csv").write_text("Rec,Name\n1,A\n")
+        from nhl27core import rostercsv as RC
+        self.assertIn("franchise", RC.read(self.default, [self.d / "other.csv"])["notes"][0])
+
+    def test_csv_from_the_pages(self):
+        rm, went = self.board(), []
+        rm.imported.connect(lambda: went.append(1))
+        with mock.patch("app.rosters_page.QTimer.singleShot", lambda ms, f: f()):
+            rm.openRoster("base")
+            rm.exportCsv()
+            self.assertTrue(rm.csv["ok"] and rm.csv["exported"], rm.csv["msg"])
+            f = next(self.d.glob("*-skaters.csv"))
+            rows = list(csv.reader(io.StringIO(f.read_text(encoding="utf-8-sig"))))
+            rows[1][rows[0].index("Team")] = "Free agent"
+            rows[2][rows[0].index(self.label("oRUd"))] = "12"
+            rows.append([{"First": "Add", "Last": "Ed", "Pos": "LW"}.get(h, "") for h in rows[0]])
+            with open(f, "w", newline="", encoding="utf-8") as fh:
+                csv.writer(fh).writerows(rows)
+            rm.importCsv([str(f)])
+            self.assertEqual((rm.csv["msg"], went), ("1 CHANGED VALUE · 1 TEAM CHANGE · 1 NEW PLAYER: ADDED TO THE PENDING EDITS", [1]))
+            self.assertEqual(len(rm.changes), 3)
+            self.assertIn("LW", next(c for c in rm.changes if c["name"] == "ADD ED")["text"])
+            rm.importCsv([str(f)])                            # once more: still one new player
+            self.assertEqual((rm.csv["msg"], len(rm._ops)), ("1 NEW PLAYER: ADDED TO THE PENDING EDITS", 2))
+            rm._save()
+            self.assertTrue(rm.info["msgOk"], rm.info["msg"])
 
 
 # ==================================================================================================== a real game

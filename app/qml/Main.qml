@@ -122,6 +122,10 @@ Window {
         function onNavigate(p) { if (win.mods) return; if (!win.bp || win.bapPages.indexOf(p) >= 0) win.go(p) }    // Be a Pro keeps its page
         function onToast(text, kind) { toasts.add(text, kind) }
     }
+    Connections {
+        target: Rosters
+        function onImported() { if (win.page.charAt(0) === "r") win.go("rsave") }
+    }
 
     readonly property bool fr: mode === "franchise"
     readonly property bool bp: mode === "beapro"

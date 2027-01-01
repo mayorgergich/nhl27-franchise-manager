@@ -1,6 +1,8 @@
 """Test driver: renders the app's screens to pictures, checks their layout and clicks through them (`--shot`)."""
 from __future__ import annotations
 
+import csv
+import io
 import sys
 from pathlib import Path
 
@@ -1343,6 +1345,11 @@ class ShotRunner(QObject):
                 ("rosters-save", lambda: (rm.setTab("ratings"), nav("rsave"))),
                 ("rosters-save-message", lambda: (rm.__dict__.update(_msg="NOT SAVED: " + "NHL 27 IS RUNNING. QUIT THE GAME FIRST " * 3, _msg_ok=False),
                                                   rm.changed.emit())),
+                (".rosters-csv-exporting", lambda: rm.exportCsv()), ("rosters-csv-exported", lambda: None),
+                ("rosters-csv-notes", lambda: (rm._csv.update(msg="12 CHANGED VALUES · 3 TEAM CHANGES · 2 NEW PLAYERS: ADDED TO THE PENDING EDITS", notes=[
+                    f"default-roster-20261231-120000-skaters.csv line {n}: Connor McDavid-Testerson, Slap Shot Accuracy: 120 is not possible (0 to 99)" for n in range(2, 30)]),
+                    rm.changed.emit())),
+                ("rosters-csv-library", lambda: nav("rlibrary")), (".rosters-csv-back", lambda: nav("rsave")),
                 (".rosters-discard", lambda: (rm.discard(), rm.setGroup("ALL")))]
 
     def _roster_click_steps(self, nav):
@@ -1367,6 +1374,21 @@ class ShotRunner(QObject):
 
         def best(n):
             return rm.rows[n]
+        from nhl27core import rostercsv as RC
+
+        def to_csv():
+            """The file just exported, edited like in a spreadsheet: a rating, a team, a row without an ID."""
+            f = max(Path(rm.csv["folder"]).glob("*-skaters.csv"), key=lambda p: p.stat().st_mtime)
+            rows = list(csv.DictReader(io.StringIO(f.read_text(encoding="utf-8-sig"))))
+            a, b = rows[0], next(x for x in rows if x["Team"] == RC.FREE)
+            a["Passing"] = str(int(a["Passing"]) - 1)
+            b["Team"] = "Toronto Maple Leafs"
+            new = {**dict.fromkeys(a, ""), "First": "Csv", "Last": "Rookie", "Pos": "LW", "Team": a["Team"]}
+            with open(f, "w", newline="", encoding="utf-8") as fh:
+                w_ = csv.DictWriter(fh, a.keys())
+                w_.writeheader()
+                w_.writerows([*rows, new])
+            keep["csv"] = str(f)
         return [("rosterclicks-library", lambda: (keep.update(open=rm.info["key"]), want("opens on the library", (page(), rm.info["ready"]), ("rlibrary", True)))),
                 (".l", lambda: click("✓ OPEN")), (".l", lambda: want("the open roster leads to its players", (page(), rm.info["key"]), ("rplayers", keep["open"]))),
                 (".l", lambda: click("ROSTERS", ymax=60, nth=1)), (".l", lambda: want("back to the library", page(), "rlibrary")),
@@ -1387,6 +1409,12 @@ class ShotRunner(QObject):
                 (".n", lambda: click("LAST NAME")), (".n", lambda: typed("Van Skater")), (".n", lambda: want("a name with a space", rm.card["newLast"], "Van Skater")),
                 (".n", lambda: click("ADD NEW PLAYER")), ("rosterclicks-new", lambda: want("three edited", rm.info["editedPlayers"], 3)),
                 (".l", lambda: click("ROSTERS", ymax=60, nth=1)), (".l", lambda: want("menu ROSTERS", page(), "rlibrary")),
+                (".c", lambda: click("SORTED BY", ymin=400)), (".c", lambda: click("NAME A TO Z", ymin=400)), (".c", lambda: want("sorted by name", rm.csv["order"], "NAME A TO Z")),
+                (".c", lambda: click("EXPORT CSV")), *[(".c", lambda: None)] * 12, ("rosterclicks-csv", lambda: want("exported", (rm.csv["ok"], rm.csv["exported"]), (True, True))),
+                (".c", lambda: to_csv()), (".c", lambda: rm.importCsv([keep["csv"]])), *[(".c", lambda: None)] * 16,
+                ("rosterclicks-csv-read", lambda: want("the import shows its edits", (page(), rm.csv["msg"], rm.info["editedPlayers"]),
+                                                       ("rsave", "3 CHANGED VALUES · 1 TEAM CHANGE · 1 NEW PLAYER: ADDED TO THE PENDING EDITS", 6))),
+                (".l", lambda: nav("rlibrary")),
                 (".v", lambda: key(Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)), (".v", lambda: want("Ctrl+S", page(), "rsave")),
                 (".v", lambda: click(rm.info["defaultName"], xmin=1200)), (".v", lambda: typed("My first roster")),
                 (".v", lambda: want("the roster's name", rm.info["name"], "My first roster")), ("rosterclicks-save", lambda: click("SAVE NEW ROSTER  ⟶")),

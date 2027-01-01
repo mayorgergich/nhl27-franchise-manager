@@ -74,5 +74,6 @@ Item {
             Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rl.i.baseMissing; color: "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16
                   text: "NO DEFAULT ROSTER FROM YOUR GAME: SAVE IT ONCE IN THE GAME AS A CUSTOM ROSTER" }
         }
+        RosterCsv { x: 24; y: 300; width: parent.width - 48 }
     }
 }
