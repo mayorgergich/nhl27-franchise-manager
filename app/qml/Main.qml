@@ -31,7 +31,7 @@ Window {
     readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", history: "HISTORY", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
                                         rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING", jerseys: "JERSEYS", soundtrack: "SOUNDTRACK", mteams: "TEAMS", mplayers: "PLAYERS", msongs: "GAME SONGS",
-                                        bhome: "HOME", bpro: "RATINGS", bedit: "EDIT PRO", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
+                                        bhome: "HOME", bpro: "RATINGS", bedit: "EDIT PRO", bskill: "SKILL POINTS", bconvo: "TALKS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
                                         bsim: "SIM CHECK", bcareer: "CAREER" })
     // The top menu, per mode. A menu's `tabs` are its pages (the drop-down, and the tab row under the bar); `tab` opens
     // the Talks page on that talk, `lt` the League page on that table, `show` hides a page while it has nothing to show.
@@ -144,12 +144,13 @@ Window {
     readonly property bool mods: mode === "mods" || mus        // both: no save is open
     Shortcut { sequence: "Ctrl+1"; enabled: !win.mods; onActivated: win.go(win.fr ? "dashboard" : win.bp ? "bhome" : "rlibrary") }
     Shortcut { sequence: "Ctrl+2"; enabled: !win.mods; onActivated: win.go(win.fr ? "players" : win.bp ? "bpro" : "rplayers") }
-    Shortcut { sequence: "Ctrl+3"; enabled: win.bp; onActivated: win.go("bskill") }
-    Shortcut { sequence: "Ctrl+4"; enabled: win.bp; onActivated: win.go("bconvo") }
-    Shortcut { sequence: "Ctrl+5"; enabled: win.bp; onActivated: win.go("bline") }
-    Shortcut { sequence: "Ctrl+6"; enabled: win.bp; onActivated: win.go("benergy") }
-    Shortcut { sequence: "Ctrl+7"; enabled: win.bp; onActivated: win.go("bsim") }
-    Shortcut { sequence: "Ctrl+8"; enabled: win.bp; onActivated: win.go("bcareer") }
+    Shortcut { sequence: "Ctrl+4"; enabled: win.bp; onActivated: win.go("bskill") }
+    Shortcut { sequence: "Ctrl+5"; enabled: win.bp; onActivated: win.go("bconvo") }
+    Shortcut { sequence: "Ctrl+6"; enabled: win.bp; onActivated: win.go("bline") }
+    Shortcut { sequence: "Ctrl+7"; enabled: win.bp; onActivated: win.go("benergy") }
+    Shortcut { sequence: "Ctrl+8"; enabled: win.bp; onActivated: win.go("bsim") }
+    Shortcut { sequence: "Ctrl+9"; enabled: win.bp; onActivated: win.go("bcareer") }
+    Shortcut { sequence: "Ctrl+3"; enabled: win.bp; onActivated: win.go("bedit") }
     Shortcut { sequence: "Ctrl+E"; enabled: win.bp; onActivated: win.go("bedit") }
     Shortcut { sequence: "Ctrl+Shift+B"; onActivated: win.setMode(win.bp ? "franchise" : "beapro") }
     Shortcut { sequence: "Ctrl+PgDown"; enabled: win.fr; onActivated: win.stepTab(1) }
@@ -189,7 +190,7 @@ Window {
     // full-stage pages sit on plain dark)
     Image {
         anchors.fill: parent; source: win.bp ? (BeAPro.info.bg || "") : App.header.bg; fillMode: Image.PreserveAspectCrop; smooth: true
-        visible: source != "" && !win.full && (!win.fr || win.page === "picker"); asynchronous: true
+        visible: source != "" && !win.full && !win.bp && (!win.fr || win.page === "picker"); asynchronous: true
     }
 
     Item {
@@ -235,7 +236,7 @@ Window {
         Text {
             id: pageTitle
             x: 65; y: 124; text: win.full ? "" : win.pageNames[win.page] || ""; color: "white"
-            font.family: win.fr && win.page !== "picker" ? "Barlow Condensed" : "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
+            font.family: (win.fr && win.page !== "picker") || win.bp ? "Barlow Condensed" : "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
         }
         Tag {          // this page's numbers rest on a setting value nobody has proven yet
             readonly property var lines: (App.settingsStrip.flags || {})[win.page] || []
@@ -264,7 +265,7 @@ Window {
                      : win.page === "tuning" ? [["TAB", "Next"], ["CTRL+S", "Save preset"], ["/", "Search"]]
                      : win.mus ? [["TAB", "Next"], ["ENTER", "Choose"]].concat(win.page === "soundtrack" ? [] : [["/", "Search"]])
                      : win.mods ? [["TAB", "Next"], ["ENTER", "Switch"], ["CTRL+R", "Refresh"]]
-                     : win.bp ? [["ESC", "Back"], ["CTRL+1…8", "Screens"], ["CTRL+R", "Refresh"], ["CTRL+SHIFT+B", "Franchise"]]
+                     : win.bp ? [["ESC", "Back"], ["CTRL+1…9", "Screens"], ["CTRL+R", "Refresh"], ["CTRL+SHIFT+B", "Franchise"]]
                      : !win.fr ? [["ESC", "Back"], ["CTRL+S", "Save roster"], ["/", "Search"], ["CTRL+1…2", "Screens"], ["CTRL+SHIFT+R", "Franchise"]]
                      : [["ESC", "Back"], ["CTRL+S", "Apply"], ["/", "Search"], ["CTRL+0…9", "Screens"], ["TAB", "Next field"]]
                 Row {

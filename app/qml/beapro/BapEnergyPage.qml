@@ -33,7 +33,7 @@ Item {
                     width: 470; height: 46
                     Column { anchors.verticalCenter: parent.verticalCenter
                         Txt { text: modelData.label; font.pixelSize: 18 }
-                        Small { text: modelData.effect; font.pixelSize: 12 } }
+                        Small { text: modelData.effect; font.pixelSize: 14 } }
                     Step { x: 300; anchors.verticalCenter: parent.verticalCenter; value: modelData.n
                            onStep: function(dd) { BeAPro.stepAlloc(modelData.key, dd) } }
                 }
@@ -42,7 +42,7 @@ Item {
             Item { width: 470; height: 46
                 Column { anchors.verticalCenter: parent.verticalCenter
                     Txt { text: "HEALTH → ENERGY"; font.pixelSize: 18 }
-                    Small { text: "−" + ((pg.ru.trade || [25, 1])[0]) + " HEALTH · +" + ((pg.ru.trade || [25, 1])[1]) + " ENERGY"; font.pixelSize: 12 } }
+                    Small { text: "−" + ((pg.ru.trade || [25, 1])[0]) + " HEALTH · +" + ((pg.ru.trade || [25, 1])[1]) + " ENERGY"; font.pixelSize: 14 } }
                 Step { x: 300; anchors.verticalCenter: parent.verticalCenter; value: pg.d.trades || 0; onStep: function(dd) { BeAPro.stepTrades(dd) } } }
             Item { width: 470; height: 46
                 Txt { anchors.verticalCenter: parent.verticalCenter; text: "WEEKS"; font.pixelSize: 18 }
@@ -54,9 +54,9 @@ Item {
             x: 548; y: 58; spacing: 2; width: 310
             Small { text: "AFTER " + (pg.d.weeks || 1) + " WEEK" + ((pg.d.weeks || 1) === 1 ? "" : "S"); color: pg.acc; font.pixelSize: 14 }
             Row { spacing: 30
-                Column { Small { text: "TRAIT POINTS"; font.pixelSize: 13 }
+                Column { Small { text: "TRAIT POINTS"; font.pixelSize: 14 }
                          Big { text: "+" + (pg.r.tp || 0); font.pixelSize: 40; color: "#3DDC5A" } }
-                Column { Small { text: "X-FACTOR POINTS"; font.pixelSize: 13 }
+                Column { Small { text: "X-FACTOR POINTS"; font.pixelSize: 14 }
                          Big { text: "+" + (pg.r.xfp || 0); font.pixelSize: 40; color: "#3DDC5A" } } }
             Item { width: 1; height: 6 }
             Kv { width: 310; lw: 150; label: "HEALTH"; value: (pg.r.health !== undefined ? pg.r.health : "") + " %  ·  TIER " + ((pg.r.healthTier || 0) + 1) }
@@ -82,7 +82,7 @@ Item {
         Repeater {
             model: ["WEEK", "ENERGY", "SPENT", "LEFT", "HEALTH", "TP", "XFP"]
             Small { required property string modelData; required property int index
-                    x: wP.cx[index]; y: 46; text: modelData; color: pg.acc; font.pixelSize: 13 }
+                    x: wP.cx[index]; y: 46; text: modelData; color: pg.acc; font.pixelSize: 14 }
         }
         ListView {
             id: wl
@@ -117,23 +117,23 @@ Item {
         Column {
             x: 24; y: 54; width: 400
             Kv { width: 400; lw: 200; label: "ENERGY NOW · CAP"; value: ((pg.d.now || {}).energy !== undefined && (pg.d.now || {}).energy !== null ? pg.d.now.energy : "—") + " · " + (pg.ru.cap || "") }
-            Kv { width: 430; lw: 176; label: "EVERY 7TH DAY"; value: "+" + (pg.ru.weekly || 6) + " ENERGY  ·  +" + (pg.ru.weeklyLow || 5) + " < 25 % HEALTH" }
+            Kv { width: 430; lw: 200; label: "EVERY 7TH DAY"; value: "+" + (pg.ru.weekly || 6) + " ENERGY (+" + (pg.ru.weeklyLow || 5) + " < 25 %)" }
             Kv { width: 400; lw: 200; label: "HEALTH START"; value: (pg.ru.health || "") + " %" }
             Kv { width: 400; lw: 200; label: "HEALTH PER DAY"; value: "+" + (pg.ru.daily || "") }
             Kv { width: 400; lw: 200; label: "HEALTH ACTIVITY"; value: "+" + (pg.ru.healthGain || "") + " PER ENERGY" }
             Kv { width: 400; lw: 200; label: "TRAINING BAR"; value: "+25 / USE · 95 + 2 × LEVEL" }
         }
-        Small { x: 24; y: 236; text: "TRAINING USES → POINTS"; color: pg.acc; font.pixelSize: 13 }
+        Small { x: 24; y: 236; text: "TRAINING USES → POINTS"; color: pg.acc; font.pixelSize: 14 }
         Row {
             x: 24; y: 258; spacing: 18
             Repeater { model: pg.d.training || []
                 Column { required property var modelData
-                    Small { text: modelData.uses + " USES"; font.pixelSize: 12 }
+                    Small { text: modelData.uses + " USES"; font.pixelSize: 14 }
                     Txt { text: modelData.points; font.pixelSize: 22; font.weight: Font.ExtraBold } } }
         }
         // Health tiers
-        Small { x: 460; y: 54; text: "HEALTH TIER"; color: pg.acc; font.pixelSize: 13 }
-        Small { x: 610; y: 54; text: "PENALTY"; color: pg.acc; font.pixelSize: 13 }
+        Small { x: 460; y: 54; text: "HEALTH TIER"; color: pg.acc; font.pixelSize: 14 }
+        Small { x: 610; y: 54; text: "PENALTY"; color: pg.acc; font.pixelSize: 14 }
         Info { x: 680; y: 52; tip: "What low Health takes off, by the game's text off ratings: 20 at 0 % Health, 0 at 100 %." }
         Column {
             x: 460; y: 76
@@ -145,9 +145,9 @@ Item {
                           color: modelData.penHi > 10 ? "#FF5A5A" : modelData.penHi > 0 ? "#FFB547" : "#3DDC5A" } } }
         }
         // likeability tiers
-        Small { x: 460; y: 260; text: "LIKEABILITY"; color: pg.acc; font.pixelSize: 13 }
-        Small { x: 610; y: 260; text: "ENERGY / +6.5"; color: pg.acc; font.pixelSize: 13 }
-        Small { x: 740; y: 260; text: "DECAY / DAY"; color: pg.acc; font.pixelSize: 13 }
+        Small { x: 460; y: 260; text: "LIKEABILITY"; color: pg.acc; font.pixelSize: 14 }
+        Small { x: 610; y: 260; text: "ENERGY / +6.5"; color: pg.acc; font.pixelSize: 14 }
+        Small { x: 740; y: 260; text: "DECAY / DAY"; color: pg.acc; font.pixelSize: 14 }
         Column {
             x: 460; y: 282
             Repeater { model: pg.d.meterTiers || []

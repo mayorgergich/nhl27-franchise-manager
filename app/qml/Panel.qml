@@ -1,8 +1,8 @@
 import QtQuick
-// translucent dark panel: radius 6, no border; clips, so nothing can draw into the next card. In FRANCHISE the look of Card.qml
+// translucent dark panel: radius 6, no border; clips, so nothing can draw into the next card. In FRANCHISE and BE A PRO the look of Card.qml
 Rectangle {
     id: pn
-    readonly property bool card: typeof win !== "undefined" && win.fr === true
+    readonly property bool card: typeof win !== "undefined" && (win.fr || win.bp) === true
     radius: card ? 4 : 6; color: "#B0141216"; clip: true
     border.color: "#232936"; border.width: card ? 1 : 0
     gradient: card ? dark : null

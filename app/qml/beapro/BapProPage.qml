@@ -33,7 +33,7 @@ Item {
             Tag { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; text: BeAPro.info.untried || ""; tint: "#FFB547"; tip: BeAPro.info.untriedTip || "" }
         }
         Column {
-            x: 24; y: 146; width: 552; spacing: 0
+            x: 24; y: 140; width: 552; spacing: 0
             Kv { label: "AGE"; value: (pg.d.age || "") + "  ·  BORN " + (pg.d.born || "") }
             Kv { label: "HEIGHT"; value: pg.d.height || "" }
             Kv { label: "TEAM"; value: pg.d.team || "" }
@@ -52,7 +52,7 @@ Item {
             Kv { label: "LINE"; value: pg.d.line || "—" }
         }
         Flow {
-            x: 154; y: 397; width: 422; spacing: 3
+            x: 154; y: 391; width: 422; spacing: 3
             Repeater { model: pg.d.slots || []
                 Tag { required property string modelData; text: modelData; tint: "#C9C9D0"; tip: "His place in the lineup, from the save" } }
         }
@@ -67,7 +67,7 @@ Item {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Delta { value: (pg.d.overall || 0) - (pg.d.overallBase || 0) }
-                    Small { text: "START " + (pg.d.overallBase || ""); font.pixelSize: 13 }
+                    Small { text: "START " + (pg.d.overallBase || ""); font.pixelSize: 14 }
                 }
             }
         }
@@ -77,7 +77,7 @@ Item {
                 Column {
                     required property var modelData
                     width: 56; spacing: 0
-                    Small { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; font.pixelSize: 13 }
+                    Small { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.label; font.pixelSize: 14 }
                     Txt { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.value; font.pixelSize: 26; font.weight: Font.ExtraBold }
                 } }
         }
@@ -133,7 +133,7 @@ Item {
         Repeater {
             model: ["ATTRIBUTE", "CURVE", "START", "LIVE", "", "PROJ", "EXP", "TO NEXT", "EXP / PT", "PROGRESS"]
             Small { required property string modelData; required property int index
-                    x: rtP.cx[index]; y: 56; text: modelData; color: pg.acc; font.pixelSize: 13 }
+                    x: rtP.cx[index]; y: 56; text: modelData; color: pg.acc; font.pixelSize: 14 }
         }
         Column {
             x: 0; y: 80; width: parent.width

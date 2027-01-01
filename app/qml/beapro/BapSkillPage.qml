@@ -36,7 +36,7 @@ Item {
         Repeater {
             model: ["#", "NODE", "TP", "ATTRIBUTE", "EXP", "RATING", "ON ICE", "WEIGHT", "VALUE", "TOTAL", "PER TP"]
             Small { required property string modelData; required property int index
-                    x: nP.cx[index]; y: 56; text: modelData; color: pg.acc; font.pixelSize: 13 }
+                    x: nP.cx[index]; y: 56; text: modelData; color: pg.acc; font.pixelSize: 14 }
         }
         ListView {
             id: nl
@@ -53,9 +53,9 @@ Item {
                     x: nP.cx[1]; y: 4; width: 232
                     Txt { width: parent.width; elide: Text.ElideRight; text: nr.modelData.label; font.pixelSize: 18 }
                     Row { spacing: 6
-                        Small { text: nr.modelData.group; font.pixelSize: 12 }
+                        Small { text: nr.modelData.group; font.pixelSize: 14 }
                         Tag { visible: nr.modelData.affordable; text: "AFFORDABLE"; tint: "#3DDC5A"; tip: "Costs no more than the TP balance"; height: 18 }
-                        Small { visible: nr.modelData.unlocks > 0; text: "OPENS " + nr.modelData.unlocks; font.pixelSize: 12 } }
+                        Small { visible: nr.modelData.unlocks > 0; text: "OPENS " + nr.modelData.unlocks; font.pixelSize: 14 } }
                 }
                 Txt { x: nP.cx[2]; y: 4; text: nr.modelData.tp; font.pixelSize: 19; font.weight: Font.ExtraBold }
                 Column {
@@ -101,9 +101,9 @@ Item {
                 Chip { required property int modelData; text: modelData + " TP"; height: 32; fontSize: 15
                        primary: modelData === pg.d.budget; onClicked: BeAPro.setBudget(modelData) } }
         }
-        Small { x: 24; y: 98; text: "NODE"; color: pg.acc; font.pixelSize: 13 }
-        Small { x: 300; y: 98; text: "TP"; color: pg.acc; font.pixelSize: 13 }
-        Small { x: 344; y: 98; text: "EXP"; color: pg.acc; font.pixelSize: 13 }
+        Small { x: 24; y: 98; text: "NODE"; color: pg.acc; font.pixelSize: 14 }
+        Small { x: 300; y: 98; text: "TP"; color: pg.acc; font.pixelSize: 14 }
+        Small { x: 344; y: 98; text: "EXP"; color: pg.acc; font.pixelSize: 14 }
         ListView {
             id: pl
             x: 0; y: 118; width: parent.width; height: 196; clip: true
@@ -122,8 +122,8 @@ Item {
             }
         }
         Rectangle { x: 24; y: 320; width: 542; height: 1; color: "#22FFFFFF" }
-        Small { x: 24; y: 330; text: "RATINGS AFTER THE PLAN"; color: pg.acc; font.pixelSize: 13 }
-        Small { anchors.right: parent.right; anchors.rightMargin: 24; y: 330; font.pixelSize: 13
+        Small { x: 24; y: 330; text: "RATINGS AFTER THE PLAN"; color: pg.acc; font.pixelSize: 14 }
+        Small { anchors.right: parent.right; anchors.rightMargin: 24; y: 330; font.pixelSize: 14
                 text: ((pg.d.plan || {}).spent || 0) + " TP · VALUE " + ((pg.d.plan || {}).value || "0") }
         Flow {
             x: 24; y: 354; width: 542; height: 104 + pg.ex; spacing: 8; clip: true

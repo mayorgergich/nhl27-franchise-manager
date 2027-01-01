@@ -15,7 +15,7 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from nhl27core import media as MD
 from nhl27core import palette, store
 from nhl27core import ratings as R
-from nhl27core.beapro import advisor, career, convo, edit, energy, guide, lines, onice, save, traits
+from nhl27core.beapro import advisor, career, convo, edit, energy, folder, guide, lines, onice, save, traits
 from nhl27core.beapro.data import SHORT, load
 from nhl27core.franchise import FranchiseSave
 
@@ -68,9 +68,9 @@ def _day(iso: str) -> str:
     return f"{d.strftime('%b').upper()} {d.day}"
 
 
-def _named(text: str) -> str:
-    """The game fills in a player's name at %1s: the pro's or a teammate's."""
-    return text.replace("%1s", "[name]")
+def _named(text: str, name: str = "[name]") -> str:
+    """The game fills in a player's name at %1s: the pro's in what others say to him, a teammate's in an answer."""
+    return text.replace("%1s", name)
 
 
 def _months(a: str, b: str) -> list[dict]:
@@ -621,12 +621,13 @@ class BeAProBoard(QObject):
         for t in convo.tones(owned):
             t = dict(t, color=TONE_COLOR[t["tone"]], lockText=" + ".join(t["lock"]))
             tones.append(t)
-        talks = [dict(t, line=_named(t["line"])) for t in convo.talks(self._speaker, owned)]
+        last = p["player"]["last"].title() if p["player"]["last"].isupper() else p["player"]["last"]
+        talks = [dict(t, line=_named(t["line"], last)) for t in convo.talks(self._speaker, owned)]
         if self._talk is None or self._talk not in {t["block"] for t in talks}:
             self._talk = talks[0]["block"] if talks else None
         sel = convo.talk(self._speaker, self._talk, owned) if self._talk is not None else None
         if sel:
-            sel["line"] = _named(sel["line"])
+            sel["line"] = _named(sel["line"], last)
             for a in sel["answers"]:
                 a["text"] = _named(a["text"])
                 a["color"] = TONE_COLOR.get(a["tone"], "#B9B9C0")
@@ -686,8 +687,8 @@ class BeAProBoard(QObject):
         p = self._pro
         pal = self._pal
         d = {"ready": p is not None, "loading": self._busy, "error": self._error, "slot": self._slot,
-             "slots": [f"{s['slot']}  ·  {s['title']}" + ("  ·  BACKUP" if s["backup"] else "") for s in self._slots],
-             "slotLabel": next((f"{s['slot']}  ·  {s['title']}" + ("  ·  BACKUP" if s["backup"] else "")
+             "slots": [f"{s['slot']}  ·  {s['title']}" + ("  ·  BACKUP" if s["backup"] or not folder.is_writable_slot(s["slot"]) else "") for s in self._slots],
+             "slotLabel": next((f"{s['slot']}  ·  {s['title']}" + ("  ·  BACKUP" if s["backup"] or not folder.is_writable_slot(s["slot"]) else "")
                                 for s in self._slots if s["slot"] == self._slot), self._slot),
              "accent": pal["accent"], "badge": pal["badge"], "badgeRing": pal["badgeRing"], "bg": self._bg,
              "diskChanged": self._disk_changed, "unverified": UNVERIFIED, "untried": "", "untriedTip": ""}

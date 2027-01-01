@@ -139,6 +139,7 @@ ATTR_KINDS = {109, 110, 395, 396, 461, 462}
 NO_LIMIT = {15021, 20000, 30001, 50000}                 # as the second number: not a limit
 OWNS_NODE, POSITION, SCORES = (134, 0), (4, 103), {(2, 37): "LINE", (2, 39): "LINE", (2, 40): "LINE", (2, 42): "UNIT"}
 EQ, GE, GT, LE, LT, NE = 0, 1, 2, 3, 4, 5
+MENU = {"CONTINUE", "GOODBYE", "PREFERENCE", "BACK", "END CONVERSATION", "STORYLINE", "1 YEAR", "2 YEARS", "3 YEARS", "4 YEARS"}     # only a button: the text in the table is a filler
 
 
 def _cells(table):
@@ -275,7 +276,7 @@ def _speaker(g, base, texts, lines, desc):
                 effects.append(x)
         said = next((s for s in (g.loc.get(f"TXT_CONVERSATION_ANSWER_{i}", "") for i in (r[9] if isinstance(r[9], list) else [r[9]])) if s), "")
         return {"node": node, "label": label.upper(), "tone": TONES.get(label, ""), "lock": need, "when": when,
-                "text": said.strip()[:160], "effects": effects}
+                "text": "" if texts == ("TEAMMATE",) or label.upper() in MENU else said.strip(), "effects": effects}
 
     talks = []
     for b in get(0, 12):
@@ -285,7 +286,7 @@ def _speaker(g, base, texts, lines, desc):
         answers = [answer(n, r) for n in use for r in nodes.get(n, [])]
         line = next((s for s in (lines(texts, block + i) for i in range(count)) if s), "")
         if answers:
-            talks.append({"block": block, "line": line[:220], "days": b[9], "answers": answers})
+            talks.append({"block": block, "line": line, "days": b[9], "answers": answers})
     return talks
 
 

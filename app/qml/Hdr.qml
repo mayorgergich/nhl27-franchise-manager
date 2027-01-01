@@ -1,8 +1,8 @@
 import QtQuick
 import Nhl27
-// section header: wide, in the team accent (the game's "TOP HEADLINES" style). In FRANCHISE the title of Card.qml, `sub` = a smaller one
+// section header: wide, in the team accent (the game's "TOP HEADLINES" style). In FRANCHISE and BE A PRO the title of Card.qml, `sub` = a smaller one
 Text {
-    readonly property bool card: typeof win !== "undefined" && win.fr === true
+    readonly property bool card: typeof win !== "undefined" && (win.fr || win.bp) === true
     property bool sub: false
     height: 18; verticalAlignment: Text.AlignVCenter
     color: card ? "white" : App.header.accent

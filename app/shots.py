@@ -1810,7 +1810,7 @@ class ShotRunner(QObject):
             return [(".k", lambda: QTest.keyClick(w, k, Qt.KeyboardModifier.ControlModifier)), (".k", lambda: want(f"Ctrl+{k.name[-1]}", page(), target))]
 
         def check(label, target):                                                          # a tile of SIM CHECK opens the page that settles it
-            return [*key(Qt.Key.Key_7, "bsim"), (".s", lambda: click(label, ymin=200, ymax=330)), (".s", lambda: want("check " + label, page(), target))]
+            return [*key(Qt.Key.Key_8, "bsim"), (".s", lambda: click(label, ymin=200, ymax=330)), (".s", lambda: want("check " + label, page(), target))]
         from app import updates_page as UP
         up, opened, answers = self.updates, [], [{"state": "failed", "version": ""}, {"state": "current", "version": self.updates.version}, {"state": "newer", "version": "99.10.12"}]
 
@@ -1827,7 +1827,7 @@ class ShotRunner(QObject):
         return [("bapclicks-home", lambda: want("opens on HOME", page(), "bhome")), *update,
                 *link("SKILL POINTS", "bskill"), *link("LINE & GRADES", "bline"), *link("ALL RATINGS", "bpro"), *link("PLAN", "benergy"),
                 (".c", lambda: click(bp.home["next"][1]["label"], ymin=344)), (".c", lambda: want("a trait card", page(), "bskill")),
-                *key(Qt.Key.Key_6, "benergy"),
+                *key(Qt.Key.Key_7, "benergy"),
                 *[(".p", lambda: click("+", nth=2))] * 4,                                  # X-Factor training, four uses a week
                 (".p", lambda: want("X-Factor uses planned", [a["n"] for a in bp.energyPlan["alloc"]], [2, 4, 0, 0, 0, 0])),
                 *key(Qt.Key.Key_1, "bhome"),
@@ -1835,7 +1835,7 @@ class ShotRunner(QObject):
                                                 (bp.energyPlan["res"]["tp"], bp.energyPlan["res"]["xfp"]))),
                 *check("ENERGY", "benergy"), *check("TRAIT POINTS", "bskill"), *check("HEALTH", "benergy"), *check("COACH'S GOAL", "bcareer"),
                 ("bapclicks-career", lambda: want("the career's days", len(bp.career["points"]) >= 1 and not bp.reading, True)),
-                *key(Qt.Key.Key_8, "bcareer"), *key(Qt.Key.Key_1, "bhome"),
+                *key(Qt.Key.Key_9, "bcareer"), *key(Qt.Key.Key_1, "bhome"),
                 (".h", lambda: move(at("CLOSEST TO +1"))), (".r", lambda: click("REFRESH", ymax=60)), (".r", lambda: want("REFRESH keeps the page", page(), "bhome"))]
 
     def _edit_click_steps(self, nav):
