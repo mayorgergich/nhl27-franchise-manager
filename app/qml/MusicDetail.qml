@@ -67,9 +67,9 @@ Panel {
                       Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: vol.value + " %"; font.pixelSize: 17; color: "#C6CBD6" } } }
         Line { visible: d.kind === "list"; label: "SONGS"
                Chip { objectName: "toMine"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; fontSize: 15; text: (d.l.mine || "0") + "  ›"; onClicked: { Music.showSongs(d.l.key, true); win.go("msongs") } } }
-        Line { visible: !!d.l.songs; label: d.kind === "game" ? "GAME SONGS" : "IN PLACE OF"
+        Line { visible: !!d.l.songs; label: d.l.shows === "game" ? "GAME SONGS" : "IN PLACE OF"
                Chip { objectName: "toSongs"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; fontSize: 15
-                      text: (d.l.place || "") + (d.kind === "game" ? "" : " GAME " + (d.l.thing || "").toUpperCase() + (d.l.songs === 1 ? "" : "S")) + "  ›"
+                      text: (d.l.place || "") + (d.l.shows === "game" ? "" : " GAME " + (d.l.thing || "").toUpperCase() + (d.l.songs === 1 ? "" : "S")) + "  ›"
                       onClicked: { Music.showSongs(d.l.moment === "my-goal" || d.l.moment === "player-goal" ? "goal-home" : d.l.key, false); win.go("msongs") } } }
         Line { visible: (d.l.teams || []).length > 0; label: "TEAMS WITH THEIR OWN"
                Chip { objectName: "toTeams"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitW, 330); readonly property real implicitW: tt.implicitWidth + 36; height: 34; text: ""

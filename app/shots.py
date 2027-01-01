@@ -518,6 +518,7 @@ class ShotRunner(QObject):
         import shutil
         import struct
         from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtGui import QGuiApplication
         from PySide6.QtTest import QTest
         from app import presets_page
         from nhl27core import faceoff as FO
@@ -569,6 +570,10 @@ class ShotRunner(QObject):
             for c in text:
                 QTest.keyClick(w, c)
 
+        def lost(way, state, text):
+            mu._view = {**mu._view, "missing": ["FFmpeg"], "ffmpeg": {"way": way, "state": state, "text": text, "command": "sudo pacman -S ffmpeg", "page": ""}}
+            mu.changed.emit()
+
         def page(name):
             QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", name))
         file, folder = str(songs / "My goal song.wav"), str(songs)
@@ -593,13 +598,13 @@ class ShotRunner(QObject):
                 # TEAMS
                 (".ta", lambda: page("mteams")), *[(f".tb{n}", lambda: None) for n in range(4)], ("teams", lambda: want("first team", (mu.teamInfo["name"], len(mu.teamRows) > 50, line("goal-horn:anaheim", "source", "shows")), ("ANAHEIM", True, ("same", "game")))),
                 (".tc", lambda: click("findTeam")), (".td", lambda: keys("vancou")), ("teams-found", lambda: want("search", next(r["key"] for r in mu.teamRows if r["key"]), "vancouver")),
-                (".te", lambda: QTest.keyClick(w, Qt.Key.Key_Return)), (".te2", lambda: None), (".te3", lambda: want("ENTER takes it", mu.teamInfo["name"], "VANCOUVER")), (".te4", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
+                (".te", lambda: QTest.keyClick(w, Qt.Key.Key_Return)), (".te2", lambda: None), (".te3", lambda: want("ENTER takes it", mu.teamInfo["name"], "VANCOUVER")), (".te4", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".te5", lambda: None), ("teams-chosen", lambda: want("the team is in view", item("team-vancouver") is not None and 0 < item("team-vancouver").mapToItem(item("findTeam"), QPointF(0, 0)).y() < 770, True)),
                 (".tf", lambda: click("music-goal-home:vancouver")), (".tf2", lambda: want("as all teams", (mu._key(), line("goal-home:vancouver", "source", "shows", "what")), ("goal-home:vancouver", ("same", "list", "SONGS · 2 SONGS")))),
                 (".tg", lambda: mu.choose("song", file)), (".tg2", lambda: None), (".th", lambda: click("music-loss:vancouver")), (".th2", lambda: click("source-silent")), (".th3", lambda: None),
                 ("team-own", lambda: want("its own", (line("goal-home:vancouver", "source", "file"), line("loss:vancouver", "source"), line("goal-home", "source", "owns"), mu.teamInfo["sub"]), (("song", "My goal song.wav"), ("silent",), ("list", "VANCOUVER"), "NHL  ·  HOME ARENA  ·  2 OF 14 ARE ITS OWN"))),
                 (".ti", lambda: click("source-same")), (".ti2", lambda: None), (".ti3", lambda: want("back to all teams", line("loss:vancouver", "source"), ("same",))),
                 (".tj", lambda: click("musicMine")), (".tj2", lambda: None), (".tj3", lambda: want("my player in this arena", (line("loss:vancouver", "source"), line("loss", "source"), line("goal-home:vancouver", "source")), (("player",), ("game",), ("song",)))), (".tk", lambda: click("musicUndo")), (".tk2", lambda: None),
-                (".tl", lambda: click("league-NHL")), ("teams-closed", lambda: want("league closed", [r["own"] for r in mu.teamRows if r["league"] == "NHL"], [1])), (".tm", lambda: click("league-PWHL")), (".tm2", lambda: click("league-NHL")), ("teams-two-open", lambda: None),
+                (".tl0", lambda: item("teamList").setProperty("contentY", item("teamList").property("originY"))), (".tl", lambda: click("league-NHL")), ("teams-closed", lambda: want("league closed", [r["own"] for r in mu.teamRows if r["league"] == "NHL"], [1])), (".tm", lambda: click("league-PWHL")), (".tm2", lambda: click("league-NHL")), ("teams-two-open", lambda: None),
                 # PLAYERS
                 (".pa", lambda: page("mplayers")), ("players", lambda: want("my pro is there", (mu._key(), mu.menKeys), ("my-goal", []))),
                 (".pb", lambda: click("findMan")), (".pc", lambda: keys("petterss")), ("players-found", lambda: want("found without accents", any("Pettersson" in m["name"] for m in mu.menFound), True)),
@@ -621,7 +626,12 @@ class ShotRunner(QObject):
                 (".zb", lambda: QMetaObject.invokeMethod(w, "setMode", Q_ARG("QVariant", "music"))), (".zc", lambda: want("and back", w.property("page"), "soundtrack")),
                 ("starting-with-error", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())),
                 ("play-in-faceoff", lambda: (setattr(pr, "_start_error", ""), setattr(pr, "_state", "play"), pr.changed.emit())), ("offline-ask", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())),
-                (".zd", lambda: click("askCancel")), (".ze", lambda: want("question closed", pr._state, "")), (".zf", lambda: mu.link.ask("end"))]
+                (".zd", lambda: click("askCancel")), (".ze", lambda: want("question closed", pr._state, "")), (".zf0", lambda: setattr(mu, "_active", False)), *[(f".zf{k}", lambda: None) for k in (1, 2, 3)],
+                (".zg", lambda: lost("winget", "", "")), ("ffmpeg-install", lambda: want("FFmpeg button", (item("getFfmpeg").property("text"), mu.info["note"]), ("INSTALL FFMPEG", "FFMPEG IS MISSING"))),
+                (".zh", lambda: lost("winget", "running", "")), ("ffmpeg-running", lambda: want("it installs", (item("getFfmpeg").property("text"), item("getFfmpeg").property("enabled_"), mu.info["note"]), ("INSTALLING…", False, "INSTALLING FFMPEG"))),
+                (".zi", lambda: lost("winget", "failed", "FFmpeg could not be downloaded: is the Internet there?")), ("ffmpeg-failed", lambda: want("it says why not", item("getFfmpeg").property("text"), "TRY AGAIN")),
+                (".zj", lambda: (lost("copy", "", ""), click("getFfmpeg"))), ("ffmpeg-copy", lambda: want("Linux: the command is copied", (QGuiApplication.clipboard().text(), item("getFfmpeg").property("text"), mu.info["note"]), ("sudo pacman -S ffmpeg", "COPIED", "PASTE IN A TERMINAL: SUDO PACMAN -S FFMPEG"))),
+                (".zk", lambda: mu.link.ask("end"))]
 
     def _league_steps(self, nav):
         lb = getattr(self, "league", None)

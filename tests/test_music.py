@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -191,7 +192,7 @@ class Engine(unittest.TestCase):
         self.assertEqual([(r[1], r[4]) for r in rows], [("Win 1", True), ("Win 2", True)])
         ask("switch", places=[rows[0][0]], on=False)
         self.assertEqual(([r[4] for r in ask("songs", key="win:vancouver")["list"]], self.line("win")["off"], ask("page")["off"], len(ask("songs")["list"])), ([False, True], 1, 1, 4))
-        until(lambda: json.loads((self.folder / "config.json").read_text(encoding="utf-8")).get("off") == [rows[0][0]])
+        until(lambda: (self.folder / "config.json").exists() and json.loads((self.folder / "config.json").read_text(encoding="utf-8")).get("off") == [rows[0][0]])
         (self.d / "mine").mkdir()
         shutil.copy(self.d / "horn.wav", self.d / "mine/one.wav")
         shutil.copy(self.d / "horn.wav", self.d / "mine/two.wav")
@@ -258,6 +259,37 @@ class Engine(unittest.TestCase):
         p = Path(self.link.ask("patch", root=GAME)["path"])
         self.assertEqual(p.name, "nhl27-music.json")
         self.assertTrue(json.loads(p.read_text())["mods"][0]["memory"])
+
+
+class FFmpeg(unittest.TestCase):
+    """A computer without FFmpeg, and a stand-in for winget: nothing is downloaded or installed."""
+
+    def test_it_is_fetched_and_noticed(self):
+        sys.path.insert(0, str(ROOT / "music"))
+        import engine
+        ff = engine.ffmpeg
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, XDG_CONFIG_HOME=d, APPDATA=d), mock.patch.object(ff, "there", lambda: here), mock.patch.object(ff, "WINDOWS", True), \
+                mock.patch.object(ff, "winget", lambda: "winget"), mock.patch.object(ff.subprocess, "run", lambda c, **k: (asked.append(c), time.sleep(.3), mock.Mock(returncode=code, stderr=b""))[2]):
+            here, code, asked = False, -1978335224, []                                             # as Windows says 8A150008: no connection
+            e = engine.Engine(os.path.join(d, "music"), free_port())
+            e.tried.set()
+            self.assertEqual(e.do_page()["ffmpeg"], {})                                            # no files of one's own: nothing is missing
+            Path(d, "horn.wav").write_bytes(b"x")
+            e.do_set("win", source="song", path=os.path.join(d, "horn.wav"))
+            e.flush()
+            f = e.do_page()["ffmpeg"]
+            self.assertEqual((f["way"], f["state"], asked), ("winget", "", []))                    # nothing before the click
+            e.do_install()
+            self.assertEqual(e.do_page()["ffmpeg"]["state"], "running")
+            until(lambda: e.installer.state == "failed")
+            self.assertEqual((e.do_page()["ffmpeg"]["way"], "Internet" in e.do_page()["ffmpeg"]["text"]), ("winget", True))
+            code = 0
+            e.do_install()
+            here = True
+            until(lambda: e.installer.state == "done")
+            threading.Thread(target=e.look, daemon=True).start()
+            until(lambda: e.do_page()["ffmpeg"] == {})                                             # without a restart
+            self.assertEqual((asked[1][:5], e.m.missing), (["winget", "install", "--id", "Gyan.FFmpeg", "--exact"], []))
 
 
 class Listening(unittest.TestCase):

@@ -9,7 +9,7 @@ line back, {"ok": true, ...} or {"ok": false, "error": TEXT}. What can be done: 
 import argparse, json, os, random, secrets, shutil, socket, socketserver, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import game_patch, game_songs, music_manager, player
+import ffmpeg, game_patch, game_songs, music_manager, player
 from events import ARENA, GO_ON, GROUPS, LABELS, TRIGGERS, label, team_name
 from sources import AUDIO, FRAME, RATE, Deck, GameDeck, find_tracks, title_and_artist
 from speakers import Speakers
@@ -121,7 +121,7 @@ class Engine:
         self.lock, self.work, self.listen = threading.RLock(), threading.Event(), Listen()
         self.before = None                      # the settings before one of the two big buttons
         self.players, self.windows, self.seen, self.expected = [], 0, time.monotonic(), 0
-        self.counts, self.counted = {}, None
+        self.counts, self.counted, self.installer = {}, None, ffmpeg.Installer()
         self.token, self.server, self.ended, self.tried = secrets.token_hex(16), None, threading.Event(), threading.Event()
 
     # --- running
@@ -184,8 +184,10 @@ class Engine:
     def look(self):
         """The music players that are open. Asked beside everything else, because it can take a moment."""
         b = player.backend()
-        while b:
-            if self.windows:
+        while True:
+            if "FFmpeg" in self.m.missing and not self.m.error and self.installer.state != "running" and ffmpeg.there():
+                self.m.apply()                  # it is there now: the player's own files play
+            if b and self.windows:
                 try:
                     self.players = b.players()
                 except Exception:               # noqa: BLE001  a player that just closes must not end this
@@ -264,6 +266,8 @@ class Engine:
                 moment, _, t = k.partition(":")
                 if t and moment != "player-goal":
                     own[t] = own.get(t, 0) + 1
+            i = self.installer
+            out["ffmpeg"] = dict(way=i.way, state=i.state, text=i.text, command=ffmpeg.command() if i.way == "copy" else "", page=ffmpeg.PAGE) if "FFmpeg" in self.m.missing else {}
             return dict(out, team=self.lines(team) if team else [], men=[self.line(k) for k in self.events if k.startswith("player-goal:")], own=own, all=sum(bool(self.m.keys[s["id"]]) for s in self.m.songs), off=sum(s["places"][0] in self.off for s in self.m.songs if self.m.keys[s["id"]]))
 
     def do_teams(self):
@@ -412,7 +416,7 @@ class Engine:
         except OSError:
             got = None
         if not got:
-            raise Refused("FFmpeg is missing" if not music_manager.has_ffmpeg() else "This song cannot be played")
+            raise Refused("FFmpeg is missing" if not ffmpeg.there() else "This song cannot be played")
         self.listen.play(key, got[0], dict(title=title, artist=artist, seconds=seconds))
 
     def do_listen(self, key=""):
@@ -446,6 +450,11 @@ class Engine:
         game_patch.update(root, path, self.m.conf["port"])
         self.expected = time.monotonic() + STARTED
         return dict(path=path)
+
+    def do_install(self):
+        """Windows: FFmpeg by winget, after a click. do_page says how it goes."""
+        if self.installer.way == "winget":
+            self.installer.start()
 
     def do_here(self):
         return dict(pid=os.getpid())

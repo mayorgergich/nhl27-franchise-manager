@@ -7,7 +7,7 @@ Item {
     readonly property var i: Music.info || ({})
     readonly property var t: Music.teamInfo || ({})
     function focusSearch() { find.input.forceActiveFocus() }
-    function show() { for (var n = 0; n < Music.teamRows.length; n++) if (Music.teamRows[n].key === t.key) { list.positionViewAtIndex(n, ListView.Contain); return } }
+    function show() { for (var n = 0; n < Music.teamRows.length; n++) if (Music.teamRows[n].key === t.key) { list.at = Math.max((n + 1) * 36 - list.height, Math.min(n * 36, list.at)); list.back(); return } }
     Component.onCompleted: { Music.openPage("teams"); Music.findTeam(""); Qt.callLater(show) }
     Connections { target: Music; function onSelectedChanged() { Qt.callLater(tp.show) } }
     MusicNote {}
@@ -17,11 +17,13 @@ Item {
         Field { id: find; objectName: "findTeam"; x: 16; y: 16; width: parent.width - 32; hint: "FIND A TEAM"; onTyped: function(w) { Music.findTeam(w); if (w === "") Qt.callLater(tp.show) } onEntered: Music.firstTeam() }
         ListView {
             id: list
+            objectName: "teamList"
             x: 10; y: 68; width: parent.width - 20; height: parent.height - 78; clip: true; boundsBehavior: Flickable.StopAtBounds
             property real at: 0
             model: Music.teamRows
-            onContentYChanged: if (moving || flicking) at = contentY
-            onModelChanged: { var y = at; Qt.callLater(function() { list.contentY = Math.max(0, Math.min(y, list.contentHeight - list.height)) }) }
+            onContentYChanged: if (moving || flicking) at = contentY - originY
+            function back() { contentY = originY + Math.max(0, Math.min(at, count * 36 - height)) }      // a new model begins at the top
+            onModelChanged: Qt.callLater(back)
             delegate: Item {
                 id: r
                 required property var modelData
@@ -29,7 +31,7 @@ Item {
                 readonly property bool sel: !head && modelData.key === tp.t.key
                 objectName: head ? "league-" + modelData.league : "team-" + modelData.key
                 width: 310; height: 36
-                function act() { list.at = list.contentY; if (head) Music.toggleLeague(modelData.league); else Music.team(modelData.key) }
+                function act() { list.at = list.contentY - list.originY; if (head) Music.toggleLeague(modelData.league); else Music.team(modelData.key) }
                 activeFocusOnTab: true
                 Keys.onReturnPressed: act()
                 Keys.onSpacePressed: act()

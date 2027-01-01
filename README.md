@@ -171,10 +171,11 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
 - **START NHL 27** starts the game with your music and with the presets that are on. Changes you make while the game runs are heard at once.
 - You can close the app while you play: the music goes on, and ends with the game.
 - Settings of the Music Manager are taken over the first time. Close the Music Manager before you use this page; only one of them can play.
-- Own songs need FFmpeg. Windows: open PowerShell, type `winget install Gyan.FFmpeg`, press Enter and open the app again. Linux: install the
-  package `ffmpeg`.
-- Not here yet: choosing songs for one team or one player, and the list of the game's songs. What you have set for them in the Music Manager
-  is kept and still plays.
+- Own songs need FFmpeg, a free program by other people. When it is missing, a button at the top right gets it: on Windows **INSTALL FFMPEG** has
+  Windows' own installer (winget) fetch it; on Linux the button copies the command for your system.
+- **TEAMS:** other music in one team's arena, for every team of the game. What you don't set there plays as for all teams.
+- **PLAYERS:** a goal song for a single player, also for your own pro. It is heard in every arena.
+- **GAME SONGS:** every song of the game, and of your own folders: listen to it, or switch it off.
 
 ## Start
 

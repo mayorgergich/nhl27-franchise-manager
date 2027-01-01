@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import math
 import queue
+import sys
 import threading
 import unicodedata
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from nhl27core import faceoff as FO, gamepatch as GP, musiclink as ML
 
@@ -90,6 +92,7 @@ class MusicBoard(QObject):
         self._view, self._lines, self._groups = {}, {}, []
         self._error, self._problem = "", ""
         self._section, self._chosen = "soundtrack", {"soundtrack": "menu", "teams": "goal-home:", "players": "my-goal"}       # the page, and its line
+        self._copied = False                           # the command that installs FFmpeg
         self._new_man = ""                             # a player who was just added
         self._where: dict[str, str] = {}
         self._list, self._leagues, self._men, self._team = None, [], [], ""          # every team and player of the game
@@ -210,7 +213,8 @@ class MusicBoard(QObject):
             notes.append(f"Reading the game's songs: {v['reading']:.0%}")
         elif v.get("list_problem"):
             notes.append(v["list_problem"])
-        notes += [f"{x} is missing" for x in v.get("missing", [])]
+        get = self._ffmpeg()
+        notes += [get["about"] if x == "FFmpeg" and get else f"{x} is missing" for x in v.get("missing", [])]
         if self._error:
             notes.append(self._error)
         if now:
@@ -223,12 +227,37 @@ class MusicBoard(QObject):
         if chosen != "auto" and chosen not in names:
             names[chosen] = chosen.split(".")[0].capitalize()
         heard = v.get("heard_song") or {}
-        return {"heard": {"title": heard.get("title", "").upper(), "artist": heard.get("artist", "").upper(), "at": clock(int(heard.get("at", 0))), "long": length(heard.get("seconds", 0)),
+        return {"get": get, "heard": {"title": heard.get("title", "").upper(), "artist": heard.get("artist", "").upper(), "at": clock(int(heard.get("at", 0))), "long": length(heard.get("seconds", 0)),
                           "part": min(1, heard["at"] / heard["seconds"]) if heard.get("seconds") else 0} if heard else {},
                 "home": v.get("home", "").upper() if v.get("home_key") and v["home_key"] != self._team else "", "songs": v.get("songs", 0), "off": v.get("off", 0),
                 "ready": bool(v), "note": "  ·  ".join(notes).upper(), "title": title.upper(), "sub": sub.upper(), "connected": bool(v.get("connected")), "mine": bool(now and now["own"]),
                 "undo": bool(v.get("undo")), "listening": v.get("listening", ""), "used": bool(v.get("used")), "can": bool(v) and not v.get("error"),
                 "players": ["AUTOMATIC", *(n.upper() for n in names.values())], "player": "AUTOMATIC" if chosen == "auto" else names[chosen].upper(), "plays": [p[0] for p in PLAYS]}
+
+    def _ffmpeg(self):
+        """The button beside "FFmpeg is missing"."""
+        f = self._view.get("ffmpeg")
+        if not f:
+            return {}
+        way, busy, text = f["way"], f["state"] == "running", f["text"].replace("the Music Manager", "this app")
+        return {"button": "INSTALLING…" if busy else {"winget": "TRY AGAIN" if text else "INSTALL FFMPEG", "copy": "COPIED" if self._copied else "COPY THE INSTALL COMMAND"}.get(way, "OPEN THE FFMPEG PAGE"),
+                "can": not busy, "about": "Installing FFmpeg" if busy else text or (f"Paste in a terminal: {f['command']}" if self._copied and way == "copy" else "FFmpeg is missing"),
+                "tip": {"winget": "Windows' own installer (winget) downloads FFmpeg, free software by other people. A click accepts its licence (GPL 3) and the terms of winget.",
+                        "copy": "Paste it in a terminal: " + f["command"]}.get(way, "Put ffmpeg.exe next to NHL 27 Manager.exe" if sys.platform == "win32" else "Install the package ffmpeg of your system")}
+
+    @Slot()
+    def getFfmpeg(self):
+        f = self._view.get("ffmpeg")
+        if not f:
+            return
+        if f["way"] == "winget":
+            self._do("install")
+        elif f["way"] == "copy":
+            QGuiApplication.clipboard().setText(f["command"])
+            self._copied = True
+            self.changed.emit()
+        else:
+            QDesktopServices.openUrl(QUrl(f["page"]))
 
     info = Property("QVariantMap", _info, notify=changed)
     lines = Property("QVariantMap", lambda self: self._lines, notify=linesChanged)
