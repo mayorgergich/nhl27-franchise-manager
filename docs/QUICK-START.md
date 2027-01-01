@@ -38,8 +38,9 @@ from then on.
 | Edited franchise, pro or roster | In Faceoff, as always. Save your edits while the game is closed |
 | Your own music | **START NHL 27** in **Music** |
 | A gameplay preset | Switch it on under **Mods**, then **START NHL 27** |
+| Your own scorebug or headshots | **START NHL 27** in **Mods**. On Windows first choose the second game folder in Faceoff ([how](SCOREBUG.md#windows-choose-the-second-folder-in-faceoff)) |
 | Music **and** a preset | The same button, in **Music** or **Mods**: it starts with both |
-| **Online play** | In **Faceoff** itself, not with this button. No own music, no presets |
+| **Online play** | In **Faceoff** itself, not with this button. No own music, presets, scorebugs or headshots |
 
 On Windows the button opens Faceoff: press **Play NHL 27** there, and keep the app open until the game runs. On Linux the game starts at once.
 
@@ -53,7 +54,15 @@ A new roster is not used by itself: choose it in the game under **Customize > Ac
 
 The jerseys are at the end of the team's list and are called **ALTERNATE**. For offline play only.
 
-## 6. Is it working?
+## 6. Your own scorebug
+
+1. Close the game. Open **Mods**, then **Scorebug**, and click **NEW**.
+2. Choose a logo, colours and texts, then click **USE**.
+3. Click **START NHL 27**.
+
+Every setting is explained in the [scorebug guide](SCOREBUG.md). Photos for your players: [headshots](HEADSHOTS.md).
+
+## 7. Is it working?
 
 - **Music:** the dot at the top right turns green when the game is connected.
 - **Presets:** the Mods page shows what Faceoff loaded.

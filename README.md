@@ -9,10 +9,10 @@ name next to NHL27 at the top left to switch:
 - [**Franchise**](#franchise-mode): see what the game keeps from you, and change your franchise.
 - [**Be a Pro**](#be-a-pro): see where your career stands, and edit your pro.
 - [**Rosters**](#roster-editor): edit rosters for the game and for new franchises.
-- [**Mods**](#mods): change how the game plays, and unlock jerseys the game leaves out of its menus.
+- [**Mods**](#mods): change how the game plays, make your own scorebug, and unlock jerseys the game leaves out of its menus.
 - [**Music**](#music): your own music, horns and goal songs in the game.
 
-**New here?** The [quick start](docs/QUICK-START.md) shows the first steps.
+**New here?** The [quick start](docs/QUICK-START.md) shows the first steps. There are also guides for [scorebugs](docs/SCOREBUG.md) and [headshots](docs/HEADSHOTS.md).
 
 **Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
 
@@ -93,6 +93,7 @@ Start from the default roster of your own copy of the game or from a custom rost
 - **Moves:** put a player on any club in the NHL, AHL, ECHL, PWHL, junior or Europe, or swap two players. A
   spare takes the free place in the old club's lines.
 - **New players:** copy a similar player, then choose the name, the club and whether to keep the X-Factors.
+- **Headshots:** give any player your own photo. The app cuts out a plain background and places it like the game's portraits. [How it works](docs/HEADSHOTS.md)
 - **All fields:** every value the roster holds for a player, with a search. Most of them can be changed.
 - **Spreadsheet (CSV):** export every field of every player, or of one league, and open the files in Excel, LibreOffice or
   Google Sheets. Skaters and goalies get a file each, sorted by league and team or by name, and a third file says what every
@@ -111,6 +112,7 @@ Start from the default roster of your own copy of the game or from a custom rost
 | | |
 |---|---|
 | ![Organisation: a club, its farm team and the players it holds the rights to](docs/roster-organisation.jpg) | ![Save: the list of edits, the name of the new roster and the spreadsheet buttons](docs/roster-save.jpg) |
+| ![Headshot: a photo with its background cut out, placed on a player](docs/roster-headshot.jpg) | |
 
 <!-- /pictures -->
 
@@ -130,6 +132,7 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 | | |
 |---|---|
 | ![Presets: two gameplay presets with their switches, and the start of the game](docs/mods-presets.jpg) | ![Tuning: the puck settings of BASICS with their sliders, and a new preset with three changed values](docs/mods-tuning.jpg) |
+| ![Scorebug: an own one with a logo, colours and two texts](docs/mods-scorebug.jpg) | ![Scorebug on one line, with a gold score](docs/scorebug-line.jpg) |
 
 <!-- /pictures -->
 
@@ -147,6 +150,10 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
   - Your other rosters and your franchises are not changed. To undo it, take the jerseys out on the same page, or choose another roster.
   - The game calls an unlocked jersey **ALTERNATE**. Helmet and gloves keep the team's own colours.
   - 26 of the 531 hidden jerseys can't be unlocked: the game's menus have no way to point to them.
+- **Jersey order:** **MENU ORDER** on the same page sorts a team's jersey menu. The first two are the home and away jerseys.
+- **Scorebug:** build your own from a logo, colours and texts, on two rows or one line, or import a finished picture (PNG), a `.swf`
+  or a `.nhl27mod`. It goes into a second game folder beside your game. [The guide](docs/SCOREBUG.md) shows every step.
+- **Files:** look at the pictures, sounds, videos and tables of your own copy of the game, and save them as PNG, sound, video or CSV files.
 - **Import tuned game:** if you tuned a copy of the game with another tool, the app compares its `eboot.bin` with yours and makes a
   preset of the differences.
 - **Start:** on Windows **START NHL 27** opens Faceoff; press **PLAY** there and keep this app open until the game runs. On Linux the game starts

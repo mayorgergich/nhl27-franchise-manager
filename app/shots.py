@@ -543,6 +543,32 @@ class ShotRunner(QObject):
             ("scorebug-removed", lambda: want("removed", (len(sb.info["rows"]), state()[3]), (1, "REMOVED"))),
         ]
 
+    def _guide_steps(self, nav):
+        """The pictures of docs/SCOREBUG.md and docs/HEADSHOTS.md. NHL27FM_TEST_LOGO, NHL27FM_TEST_PHOTO: made-up ones, these pictures are public."""
+        import os
+        from nhl27core import emulator
+        emulator.find_emulators = lambda *a: []
+        sb, rm, h, idle = self.scorebug, self.rosters, self.heads, [(".gw", lambda: None)]
+
+        def page(name):
+            self.win.setProperty("page", name)
+
+        def sets(**kw):
+            for k, v in kw.items():
+                sb.set(k, v)
+        if self.script == "guidebug":
+            return [(".ga", lambda: page("scorebug")), *idle, (".gb", lambda: sb.new()), *idle,
+                    (".gc", lambda: (sets(name="FRIDAY NIGHT", clubs=False, left="FRIDAY NIGHT HOCKEY", right="GAME 1", strip="#14305C", box="#0E0F12"), page("presets"))), (".gc2", lambda: page("scorebug")),
+                    ("guide-start", lambda: None), (".gd", lambda: sb.logo(os.environ["NHL27FM_TEST_LOGO"])), ("guide-rows", lambda: None),
+                    (".ge", lambda: sets(strip="#F2B705", box="#0E1E3C", solid=85, corner=14, team="fade")), ("guide-look", lambda: None),
+                    (".gf", lambda: sb.new()), *idle, (".gg", lambda: (sets(name="ONE LINE", layout="line", strip="#B9BEC6", box="#0E0F12", solid=100, corner=5, team="full", score="gold", frame=False), page("presets"))), (".gg2", lambda: page("scorebug")),
+                    ("guide-line", lambda: None), (".gh", lambda: sb.use()), *idle, *idle, ("guide-used", lambda: None)]
+        return [(".ga", lambda: (rm.refresh(), rm.openRoster("base"), nav("rplayers"))), *idle,
+                (".gb", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Sam"), rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))), (".gc", lambda: rm.addNew()),
+                (".gd", lambda: rm.setName("My players")), (".gd2", lambda: rm.save()), *idle, *idle, (".ge", lambda: (rm.setTab("ratings"), rm.setSearch("skaterson"), rm.selectName("Sam Skaterson"))), ("guide-card", lambda: None),
+                (".gf", lambda: h.open(rm._sel)), (".gg", lambda: h.choose(os.environ["NHL27FM_TEST_PHOTO"])), *idle, ("guide-head", lambda: None), (".gh", lambda: h.close()), ("guide-card-after", lambda: None),
+                (".gi", lambda: nav("rsave")), (".gj", lambda: rm.save()), *idle, *idle, ("guide-saved", lambda: None)]
+
     def _head_steps(self, nav):
         """A headshot with a real mouse: the photo NHL27FM_TEST_PHOTO for a player of a custom roster, saved, and into the second folder, there also beside a scorebug."""
         import os
@@ -1299,7 +1325,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "heads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1322,6 +1348,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._head_steps(nav)) if script == "heads" else \
+            (lambda: self._guide_steps(nav)) if script in ("guidebug", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
             (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug") else \
@@ -2176,8 +2203,8 @@ class ShotRunner(QObject):
     def maybe_start(self):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
-            (self.script in ("rosters", "rosterclicks", "heads") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug") and self.win.property("mode") == "mods") or \
+            (self.script in ("rosters", "rosterclicks", "heads", "guideheads") and self.win.property("mode") == "rosters") or \
+            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "guidebug") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -2194,7 +2221,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
-                (self.script == "files" and self.files._busy) or (self.script == "heads" and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

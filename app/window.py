@@ -47,8 +47,8 @@ from app.viewmode import ViewMode
 
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
-ROSTER_SCRIPTS = ("rosters", "rosterclicks", "heads")   # the same for the Rosters pages
-MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug")   # and for the MODS pages
+ROSTER_SCRIPTS = ("rosters", "rosterclicks", "heads", "guideheads")   # the same for the Rosters pages
+MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "guidebug")   # and for the MODS pages
 MUSIC_SCRIPTS = ("music",)                     # and for MUSIC
 
 

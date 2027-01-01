@@ -1,0 +1,73 @@
+# Scorebugs: make your own
+
+The scorebug is the score clock in the corner during a match. On **Mods > Scorebug** you build your own, bring in a finished picture, or use one made with another tool.
+
+![The Scorebug page: your scorebugs on the left, the picked one with its preview and settings on the right](mods-scorebug.jpg)
+
+## In five steps
+
+1. Close the game. Open **Mods**, then **SCOREBUG**, and click **NEW**.
+2. Click **CHOOSE A PICTURE** next to LOGO and pick your logo (PNG, JPG or SVG).
+3. Choose the colours and type your texts. The preview shows every change at once.
+4. Click **USE**. The app makes a second game folder with your scorebug in it. Your installed game is not changed.
+5. Click **START NHL 27**. On **Windows**, do [this](#windows-choose-the-second-folder-in-faceoff) once first.
+
+The scorebug shows when the game is started from NHL 27 Manager. It works in every offline match, with every roster and franchise.
+
+## What you can set
+
+| Setting | What it does |
+|---|---|
+| **NAME** | The name in the list, and of the folder it is kept in |
+| **TWO ROWS / ONE LINE** | The clubs one above the other, or everything side by side on a bar |
+| **LOGO** | Your picture. **CUT OUT BACKGROUND** takes a plain backdrop away; switch it off when it takes too much |
+| **BOX** (one line) | A box behind the logo. Without it the logo is larger |
+| **STRIP** (two rows) | The bar on top: on or off, a colour, or your own as a code such as `#14305C` |
+| **STRIP TEXT** (two rows) | One text on the left, one on the right |
+| **BAR** (one line) | The colour of the bar behind everything |
+| **BOXES** | The colour behind the score, shots and time. **SOLID**, **TINTED** and **GLASS** set how much of the ice shows through |
+| **CORNERS** | **SQUARE**, **SMALL** or **ROUND** |
+| **CLUB ROWS** | The clubs' colours over the **FULL** row, as a **FADE**, or as a narrow **BAR** |
+| **LOGOS** | The clubs' logos in their rows |
+| **GOLD SCORE** | The score in gold instead of white |
+
+The clubs, their colours, the score, the shots and the time come from the match. TOR and MTL in the preview are only an example.
+
+| Two rows, round corners, tinted boxes, fading club colours | Everything on one line, gold score |
+|---|---|
+| ![A scorebug with a yellow strip and round corners](scorebug-look.jpg) | ![A scorebug on one silver bar, in use](scorebug-line.jpg) |
+
+## Draw it in another program
+
+1. Make a scorebug in the app and click **SAVE AS PNG**. You get a picture of 1200 x 272 pixels. **SHOW THE PNG** opens its folder.
+2. Change it in GIMP, Photoshop or any program that keeps transparency. Leave the see-through parts see-through: the game writes the clubs, score, shots and time there.
+3. Click **IMPORT** and choose the picture. It must be 600 x 136 or 1200 x 272, a PNG with transparent parts.
+
+## Bring in a scorebug from another tool
+
+**IMPORT** also takes a `.swf` score clock or a `.nhl27mod` pack. The app checks it first and takes only the score clock out of a pack.
+
+## Change it, or go back
+
+- Changed one that is in use? Click **USE THE CHANGES**.
+- **The game's own scorebug:** pick **NHL 27** at the top of the list and click **USE**.
+- **After a game update** the page says **THE GAME WAS UPDATED: MAKE IT AGAIN**. Click **MAKE AGAIN**.
+- **NEW** starts as a copy of the scorebug you have picked. **REMOVE** is for the ones not in use.
+
+## Windows: choose the second folder in Faceoff
+
+Faceoff has to start the second folder instead of the installed game. After **USE**, the page shows **CHOOSE THIS GAME IN FACEOFF** with the folder. Choose that folder as your NHL 27 game in Faceoff. The line goes away when it is set. To go back to the normal game, choose the old folder there again.
+
+On Linux the app does this by itself.
+
+## Good to know
+
+- For offline play only.
+- The second folder is called **NHL 27 Manager game** and stands beside your game folder. Most of it is links to your game; only the files that change are real copies, which takes 1 to 3 GB. **GAME FOLDER** opens it.
+- It also holds the [headshots](HEADSHOTS.md), so both work together.
+- Your scorebugs are kept in folders of their own, `custom/scorebugs/<name>`.
+- Overtime with three against three uses the same pictures, so the scorebug there can look different.
+- Played with on Linux: two rows and one line, with goals and the last minute of a period, and penalties on two rows. A penalty on one line has not been seen in a match yet, and the page has not been tried on a Windows PC.
+- Only use logos you have the right to use when you share pictures of your scorebug.
+
+The logo in the pictures is made up.
