@@ -18,7 +18,7 @@ Rectangle {
     Panel {
         x: 410; y: 170 + win.extra / 2; width: 1100; height: 700; color: "#F2141216"; border.color: "#40FFFFFF"
         MouseArea { anchors.fill: parent }
-        Text { x: 40; y: 30; width: 1020; elide: Text.ElideRight; color: "white"; font.family: "Archivo W125"; font.weight: Font.Black; font.pixelSize: 34; text: "PICTURE · " + (hd.i.name || "") }
+        Text { x: 40; y: 30; width: 1020; elide: Text.ElideRight; color: "white"; font.family: "Barlow Condensed"; font.weight: Font.Black; font.pixelSize: 40; text: "HEADSHOT  ·  " + (hd.i.name || "") }
         Rectangle {
             id: stage; objectName: "headStage"
             x: 40; y: 96; width: 768; height: 510; radius: 4; clip: true; color: App.header.primary || "#7A1024"; border.color: "#30FFFFFF"

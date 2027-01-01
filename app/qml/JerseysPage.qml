@@ -58,6 +58,6 @@ Item {
         JerseyGrid { id: grid; objectName: "jerseyGrid"; x: 8; y: 8; width: 960; height: mid.bodyHeight - 10; across: 6; model: Jerseys.rows; unlocked: Unlock.info.unlocked || ({}); picked: jp.s.id || ""; onPick: function(id) { Jerseys.pick(id) } }
     }
     JerseyCard { x: 1440; y: jp.y0; width: 470; height: jp.ht - un.height - 10; d: jp.s; unlocked: Unlock.info.unlocked || ({}) }
-    JerseyUnlock { id: un; x: 1440; y: jp.y0 + jp.ht - height; width: 470; height: Math.max(380, jp.ht - 660) }
+    JerseyUnlock { id: un; x: 1440; y: jp.y0 + jp.ht - height; width: 470; height: sorting ? jp.ht - 380 : Math.max(380, jp.ht - 660) }
     Timer { running: true; interval: 200; onTriggered: Unlock.refresh() }                                         // the page first
 }

@@ -48,7 +48,8 @@ class JerseysBoard(QObject):
             return self._kept
         found = self._found()
         places = {""} | {lg["key"] for lg, _ in found} | {c["key"] for _, clubs in found for c, _ in clubs}
-        at = self._at if self._at in places else ""
+        names = {c["key"]: c["name"] for lg in JE.every() for c in (lg, *lg["clubs"])}
+        at = self._at if self._at in places or (self._at in names and not self._text.strip()) else ""     # a team without hidden ones stays picked
         tree, rows = [], []
 
         def line(kind, key, name, jerseys):
@@ -63,11 +64,10 @@ class JerseysBoard(QObject):
                 if at in ("", league["key"], club["key"]):
                     rows += [{**j, "pic": MD.jersey_url(j["key"]), "sub": "" if at == club["key"] else club["name"],
                               "club": club["name"], "league": league["name"]} for j in js]
-        every = [j for lg in JE.every() for c in lg["clubs"] for j in c["jerseys"]]
+        every = [j for lg in JE.every() for c in lg["clubs"] if at in ("", lg["key"], c["key"]) for j in c["jerseys"]]
         counts = {"all": len(every), "hidden": sum(j["hidden"] for j in every)}
         counts["menu"] = counts["all"] - counts["hidden"]
-        title = next(t["name"] for t in tree if t["on"]) if any(t["on"] for t in tree) else next(
-            (c["name"] for lg, clubs in found for c, _ in clubs if c["key"] == at), "")
+        title = names.get(at, "ALL LEAGUES")
         self._kept = {"tree": tree, "rows": rows, "title": title, "query": self._text, "shown": f"{len(rows):,}",
                       "tabs": [{"key": k, "label": f"{n}  ·  {counts[k]:,}", "on": k == self._show} for k, n in SHOWS]}
         return self._kept

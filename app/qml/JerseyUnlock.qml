@@ -25,14 +25,15 @@ Card {
             id: ol1
             required property var modelData
             required property int index
-            width: ol.width; height: 36
+            width: ol.width; height: 52
             Rectangle { anchors.fill: parent; anchors.bottomMargin: 2; radius: 3; color: "#171B24" }
-            Txt { id: on1; x: 12; width: parent.width - 168; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: ol1.modelData.name; font.pixelSize: 16 }
+            JerseyPicture { x: 8; y: 2; width: 46; height: 46; source: ol1.modelData.pic; pixels: 128 }
+            Txt { id: on1; x: 64; width: parent.width - 64 - 156; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: ol1.modelData.name; font.pixelSize: 16 }
             Txt { anchors.right: parent.right; anchors.rightMargin: 84; anchors.verticalCenter: parent.verticalCenter; text: ol1.modelData.mark; font.pixelSize: 14; font.weight: Font.DemiBold; color: "#3DDC5A" }
             Hint { anchors.fill: parent; tip: on1.truncated ? on1.text : "" }
             Repeater {
                 model: [["▲", -1, ol1.modelData.first], ["▼", 1, ol1.modelData.last]]
-                Txt { required property var modelData; required property int index; x: ol1.width - 76 + index * 38; width: 36; height: 34; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                Txt { required property var modelData; required property int index; x: ol1.width - 76 + index * 38; width: 36; height: 50; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                       text: modelData[0]; font.pixelSize: 15; color: modelData[2] ? "#394153" : oma.containsMouse ? "white" : "#C6CBD6"
                       MouseArea { id: oma; anchors.fill: parent; hoverEnabled: true; enabled: !parent.modelData[2]; cursorShape: Qt.PointingHandCursor; onClicked: Unlock.place(ol1.modelData.key, ol1.index + parent.modelData[1]) } }
             }

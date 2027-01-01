@@ -10,6 +10,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nhl27core import jerseys as JE
 from nhl27core import jerseyunlock as JU
+from nhl27core import media as MD
 from nhl27core import rosters as RS
 from nhl27core import rostertables as RT
 from nhl27core import store
@@ -33,7 +34,7 @@ class JerseyUnlock(QObject):
         self._add: list[tuple[int, str]] = []
         self._out: list[tuple[int, str]] = []
         self._order: dict[int, list[str]] = {}               # team: its menu in the new order
-        self._view, self._menu_team, self._menus = "unlock", -1, {}      # _menus: as the roster has them
+        self._view, self._menu_team, self._menus = "unlock", ("", -1), {}      # _menus: as the roster has them
         self._team = -1                                      # the team the player chose last
         self._picked = ("", -1)                              # jersey, and the team chosen for it
         self._msg, self._ok, self._saving, self._blocked = "", True, False, None
@@ -141,8 +142,8 @@ class JerseyUnlock(QObject):
         return out
 
     def _order_team(self) -> int:
-        if self._menu_team in self._teams():
-            return self._menu_team
+        if self._menu_team[1] in self._teams() and self._menu_team[0] == self.jerseys.jersey.get("club"):
+            return self._menu_team[1]                        # chosen here; the list on the left with another team takes over again
         address = self.jerseys.jersey.get("key", "")
         own = self._owners.get(int(address.split("_")[1])) if JU.ADDRESS.fullmatch(address or "") else None
         return own if own in self._teams() else next(iter(self._teams()), -1)
@@ -154,7 +155,7 @@ class JerseyUnlock(QObject):
         if not getattr(self, "_all", None):
             self._all = {j["key"]: j["name"] for lg in JE.every() for c in lg["clubs"] for j in c["jerseys"]}
         m = self._menu(team)
-        return {"order": [{"key": a, "name": self._all.get(a, a), "mark": ("HOME", "AWAY")[i] if i < 2 else "", "first": i == 0, "last": i == len(m) - 1} for i, a in enumerate(m)],
+        return {"order": [{"key": a, "name": self._all.get(a, a), "pic": MD.jersey_url(a), "mark": ("HOME", "AWAY")[i] if i < 2 else "", "first": i == 0, "last": i == len(m) - 1} for i, a in enumerate(m)],
                 "orderTeam": self._teams()[team], "orderCan": self._can_order(team)}
 
     @Slot(str)
@@ -164,7 +165,9 @@ class JerseyUnlock(QObject):
 
     @Slot(str)
     def setOrderTeam(self, label):
-        self._menu_team = next((r for r, name in self._teams().items() if name == label), self._menu_team)
+        row = next((r for r, name in self._teams().items() if name == label), None)
+        if row is not None:
+            self._menu_team = (self.jerseys.jersey.get("club"), row)
         self.changed.emit()
 
     @Slot(str, int)

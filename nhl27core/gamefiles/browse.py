@@ -20,6 +20,11 @@ ATRAC9, OPUS, OPUS_SINGLE = 13, 14, 15
 MAIN = "nhl_game.db"
 
 
+def natural(item) -> list:
+    """Sorts t2 before t10."""
+    return [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"([0-9]+)", item[0]) if x]
+
+
 class Browser:
     def __init__(self, root):
         self.files = GameFiles(root)
@@ -50,7 +55,7 @@ class Browser:
                 for name, locs in self.files.bundles(superbundle, start):
                     if len(locs) == pictures.PARTS:
                         out[SUFFIX.sub("", name[len(start):])] = tuple(locs[-2:])
-            self._pictures = dict(sorted(out.items()))
+            self._pictures = dict(sorted(out.items(), key=natural))
         return self._pictures
 
     def picture(self, name) -> tuple[int, int, bytes] | None:
@@ -69,7 +74,7 @@ class Browser:
                         found = self._parts(self._get(locs[i]))
                         if found:                            # the small ones are subtitles
                             out[name.split("/movie/", 1)[1]] = max(found, key=lambda g: self.files._chunks[g][1][4])
-            self._videos = dict(sorted(out.items()))
+            self._videos = dict(sorted(out.items(), key=natural))
         return self._videos
 
     def video(self, name) -> tuple[str, bytes]:
@@ -100,7 +105,7 @@ class Browser:
             for name, loc in out.items():
                 if name.endswith("_wave") or name.startswith("speech/") and self._parts(self._get(loc)):
                     keep[name] = loc
-            self._sounds = dict(sorted(keep.items()))
+            self._sounds = dict(sorted(keep.items(), key=natural))
         return self._sounds
 
     def takes(self, name) -> list[dict]:

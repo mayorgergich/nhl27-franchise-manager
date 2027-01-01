@@ -443,5 +443,5 @@ Item {
             }
         }
     }
-    HeadshotDialog { anchors.fill: parent }
+    HeadshotDialog { anchors.fill: parent; anchors.leftMargin: 31; anchors.rightMargin: -31 }        // over the whole window: the page itself stands 31 to the left
 }
