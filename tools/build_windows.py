@@ -181,7 +181,7 @@ def main():
         shutil.copytree(ROOT / d, out / d, ignore=skip)
     shutil.copy(ROOT / "LICENSE", out / "LICENSE")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")                      # its pictures are only on the project's page
-    (out / "README.md").write_text(re.sub(r"<!-- pictures -->.*?<!-- /pictures -->\n\n", "", readme, flags=re.S), encoding="utf-8")
+    (out / "README.md").write_text(re.sub(r"<!-- pictures -->.*?<!-- /pictures -->\n\n", "", readme, flags=re.S).replace("](docs/", "](https://github.com/mayorgergich/nhl27-franchise-manager/blob/main/docs/"), encoding="utf-8")
     launcher(out / f"{NAME}.exe", version)
     target = DIST / f"NHL27-Manager-{version}-windows.zip"
     target.unlink(missing_ok=True)
