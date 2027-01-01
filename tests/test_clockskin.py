@@ -114,19 +114,48 @@ class Clock(unittest.TestCase):
                     self.assertIn(end + int.from_bytes(c.b[at + 1:at + 4], "little", signed=True), {s[0] for s in steps})
         self.assertRaises(S.ScorebugError, C.skin, self.swf, places={"_nobody": (0, 0)})
 
+    def test_wide(self):
+        """A bar over the whole screen: other pictures, as wide as the screen, and the clock stays beside a faceoff's panel."""
+        new = C.skin(self.swf, front=True, back=True, at=(0, -50), wide=True, aside=False, beside=(-9, 20, 49))
+        self.assertIsNotNone(S.fit(new, len(self.swf)))
+        code = {c.name: c for c in self.codes(new)}
+        said = {c.words[s[3]] for c in [code["ScoreclockWdgtData"]] for s in c.steps("") if s[2] == 0x2C}
+        self.assertLessEqual({C.WIDE_FRONT[1].encode(), C.WIDE_BACK[1].encode()}, said)
+        own = {c.name: c for c in self.codes(self.swf)}["ScoreclockWdgt"]
+        clock = code["ScoreclockWdgt"]
+        self.assertEqual(len(clock.steps("_animInFaceoff")), len(own.steps("_animInFaceoff")))
+        self.assertEqual(sum(s[2] == 0x25 and s[3] == 1920 for s in clock.steps("_configUI")), 2)
+
+    def test_dark(self):
+        """Dark texts for light boxes: on the clock, not on the card of a goal; the jump past them ends right behind the last one."""
+        new = C.skin(self.swf, front=True, back=True, wide=True, beside=(-9, 20, 49), dark=0x14161B, apart=((24, 8), (90, 4)))
+        self.assertIsNotNone(S.fit(new, len(self.swf)))
+        code = {c.name: c for c in self.codes(new)}
+        for name, parts in (("ScoreclockTimeSubwdgt", 1 + len(C.TIMER + C.COLONS)), ("ScoreclockStatsSubwdgt", 3)):
+            c = code[name]
+            steps = c.steps("setData")
+            self.assertEqual(sum(s[2] == 0x2C and c.words[s[3]] == b"color" for s in steps), parts)
+            jumps = [end + int.from_bytes(c.b[at + 1:at + 4], "little", signed=True) for at, end, op, _ in steps if 0x0C <= op <= 0x1A]
+            self.assertLessEqual(set(jumps), {s[0] for s in steps})
+            last = max(i for i, s in enumerate(steps) if s[2] == 0x2C and c.words[s[3]] == b"color")
+            behind = next(s[1] for s in steps[last:] if s[2] == 0x29)                     # the last one's result dropped
+            self.assertEqual(behind in jumps, name == "ScoreclockTimeSubwdgt")
+
     def test_refused(self):
         for styles in ({"Team": {"nothing": {"x": 1}}}, {"Team": {"bgGlow": {"nothing": 1}}}, {"Nobody": {}}):
             self.assertRaises(S.ScorebugError, C.skin, self.swf, styles=styles)
 
     def test_pictures(self):
         with GameFiles(GAME) as g:
-            for name in (C.FRONT[0], C.BACK[0], C.LOGO, C.HEX, C.GLOW, C.SHADE, C.LINE):
+            for name in (C.FRONT[0], C.BACK[0], C.WIDE_FRONT[0], C.WIDE_BACK[0], C.LOGO, C.HEX, C.GLOW, C.SHADE, C.LINE):
                 locs = [x for n, x in g.bundles("ui", "ui/textures/" + name + "_")][-1]
                 w, h = P.size(P.decompress(g._range(locs[-2]), P.zstd()))
                 writes, want = P.plan(g, name, bytes(4 * w * h))
                 self.assertEqual(len(writes) - len({x[0] for x in want}), len(want), name)
                 if name in (C.FRONT[0], C.BACK[0]):
                     self.assertEqual((w, h), C.SIZE)
+                if name in (C.WIDE_FRONT[0], C.WIDE_BACK[0]):
+                    self.assertEqual((w, h), C.WIDE)
 
 
 if __name__ == "__main__":

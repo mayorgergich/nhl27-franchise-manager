@@ -72,8 +72,9 @@ def state(folder) -> dict | None:
 
 
 def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str, str] | None = None, language: str = "eng_us",
-         pictures: dict[str, bytes] | None = None) -> dict:
-    """The second game folder with the score clock `swf`, the texts {id: text} and the pictures {name: RGBA pixels} in it, in place of one made before. The game must not
+         pictures: dict[str, bytes] | None = None, place: tuple | None = None) -> dict:
+    """The second game folder with the score clock `swf`, the texts {id: text} and the pictures {name: RGBA pixels} in it, in place of one made before.
+    place: (where the score clock goes, where it fades), see `scorebug.move`; only with `swf`. The game must not
     be running from it."""
     root, folder = Path(root).resolve(), Path(os.path.abspath(folder))
     if folder == root or root in folder.parents or folder in root.parents:
@@ -89,6 +90,10 @@ def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str
             put, data = scorebug.plan(g, swf)
             writes += put
             want.append((scorebug.COLLECTOR, scorebug.NAME, data))
+            if place:
+                put, moved = scorebug.move(g, *place)
+                writes += put
+                want += [(scorebug.COLLECTOR, k, v) for k, v in moved.items()]
     if texts:
         with GameFiles(root) as g:
             put, file, data = words.plan(g, texts, language)

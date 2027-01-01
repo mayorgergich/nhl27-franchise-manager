@@ -510,7 +510,7 @@ class ShotRunner(QObject):
             return self._unlock_steps(click, want, keys, left)
         if self.script == "files":
             return self._files_steps(click, want, keys, left)
-        if self.script == "ownbug":
+        if self.script in ("ownbug", "placebug"):
             return self._own_scorebug_steps(click, want)
         if self.script == "scorebug":
             return self._scorebug_steps(click, want)
@@ -619,7 +619,9 @@ class ShotRunner(QObject):
                     ("guide-start", lambda: None), (".gd", lambda: sb.logo(os.environ["NHL27FM_TEST_LOGO"])), ("guide-rows", lambda: None),
                     (".ge", lambda: sets(strip="#F2B705", box="#0E1E3C", solid=85, corner=14, team="fade")), ("guide-look", lambda: None),
                     (".gf", lambda: sb.new()), *idle, (".gg", lambda: (sets(name="ONE LINE", layout="line", strip="#B9BEC6", box="#0E0F12", solid=100, corner=5, team="full", score="gold", frame=False), page("presets"))), (".gg2", lambda: page("scorebug")),
-                    ("guide-line", lambda: None), (".gh", lambda: sb.use()), *idle, *idle, ("guide-used", lambda: None)]
+                    ("guide-line", lambda: None), (".gh", lambda: sb.use()), *idle, *idle, ("guide-used", lambda: None),
+                    (".gi", lambda: sb.new()), *idle, (".gj", lambda: (sets(name="FULL BAR", clubs=False, strip="#14305C", place="full", shots=True, light=True, joined=True, left="FRIDAY NIGHT HOCKEY", right="GAME 1"), sb.logo(os.environ["NHL27FM_TEST_LOGO"]), page("presets"))), (".gj2", lambda: page("scorebug")),
+                    *idle, *idle, *idle, *idle, ("guide-bar", lambda: None)]
         return [(".ga", lambda: (rm.refresh(), rm.openRoster("base"), nav("rplayers"))), *idle,
                 (".gb", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Sam"), rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))), (".gc", lambda: rm.addNew()),
                 (".gd", lambda: rm.setName("My players")), (".gd2", lambda: rm.save()), *idle, *idle, (".ge", lambda: (rm.setTab("ratings"), rm.setSearch("skaterson"), rm.selectName("Sam Skaterson"))), ("guide-card", lambda: None),
@@ -704,11 +706,12 @@ class ShotRunner(QObject):
     def _own_scorebug_steps(self, click, want):
         """One made from NHL27FM_TEST_LOGO: every control with a real mouse, into the second folder, out as a PNG and in again."""
         import os
+        import re
         from pathlib import Path
         from PySide6.QtGui import QImage
         from PySide6.QtTest import QTest
         from nhl27core import emulator
-        from nhl27core.gamefiles import clockskin as C, gamefolder as GF, pictures as P
+        from nhl27core.gamefiles import clockskin as C, gamefolder as GF, pictures as P, scorebug as SB
         from nhl27core.gamefiles.archive import GameFiles, decompress, zstd
         emulator.find_emulators = lambda *a: []              # the owner may be playing: nothing of that game is touched here
         sb, w, was, idle = self.scorebug, self.win, [], [(".tw0", lambda: None)]
@@ -726,8 +729,36 @@ class ShotRunner(QObject):
                 locs = [x for _, x in g.bundles("ui", "ui/textures/" + C.FRONT[0] + "_")][-1]
                 return P.image(*(decompress(g._range(x), zstd()) for x in locs[-2:]))[2]
 
+        def spot():
+            with GameFiles(sb.root(), SB.COLLECTOR) as g:
+                return tuple(int(x) for x in re.search(rb'"x": (\d+)\.0,\s+"y": (\d+)\.0', g.read(SB.LAYOUT)[g.read(SB.LAYOUT).index(b"NewScoreClock"):]).groups())
+
         def saved():
             return Path(sb.info["saved"]) / "MY-SCOREBUG-TNT.png"
+        if self.script == "placebug":                        # where on the screen it lies: a walk of its own
+            return [
+                (".w", lambda: click("SCOREBUG")), (".wa", lambda: click("scorebugNew", name=True)), *idle, (".wb", lambda: sb.set("name", "MY SCOREBUG TNT")), (".wc", lambda: sb.logo(os.environ["NHL27FM_TEST_LOGO"])),
+                (".w1", lambda: click("scorebug-place-full", name=True)), (".w1b", lambda: click("scorebugLeft", name=True)), (".w1c", lambda: keys("hockey night")),
+                ("scorebug-full", lambda: want("a bar over the whole screen", ([design()[k] for k in ("place", "layout")], sb.info["stale"]), (["full", "line"], False))),
+                (".w2", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-full-used", lambda: want("it lies at the lower edge, in pictures of its own", (sb.info["stale"], spot(), C.WIDE_FRONT[0] in GF.state(sb.folder())["pictures"]), (False, (0, 1034), True))),
+                (".w3", lambda: click("scorebugPng", name=True)), (".w3b", lambda: want("saved as wide as the screen", QImage(str(saved())).width(), 2 * C.WIDE[0])), (".w3c", lambda: sb.importFile(str(saved()))), *idle,
+                ("scorebug-full-whole", lambda: want("a finished long bar", [design()[k] for k in ("whole", "place", "layout")], [True, "full", "line"])),
+                (".w4", lambda: (sb.set("place", "top"), want("stays long", design()["place"], "full"), sb.remove(), sb.pick("MY SCOREBUG TNT"))), *idle,
+                (".w5", lambda: click("scorebug-place-bottom", name=True)), (".w6", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-bottom-used", lambda: want("lower left", (spot(), design()["layout"]), ((290, 900), "line"))),
+                (".v6", lambda: click("scorebug-layout-rows", name=True)), (".v6b", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-bottom-rows", lambda: want("two rows there", (spot(), design()["layout"]), ((290, 930), "rows"))),
+                (".v6c", lambda: click("scorebug-place-top", name=True)), (".v6d", lambda: click("scorebugUse", name=True)), *idle, (".v7", lambda: want("and back", (spot(), design()["layout"], design()["place"]), ((40, 36), "rows", "top"))),
+                (".x1", lambda: click("scorebugEarly", name=True)), (".x1b", lambda: click("scorebugLight", name=True)), ("scorebug-time-first", lambda: want("the time first, a light box for the logo", [design()[k] for k in ("early", "light", "layout")], [True, True, "rows"])),
+                (".x2", lambda: click("scorebug-layout-line", name=True)), (".x3", lambda: click("scorebugShots", name=True)), (".x4", lambda: click("scorebugJoined", name=True)),
+                ("scorebug-shots", lambda: want("shots, the score in the club's colour", [design()[k] for k in ("shots", "joined", "early", "light")], [True] * 4)),
+                (".x5", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-shots-used", lambda: want("in the wide pictures, at its usual place", (spot(), C.WIDE_FRONT[0] in GF.state(sb.folder())["pictures"]), ((40, 36), True))),
+                (".y1", lambda: click("scorebugExport", name=True)), *idle, ("scorebug-export", lambda: want("one file for others", (sb.info["ok"], Path(sb.info["saved"], "MY SCOREBUG TNT.nhlmbug").is_file()), (True, True))),
+                (".y2", lambda: click("scorebugNew", name=True)), *idle, (".y2b", lambda: sb.set("name", "SECOND")), (".y3", lambda: click("scorebugExportAll", name=True)), *idle, (".y3b", lambda: was.append(Path(sb.info["msg"][7:]).name)),
+                (".y4", lambda: sb.importFile(str(next(f for f in Path(sb.info["saved"]).glob("*.nhlmbug") if f.name.upper() == was[-1])))), *idle, (".y4b", lambda: want("nothing twice", (sb.info["msg"], sb.info["owns"]), ("ALREADY HERE", 2))),
+                (".y5", lambda: sb.pick(next(r["key"] for r in sb.info["rows"] if r["name"] == "SECOND"))), (".y5b", lambda: click("scorebugRemove", name=True)), (".y5c", lambda: want("gone", sb.info["owns"], 1)),
+                (".y6", lambda: sb.importFile(str(next(f for f in Path(os.environ["NHL27FM_CSV_DIR"]).rglob("*.nhlmbug") if f.name.upper() == was[-1])))), *idle, ("scorebug-pack", lambda: want("only the missing one comes back", (sb.info["name"], sb.info["msg"], sb.info["owns"], bool(design()["picture"])), ("SECOND", "IMPORTED", 2, True))),
+                (".y7", lambda: click("scorebugRemove", name=True)),
+                (".wx", lambda: sb.pick("")), (".wy", lambda: click("scorebugUse", name=True)), *idle, (".wz", lambda: want("the game's own back", (sb.root(), GF.state(sb.folder())), (own, None))),
+            ]
         return [
             (".t0", lambda: click("SCOREBUG")), (".ta", lambda: click("scorebugNew", name=True)), *idle, ("scorebug-new", lambda: want("a new one", (sb.info["name"], design()["art"], bool(design()["picture"])), ("MY SCOREBUG", False, True))),
             (".tb", lambda: sb.logo(__file__)), (".tb2", lambda: want("no picture: refused", (sb.info["ok"], design()["art"]), (False, False))),
@@ -1387,7 +1418,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1414,7 +1445,7 @@ class ShotRunner(QObject):
             (lambda: self._guide_steps(nav)) if script in ("guidebug", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
-            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug") else \
+            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug", "placebug") else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -2278,7 +2309,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks", "heads", "guideheads") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "guidebug") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "guidebug") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -2295,7 +2326,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
-                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

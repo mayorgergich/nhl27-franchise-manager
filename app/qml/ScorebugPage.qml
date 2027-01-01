@@ -11,6 +11,7 @@ Item {
     readonly property bool own: d.name !== undefined
     readonly property bool parts: own && !d.whole      // made here from a logo, colours and texts
     readonly property bool line: sp.d.layout === "line"
+    readonly property bool full: sp.d.place === "full"      // a bar over the whole lower edge of the screen
     readonly property string pick: i.pick || ""
     function fill() { nameField.text = own ? d.name : ""; leftField.text = own ? d.left : ""; rightField.text = own ? d.right : "" }
     onPickChanged: fill()
@@ -19,7 +20,7 @@ Item {
     Card {
         id: list
         x: 10; y: sp.y0; width: 620; height: sp.ht; title: "SCOREBUGS"
-        tip: "NEW: your own, from a logo, colours and two texts.\nIMPORT: a score clock of another tool (.swf or .nhl27mod), or a finished picture (.png, 600 x 136, see-through where the score is).\nThe installed game is not changed. Offline only.\nWhile one of your own is in use, the score clock of 3-on-3 looks wrong."
+        tip: "NEW: your own, from a logo, colours and two texts.\nIMPORT: a file made with EXPORT (.nhlmbug), a score clock of another tool (.swf or .nhl27mod), or a finished picture (.png, 600 x 136, or 1920 x 96 for the full bar; see-through where the score is).\nThe installed game is not changed. Offline only.\nWhile one of your own is in use, the score clock of 3-on-3 looks wrong."
         ListView {
             id: lv; objectName: "scorebugList"
             readonly property var lines: sp.i.rows || []
@@ -42,6 +43,7 @@ Item {
             x: 14; y: list.bodyHeight - 58; spacing: 10
             Chip { objectName: "scorebugNew"; text: "NEW"; primary: (sp.i.rows || []).length < 2; enabled_: !sp.i.busy; onClicked: Scorebug.new() }
             Chip { objectName: "scorebugImport"; text: "IMPORT"; enabled_: !sp.i.busy; onClicked: dialog.open() }
+            Chip { objectName: "scorebugExportAll"; visible: (sp.i.owns || 0) > 1; text: "EXPORT ALL"; enabled_: !sp.i.busy; onClicked: Scorebug.exportFile(true) }
         }
     }
     Card {
@@ -67,9 +69,11 @@ Item {
             visible: sp.own; x: 20; y: 342; spacing: 7
             Line {
                 label: "NAME"
-                Field { id: nameField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugName"; width: 420; onTyped: function(t) { Scorebug.set("name", t) } }
+                Field { id: nameField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugName"; width: 340; onTyped: function(t) { Scorebug.set("name", t) } }
                 Item { width: 10; height: 1 }
-                Pick { what: "layout"; choices: [["rows", "TWO ROWS"], ["line", "ONE LINE"]] }
+                Pick { visible: !(sp.d.whole && sp.full); what: "place"; choices: [["top", "TOP LEFT"], ["bottom", "BOTTOM LEFT"]].concat(sp.d.whole ? [] : [["full", "FULL BAR"]]) }
+                Item { visible: !sp.full; width: 10; height: 1 }
+                Pick { visible: !sp.full; what: "layout"; choices: [["rows", "TWO ROWS"], ["line", "ONE LINE"]] }
             }
             Line {
                 visible: sp.parts; label: "LOGO"
@@ -83,7 +87,7 @@ Item {
                 ColourRow { objectName: "scorebugStrip"; visible: sp.line || !!sp.d.top; y: 2; colours: sp.d.strips || []; value: sp.d.strip || ""; onChosen: function(c) { Scorebug.set("strip", c) } }
             }
             Line {
-                visible: sp.parts && !sp.line && !!sp.d.top; label: "STRIP TEXT"
+                visible: sp.parts && (sp.full || !sp.line && !!sp.d.top); label: sp.full ? "BAR TEXT" : "STRIP TEXT"
                 Field { id: leftField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugLeft"; width: 420; hint: "LEFT"; onTyped: function(t) { Scorebug.set("left", t) } }
                 Field { id: rightField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugRight"; width: 420; hint: "RIGHT"; onTyped: function(t) { Scorebug.set("right", t) } }
             }
@@ -92,10 +96,16 @@ Item {
                 ColourRow { objectName: "scorebugBox"; y: 2; colours: sp.d.boxes || []; value: sp.d.box || ""; onChosen: function(c) { Scorebug.set("box", c) } }
                 Item { width: 10; height: 1 }
                 Pick { what: "solid"; choices: [[100, "SOLID"], [85, "TINTED"], [65, "GLASS"]] }
+                Item { width: 10; height: 1 }
+                Chip { objectName: "scorebugLight"; visible: sp.line || sp.parts && !!sp.d.art; text: sp.line ? "LIGHT TIME" : "LIGHT LOGO BOX"; primary: !!sp.d.light; onClicked: Scorebug.set("light", !sp.d.light) }
             }
             Line {
                 label: "CORNERS"
-                Pick { what: "corner"; choices: [[0, "SQUARE"], [5, "SMALL"], [14, "ROUND"]] }
+                Pick { what: "corner"; choices: [[0, "SQUARE"], [5, "SMALL"]].concat(sp.full ? [] : [[14, "ROUND"]]) }
+                Item { visible: early.visible || joined.visible; width: 10; height: 1 }
+                Chip { id: early; objectName: "scorebugEarly"; visible: !sp.full && (!sp.line || !!sp.d.art); text: sp.line ? "LOGO FIRST" : "TIME FIRST"; primary: !!sp.d.early; onClicked: Scorebug.set("early", !sp.d.early) }
+                Chip { objectName: "scorebugShots"; visible: sp.parts && sp.line && !sp.full; text: "SHOTS"; primary: !!sp.d.shots; onClicked: Scorebug.set("shots", !sp.d.shots) }
+                Chip { id: joined; objectName: "scorebugJoined"; visible: sp.line; text: "SCORE IN CLUB COLOUR"; primary: !!sp.d.joined; onClicked: Scorebug.set("joined", !sp.d.joined) }
             }
             Line {
                 label: "CLUB ROWS"
@@ -119,8 +129,9 @@ Item {
             Chip { objectName: "scorebugUse"; readonly property bool can: (!sp.i.inUse || !!sp.i.stale) && !sp.i.busy && !sp.i.running
                    text: sp.i.stale ? "USE THE CHANGES" : sp.i.old && sp.i.pick ? "MAKE AGAIN" : "USE"; primary: can; enabled_: can; onClicked: Scorebug.use() }
             Chip { objectName: "scorebugRemove"; visible: !!sp.i.pick; text: "REMOVE"; enabled_: !sp.i.inUse && !sp.i.busy; onClicked: Scorebug.remove() }
-            Chip { objectName: "scorebugPng"; visible: sp.parts; text: "SAVE AS PNG"; enabled_: !sp.i.busy; onClicked: Scorebug.saveTemplate() }
-            Chip { visible: !!sp.i.saved; text: "SHOW THE PNG"; onClicked: App.openFolder(sp.i.saved) }
+            Chip { objectName: "scorebugPng"; visible: sp.parts && !(sp.line && !sp.full && sp.d.shots); text: "SAVE AS PNG"; enabled_: !sp.i.busy; onClicked: Scorebug.saveTemplate() }
+            Chip { objectName: "scorebugExport"; visible: sp.own; text: "EXPORT"; enabled_: !sp.i.busy; onClicked: Scorebug.exportFile(false) }
+            Chip { visible: !!sp.i.saved; text: "SHOW THE FILE"; onClicked: App.openFolder(sp.i.saved) }
             Chip { visible: !!sp.i.folder; text: "GAME FOLDER"; onClicked: App.openFolder(sp.i.folder) }
         }
         Txt { x: 22; y: sp.own ? 746 : 272; width: parent.width - 44; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold
@@ -138,6 +149,6 @@ Item {
         Txt { x: 22; y: one.bodyHeight - 50; width: parent.width - 44; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold; text: sp.i.startText || ""; color: sp.i.startBad ? "#FF8A8A" : sp.i.canStart ? "#3DDC7A" : "#FFB547" }
     }
     OfflineAsk {}
-    FileDialog { id: dialog; title: "Choose a scorebug"; nameFilters: ["Scorebugs (*.swf *.nhl27mod *.png)", "All files (*)"]; onAccepted: Scorebug.importFile(selectedFile.toString()) }
+    FileDialog { id: dialog; title: "Choose a scorebug"; nameFilters: ["Scorebugs (*.nhlmbug *.swf *.nhl27mod *.png)", "All files (*)"]; onAccepted: Scorebug.importFile(selectedFile.toString()) }
     FileDialog { id: logoDialog; title: "Choose a logo"; nameFilters: ["Pictures (*.png *.jpg *.jpeg *.svg)", "All files (*)"]; onAccepted: Scorebug.logo(selectedFile.toString()) }
 }

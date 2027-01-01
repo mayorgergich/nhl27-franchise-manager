@@ -1,7 +1,8 @@
 """SCOREBUG page (MODS mode): finished score clocks brought into the game, and own ones from a logo, colours and two texts.
 
 Each has its own folder, <home>/custom/scorebugs/<name>/ (app.customs). IMPORT takes a .swf or a mod pack of HMS, checks it
-(nhl27core.gamefiles.scorebug) and keeps it there as clock.swf with about.json; a .png is a finished picture for the front of the clock.
+(nhl27core.gamefiles.scorebug) and keeps it there as clock.swf with about.json; a .png is a finished picture for the front of the clock;
+a .nhlmbug (app.bugfile) holds one or many designs, and EXPORT makes one.
 NEW begins a design: design.json (app.clockart), its picture beside it as picture.<kind>. USE makes a
 second game folder beside the game with it (nhl27core.gamefiles.gamefolder); the installed game is never written to. While one is in
 use, every START of the app on Linux starts that folder (`Presets.root`); on Windows Faceoff starts the folder it was told, so the
@@ -23,7 +24,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtQml import QQmlImageProviderBase
 from PySide6.QtQuick import QQuickImageProvider
 
-from app import clockart as CA, customs
+from app import bugfile as BF, clockart as CA, customs
 from nhl27core import emulator, faceoff as FO, store
 from nhl27core.gamefiles import gamefolder as GF, scorebug as SB
 from nhl27core.gamefiles.archive import GameFilesError
@@ -125,7 +126,7 @@ class ScorebugBoard(QObject):
 
     def _state(self, key) -> str:
         """Which state of a design this is; its name does not count."""
-        h = hashlib.sha1(json.dumps({**{k: v for k, v in self._design(key).items() if k != "name"}, "look": CA.LOOK}, sort_keys=True).encode())
+        h = hashlib.sha1(json.dumps({**{k: v for k, v in self._design(key).items() if k != "name" and CA.LATER.get(k) != v}, "look": CA.LOOK}, sort_keys=True).encode())
         if self._art_file(key).is_file():
             h.update(self._art_file(key).read_bytes())
         return h.hexdigest()
@@ -172,7 +173,9 @@ class ScorebugBoard(QObject):
             n += 1
             name = f"{d['name']} {n}"
         key = customs.make(self._dir(), name).name
-        if art:
+        if isinstance(art, bytes):
+            (self._dir() / key / "picture.png").write_bytes(art)
+        elif art:
             self._put_art(key, art)
         self._keep(key, {**d, "name": name})
         return key
@@ -195,19 +198,28 @@ class ScorebugBoard(QObject):
         d = self._design(key)
         if what in CA.CHOICES:
             value = next((x for x in CA.CHOICES[what] if x == value), d[what])
+            if what == "place" and d["whole"] and "full" in (value, d[what]):        # a finished picture fits only one of them
+                return
         elif what in ("strip", "box"):
             value = CA.colour(value, d[what])
             value = CA.dark(value) if what == "box" else value
         elif isinstance(CA.NEW[what], bool):
+            if what == "shots" and d["whole"]:              # it would need a longer picture
+                return
             value = bool(value)
         else:
-            value = re.sub(r"\s+", " ", str(value))[:60].upper()
+            value = CA.words(value)
             if what == "name" and not value.strip():
                 return
         if value != d[what]:
             new = {**d, what: value}
-            if what == "layout" and d["strip"] == (CA.SILVER if value == "rows" else CA.NEW["strip"]):
-                new["strip"] = CA.NEW["strip"] if value == "rows" else CA.SILVER
+            if value == "full":                              # always on one line
+                new["layout"] = "line"
+            elif value == "rows" and CA.full(d):
+                new["place"] = "top"
+            line = new["layout"] == "line"
+            if new["layout"] != d["layout"] and d["strip"] == (CA.NEW["strip"] if line else CA.SILVER):
+                new["strip"] = CA.SILVER if line else CA.NEW["strip"]
             self._keep(key, new)
             self._msg = ""
             self._draw()
@@ -237,6 +249,67 @@ class ScorebugBoard(QObject):
         ok = CA.template(d, self._picture(self._pick), self._kit).save(str(folder / f"{name}.png"))
         self._folder = str(folder) if ok else ""
         self._say(f"SAVED: {folder / name}.png" if ok else "could not be saved", ok)
+
+    def _plain(self, key) -> QImage:
+        """The picture of a design as the player chose it, for a file."""
+        d, f = self._design(key), self._art_file(key)
+        return QImage() if not f.is_file() else CA.whole(f) if d["whole"] else CA.raw(f)
+
+    @Slot(bool)
+    def exportFile(self, every):
+        """The picked design, or all of them, as one file for others."""
+        keys = [k for k in self._files() if self._own(k)] if every else [self._pick]
+        if self._busy or not keys or not all(self._own(k) for k in keys):
+            return
+        folder = Path(self.b.csv_dir())
+        name = customs.clean("SCOREBUGS" if every else self._design(keys[0])["name"])
+
+        def work():
+            folder.mkdir(parents=True, exist_ok=True)
+            n, path = 1, folder / f"{name}{BF.ENDING}"
+            while path.exists():
+                n += 1
+                path = folder / f"{name} {n}{BF.ENDING}"
+            try:
+                BF.write(path, [(self._design(k), self._plain(k)) for k in keys])
+            except BaseException:
+                path.unlink(missing_ok=True)
+                raise
+            return path
+
+        def after(path):
+            self._folder = str(folder)
+            self._say(f"SAVED: {path}")
+        self._later("SAVING…", work, after)
+
+    def _import_designs(self, path):
+        """Every scorebug of a .nhlmbug that is not here yet."""
+        def like(d, im):
+            im = im.convertToFormat(QImage.Format.Format_RGBA8888)          # kept: its pixels are read where they lie
+            return json.dumps(d, sort_keys=True), b"" if im.isNull() else hashlib.sha1(bytes(im.constBits())).digest()
+
+        def work():
+            here = {like(self._design(k), self._plain(k)) for k in self._files() if self._own(k)}
+            return [(d, png) for d, png in BF.read(path) if like(d, QImage.fromData(png) if png else QImage()) not in here]
+
+        def after(new):
+            first = ""
+            try:
+                for d, png in new:
+                    key = self._add(d, png)
+                    first = first or key
+            except OSError as e:
+                self._say(f"NOT DONE: {e}", False)
+                return
+            done = lambda: self._say("ALREADY HERE" if not new else f"IMPORTED: {len(new)}" if len(new) > 1 else "IMPORTED")                                     # noqa: E731
+            self._busy = ""
+            if first and not self._kit:                     # the preview needs the game's fonts first
+                self._with_kit(done)
+            if first:
+                self.pick(first)
+            if not self._busy:
+                done()
+        self._later("CHECKING…", work, after)
 
     # ------------------------------------------------------------ what the page shows
     def _files(self) -> list[str]:
@@ -274,7 +347,7 @@ class ScorebugBoard(QObject):
             if a.get("others"):
                 facts.append({"label": "LEFT OUT", "value": f"{a['others']} OTHER FILE{'S' if a['others'] > 1 else ''} OF THE MOD PACK"})
         start = self._presets.info
-        return {"rows": rows, "pick": pick, "name": self._name(pick) if pick else "NHL 27", "facts": facts, "design": design, "stale": stale, "saved": self._folder, "inUse": on(pick), "busy": self._busy, "msg": self._msg, "ok": self._ok,
+        return {"rows": rows, "pick": pick, "name": self._name(pick) if pick else "NHL 27", "facts": facts, "design": design, "stale": stale, "saved": self._folder, "owns": sum(self._own(k) for k in files), "inUse": on(pick), "busy": self._busy, "msg": self._msg, "ok": self._ok,
                 "old": bool(used and made and made["old"]), "folder": str(self.folder()) if ready else "", "windows": FO.WINDOWS,
                 "told": not FO.WINDOWS or self._game() == self.folder(), "running": start["running"], "canStart": start["canStart"] and not self._busy, "startText": start["error"] or start["text"],
                 "startBad": bool(start["error"]) or start["bad"], "ask": start["ask"]}
@@ -313,12 +386,16 @@ class ScorebugBoard(QObject):
     @Slot(str)
     def importFile(self, url):
         path = Path(QUrl(url).toLocalFile() if url.startswith("file:") else url)
+        if path.suffix.lower() == BF.ENDING:
+            self._import_designs(path)
+            return
         if path.suffix.lower() == ".png":
             if self._busy:
                 return
             try:
-                CA.whole(path)
-                key = self._add({**CA.NEW, "name": path.stem.upper()[:60], "whole": True}, path)
+                im = CA.whole(path)
+                long = {"place": "full", "layout": "line"} if im.width() * CA.C.SIZE[1] != im.height() * CA.C.SIZE[0] else {}
+                key = self._add({**CA.NEW, "name": path.stem.upper()[:60], "whole": True, **long}, path)
             except ERRORS as e:
                 self._say(f"NOT DONE: {e}", False)
             else:
@@ -365,7 +442,7 @@ class ScorebugBoard(QObject):
             if emulator.find_emulators():
                 raise ValueError("close NHL 27 first")
             if own:
-                GF.make(game, folder, CA.clock(SB.original(game), design), design["name"], pictures={**CA.pictures(design, art, self._kit), **faces})
+                GF.make(game, folder, CA.clock(SB.original(game), design, not art.isNull()), design["name"], pictures={**CA.pictures(design, art, self._kit), **faces}, place=CA.place(design))
             elif pick:
                 GF.make(game, folder, (self._dir() / pick / CLOCK).read_bytes(), pick, pictures=faces)
             elif faces:

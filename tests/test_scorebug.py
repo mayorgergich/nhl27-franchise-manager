@@ -36,6 +36,23 @@ def noise(n):
     return random.Random(n).randbytes(n)
 
 
+class Place(unittest.TestCase):
+    SPOT = b'{\n        "name": "NewScoreClock",\n        "x": 40.0,\n        "y": 36.0\n}'
+    FADE = b'{"overlayName": "GameClock", "entityOverlap": {"hitBox": {"x": 0.0237, "y": 0.0617, "width": 0.3, "height": 0.2}}}, {"overlayName": "Other", "entityOverlap": {"hitBox": {"x": 0.5000}}}'
+
+    def test_moved(self):
+        new = S._spot(self.SPOT, 0, 1034)
+        self.assertEqual((len(new), json.loads(new)), (len(self.SPOT), {"name": "NewScoreClock", "x": 0.0, "y": 1034.0}))
+        fade = S._fading(self.FADE, (2, 2, 0, 0))
+        self.assertEqual(len(fade), len(self.FADE))
+        one, two = json.loads(b"[" + fade + b"]")
+        self.assertEqual((one["entityOverlap"]["hitBox"], two["entityOverlap"]["hitBox"]), ({"x": 2, "y": 2, "width": 0, "height": 0}, {"x": .5}))
+
+    def test_unknown(self):
+        for f, *a in ((S._spot, b"{}", 0, 0), (S._spot, self.SPOT * 2, 0, 0), (S._fading, b"{}", (0, 0, 0, 0)), (S._fading, self.FADE.replace(b'"height": 0.2', b""), (0, 0, 0, 0))):
+            self.assertRaises(S.ScorebugError, f, *a)
+
+
 class Files(unittest.TestCase):
     def test_good(self):
         for packed in (True, False):

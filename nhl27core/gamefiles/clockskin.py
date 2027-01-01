@@ -13,6 +13,9 @@ from . import scorebug as SB
 SIZE = (600, 136)                                           # of both layers, in pixels of a 1920 x 1080 screen; the clock is 423 x 80
 FRONT = "common/overlays/3on3/scoreclock/frame", "scoreclock_threes_frame"            # (picture, the name the game's menus know it by)
 BACK = "common/overlays/3on3/scoreclock/blackbg", "scoreclock_threes_black_bg"
+WIDE = (1920, 96)                                           # the same for a bar over the whole screen: pictures of two online menus
+WIDE_FRONT = "common/bgs/bg_searchbar", "online_versus_search_bar_background"
+WIDE_BACK = "common/threes/campaign/threes_selector_bar_bg", "threes_circuit_selector_bg"
 LOGO = "common/scoreclock/scoreclock_ea_logo"               # 64 x 64, in the box on the left
 HEX = "common/scoreclock/scoreclock_hive_texture"           # 16 x 80, repeated under everything
 GLOW = "common/scoreclock/scoreclock_teamcolour_glow"       # 196 x 40, in the club's colour: how solid it is, is how strong the colour is
@@ -267,11 +270,11 @@ def _layers(code: Code, layers) -> None:
         at = next(i for i, s in enumerate(steps) if word(s) == key.encode())
         end = next(i for i in range(at, len(steps)) if steps[i][2] == 0x46)
         util, get = code.named("TinAssetPathUtil", space="tin.utils"), code.named("getPath", space="")
-        new = b"\x5d" + _num(util) + b"\x66" + _num(util) + b"\x2c" + _num(code.text({"front": FRONT, "back": BACK}[alias][1])) + b"\x46" + _num(get) + b"\1"
+        new = b"\x5d" + _num(util) + b"\x66" + _num(util) + b"\x2c" + _num(code.text(layers[alias][1])) + b"\x46" + _num(get) + b"\1"
         code.put.append((steps[at - 2][0], steps[end][1], new))
 
 
-def _places(code: Code, x: int, y: int) -> None:
+def _places(code: Code, x: int, y: int, wide: int, tall: int) -> None:
     """ScoreclockWdgt: where the layers lie, and their size, which the game would take as 100 x 100."""
     steps = code.straight("_configUI")
     mounts = [i for i, s in enumerate(steps) if s[2] == 0x68 and code.word(s[3]) in ("_customBackgroundImageMount", "_customForegroundImageMount")]
@@ -282,7 +285,7 @@ def _places(code: Code, x: int, y: int) -> None:
         numbers = [s for s in steps[i - 8:i] if s[2] == 0x24]
         for s, v in zip(numbers, (x, y), strict=True):
             code.put.append((s[0], s[1], _push(v)))
-    size = b"\x2c" + _num(code.text("width")) + _push(SIZE[0]) + b"\x2c" + _num(code.text("height")) + _push(SIZE[1]) + b"\x55\2"
+    size = b"\x2c" + _num(code.text("width")) + _push(wide) + b"\x2c" + _num(code.text("height")) + _push(tall) + b"\x55\2"
     code.put += [(s[0], s[1], size) for s in empty]
 
 
@@ -337,14 +340,17 @@ def _logos(code: Code) -> None:
     code.last("setData", ask + jump(0x12, len(both)) + both)
 
 
-def _inks(code: Code, inks: dict[str, int]) -> None:
-    """ScoreclockTeamSubwdgt: these texts in a colour of ours; the game takes the club's, which may be dark."""
-    util = next(s for s in code.steps("setData") if s[2] == 0x46 and code.word(s[3]) == "set")
+def _inks(code: Code, inks: dict[str, int], like="setData", unless="") -> None:
+    """These texts of a part in a colour of ours; the game takes the club's, which may be dark, or white. `like`: a method that sets a
+    value in the same way; unless: a switch of the part that keeps the game's colours."""
+    util = next(s for s in code.steps(like) if s[2] == 0x46 and code.word(s[3]) == "set")
     out = b""
     for name, c in inks.items():
         number = _push(c >> 16) + b"\x24\x10\xa5" + _push(c >> 8 & 255) + b"\x24\x08\xa5\xa9" + _push(c & 255) + b"\xa9"
         t = _num(code.named("TinDisplayUtil", "TinDisplayUtil"))
         out += b"\x5d" + t + b"\x66" + t + code.part(name) + b"\x2c" + _num(code.text("color")) + number + b"\x55\1\x46" + _num(util[3]) + b"\2\x29"
+    if unless:
+        out = code.part(unless) + b"\x11" + struct.pack("<i", len(out))[:3] + out                # true: past all of it
     code.last("setData", out)
 
 
@@ -368,12 +374,21 @@ def _apart(code: Code, period: tuple[int, int], time: tuple[int, int]) -> None:
     code.last("setData", out + b"".join(code.part(n) + b"\x27\x61" + seen for n in ("_bgMount", "_bgTextureMount", "_divider")))
 
 
-def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None, score=None) -> bytes:
+def _beside(code: Code, away: int, name: int, home: int) -> None:
+    """ScoreclockStatsSubwdgt: the two clubs' shots on both sides of their name, each moved that far from the middle, without a box."""
+    x, seen = _num(code.named("x", space="")), _num(code.named("visible", space=""))
+    code.last("_centerText", b"".join(code.part(n) + b"\x2a\x66" + x + _push(v) + b"\xa0\x61" + x for n, v in (("_awayStat", away), ("_statName", name), ("_homeStat", home))))
+    code.last("_configUI", b"".join(code.part(n) + b"\x27\x61" + seen for n in ("_bgMount", "_bgGradientMount", "_bgTextureMount")))
+
+
+def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None, score=None, wide=False, beside=None, aside=True, dark=None) -> bytes:
     """The score clock `swf` with the layers `front` and `back` at `at` (from the clock's upper left corner), the clubs' logos in their
     rows, and `styles`: {part such as "Team": {list: {value: number or font}}}; the values under "+" are new in their list.
     inks: {text of a club's row: 0xRRGGBB}; boxed=False: no box behind the league's logo; places, messages: {part: (x, y)} of the clock
     and of its messages; apart: (period, time), see `_apart`; score: (room right of a
-    score with two digits, and how much more right of one digit)."""
+    score with two digits, and how much more right of one digit); beside: see `_beside`; wide: the layers are WIDE; aside=False: the clock stays
+    while a faceoff's panel is there, which then needs a place of its own; dark: the colour of the period, the time and the shots, but not
+    of the time on the card of a goal."""
     version, body = SB.unpack(swf)
     todo = {}
 
@@ -382,20 +397,25 @@ def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles
     for k, v in (styles or {}).items():
         plan(f"Scoreclock{k}SubwdgtStyle", *(lambda c, p=p, x=x, key=key: c.add(p, x) if key == "+" else c.set(p, key, x) for p, d in v.items() for key, x in d.items()))
     if front or back:
-        plan("ScoreclockWdgtData", lambda c: _layers(c, {"front": front, "back": back}))
-        plan("ScoreclockWdgt", lambda c: _places(c, *at), lambda c: _aside(c, at[0]))
+        plan("ScoreclockWdgtData", lambda c: _layers(c, {"front": front and (WIDE_FRONT if wide else FRONT), "back": back and (WIDE_BACK if wide else BACK)}))
+        plan("ScoreclockWdgt", lambda c: _places(c, *at, *(WIDE if wide else SIZE)), *([lambda c: _aside(c, at[0])] if aside else []))
     if logos:
         plan("ScoreclockTeamSubwdgt", _logos)
     if inks:
         plan("ScoreclockTeamSubwdgt", lambda c: _inks(c, inks))
     if score:
         plan("ScoreclockTeamSubwdgt", lambda c: (c.value("setData", "TEXT_PADDING", score[0]), c.value("setData", "SINGLE_DIGIT_TEXT_OFFSET", score[1])))
+    if dark is not None:
+        plan("ScoreclockTimeSubwdgt", lambda c: _inks(c, dict.fromkeys(("_periodLabel", *TIMER, *COLONS), dark), "animIn", "_isPostGoal"))
+        plan("ScoreclockStatsSubwdgt", lambda c: _inks(c, dict.fromkeys(("_awayStat", "_homeStat", "_statName"), dark), "animIn"))
     if not boxed:
         plan("ScoreclockLogoSubwdgt", _unboxed)
     if places:
         plan("ScoreclockWdgt", lambda c: _move(c, places))
     if messages:
         plan("ScoreclockMessageSubwdgt", lambda c: _move(c, messages))
+    if beside:
+        plan("ScoreclockStatsSubwdgt", lambda c: _beside(c, *beside))
     if apart:
         plan("ScoreclockTimeSubwdgt", lambda c: _apart(c, *apart))
     out, last = bytearray(), 0
