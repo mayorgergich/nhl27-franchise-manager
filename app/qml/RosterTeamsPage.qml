@@ -127,7 +127,9 @@ Item {
             }
             // gear
             Hdr { x: 704; y: 312; text: "HELMET AND GLOVES" }
-            Drop { objectName: "gearJersey"; x: 920; y: 304; width: Math.min(natural, 380); label: "WITH"; value: tp.c.jersey || ""; options: tp.c.jerseys || []; onPicked: (v) => TeamEdit.setJersey(v) }
+            Chip { id: toAll; objectName: "gearToAll"; x: 1336 - width; y: 304; height: 38; width: 172; fontSize: 16; enabled_: tp.c.toAll === "wait"; primary: enabled_
+                   text: tp.c.toAll === "done" ? "✓ ALL JERSEYS" : "USE FOR ALL JERSEYS"; onClicked: TeamEdit.gearToAll() }
+            Drop { objectName: "gearJersey"; x: 884; y: 304; width: Math.min(natural, 1336 - 10 - toAll.width - 884); label: "WITH"; value: tp.c.jersey || ""; options: tp.c.jerseys || []; onPicked: (v) => TeamEdit.setJersey(v) }
             Column {
                 x: 704; y: 356; spacing: 10
                 Repeater {

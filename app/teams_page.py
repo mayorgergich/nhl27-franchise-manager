@@ -4,8 +4,8 @@ Colours, helmets, gloves, arena and rivals lie in the roster: they are pending e
 the new roster with SAVE. The names the game shows come from its language files: they are kept in the settings as team_names
 {club: {"row", "art", "city", "nickname", "name", "abbr"}} (only what was changed) and go into the game's second folder (app.scorebug_page).
 Gear is a list of colours for a jersey or for all without one of their own; a helmet uses the first three (shell, trim, the maker's
-logo), gloves twelve whose places differ from model to model, so a colour is replaced wherever the piece of the chosen jersey has it. With
-ALL JERSEYS the home jersey's pieces are shown and every other one gets the new colour in the same places. The pictures are image://gear/... (app.gearview).
+logo), gloves twelve whose places differ from model to model, so a colour is replaced wherever the piece of the chosen jersey has it;
+`gearToAll` gives the changed places of it to every other set. The pictures are image://gear/... (app.gearview).
 Registered in QML as `TeamEdit`."""
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ GEAR = {"helmet": (RT.HELMET, 3), "gloves": (RT.GLOVES, 12)}         # kind, the
 PALETTE = ["#FFFFFF", "#C8C8C8", "#7A7F87", "#202020", "#000000", "#C8102E", "#7C2529", "#FF4C00", "#F47A38", "#FFB81C", "#B9975B", "#FCF200",
            "#00843D", "#154734", "#006D75", "#99D9D9", "#6CACE4", "#0038A8", "#041E42", "#253B73", "#5F259F", "#8000FF", "#F4B6C8", "#FF2FA0"]
 NAMES = {"city": 24, "nickname": 24, "name": 40, "abbr": 4}          # how long each may be
-OWN, NONE, ALL = "OWN", "NONE", "ALL JERSEYS"
+OWN, NONE = "OWN", "NONE"
 
 
 def colour(v: int) -> str:
@@ -112,10 +112,9 @@ class TeamsEditor(QObject):
 
     def _chosen(self, club) -> str:
         have = self._jerseys(club)
-        return self._jersey if self._jersey in have or self._jersey == ALL and have else next(iter(have), "")
+        return self._jersey if self._jersey in have else next(iter(have), "")
 
     def _shown(self, club) -> tuple[int, int, str]:
-        """The jersey of the pictures: home with ALL JERSEYS."""
         have = self._jerseys(club)
         return have.get(self._chosen(club)) or next(iter(have.values()), (2, 0, ""))
 
@@ -132,7 +131,21 @@ class TeamsEditor(QObject):
     def _with(self, club, what) -> list[str]:
         """The other jerseys with the very same piece: they change too."""
         mine, now = self._worn(club, what), self._chosen(club)
-        return [n for n, j in self._jerseys(club).items() if n != now and self._worn(club, what, j) is mine] if mine and now != ALL else []
+        return [n for n, j in self._jerseys(club).items() if n != now and self._worn(club, what, j) is mine] if mine else []
+
+    def _spread(self, club) -> dict[tuple[int, str], int]:
+        """{(row, zone): colour}: what was changed on the chosen jersey's helmet and gloves, for every set of the club."""
+        out = {}
+        for what, (kind, zones) in GEAR.items():
+            mine = self._worn(club, what)
+            for zone in (f"zone{i}" for i in range(1, zones + 1)) if mine else ():
+                if (RT.GEAR, mine["row"], zone) in self.r._cells:
+                    out.update({(x["row"], zone): self._now(RT.GEAR, mine["row"], zone) for x in self._pieces(club) if x["kind"] == kind and x["brand"] == -1})
+        return out
+
+    @Slot()
+    def gearToAll(self):
+        self._edit(lambda *_: [self._put(RT.GEAR, row, zone, v) for (row, zone), v in self._spread(self._row).items()])
 
     @Slot()
     def look(self):
@@ -278,7 +291,7 @@ class TeamsEditor(QObject):
         if arena is not None and own:
             colours.append({"title": "CROWD LIGHTS", "items": [swatch(RT.ARENA, arena, LIGHTS)]})
         plain, new = self._plain(n), self._names().get(x["fullName"], {})
-        jerseys = [*self._jerseys(n), ALL] if self._jerseys(n) else []
+        jerseys, spread = [*self._jerseys(n)], self._spread(n)
         near = [self._clubs[k]["fullName"].upper() for k in self._near(n)]
         gear = []
         for what in GEAR:
@@ -288,7 +301,7 @@ class TeamsEditor(QObject):
         rival = lambda f: self._clubs[v]["fullName"].upper() if (v := self._now(RT.TEAM, row, f)) in self._clubs else NONE       # noqa: E731
         return {"row": n, "name": x["fullName"].upper(), "league": x["leagueName"].upper(), "logo": MD.club_logo(x["fullName"]), "edited": any(c["row"] == n for c in self.changes()) or bool(new),
                 "names": [{"key": k, "label": t, "value": new.get(k, plain[k]), "new": k in new, "max": NAMES[k]} for k, t in (("city", "CITY"), ("nickname", "NICKNAME"), ("name", "FULL NAME"), ("abbr", "SHORT NAME"))],
-                "colours": colours, "gear": gear, "pictures": self._pictures(n), "looking": self._looking, "shirt": MD.jersey_url(self._shown(n)[2]), "jerseys": jerseys, "jersey": self._chosen(n),
+                "colours": colours, "gear": gear, "pictures": self._pictures(n), "looking": self._looking, "shirt": MD.jersey_url(self._shown(n)[2]), "jerseys": jerseys, "jersey": self._chosen(n), "toAll": "" if not spread else "done" if all(self._now(RT.GEAR, *at) == v for at, v in spread.items()) else "wait",
                 "near": [OWN, *near], "rivals": [NONE, *near], "rival": rival("rivalteam"), "rival2": rival("rivalteam2"), "hasArena": arena is not None, "ownArena": own,
                 "arena": OWN if own else self._owner_name(self._now(RT.TEAM, row, "arenaid")), "horn": self._horn(arena) if arena is not None else "",
                 "arenaName": self._now(RT.ARENA, arena, ARENA_NAME) if arena is not None else ""}
@@ -365,16 +378,13 @@ class TeamsEditor(QObject):
 
     @Slot(str, str, str)
     def setGear(self, what, was, text):
-        """Every zone of the chosen jersey's helmet or gloves that had the colour `was` in the opened roster; with ALL JERSEYS the same zones
-        of every other one, which get their own colours back with `was`."""
-        v, old = number(text), int(was)
+        """Every zone of the chosen jersey's helmet or gloves that had the colour `was` in the opened roster."""
+        v = number(text)
 
         def work(*_):
             mine = self._worn(self._row, what)
-            rows = [x["row"] for x in self._pieces(self._row) if x["kind"] == GEAR[what][0] and x["brand"] == -1] if self._chosen(self._row) == ALL else [mine["row"]] if mine else []
-            for zone in self._colours_of(self._row, what).get(old, ()):
-                for row in rows:
-                    self._put(RT.GEAR, row, zone, self._was(RT.GEAR, row, zone) if v == old else v)
+            for zone in self._colours_of(self._row, what).get(int(was), ()):
+                self._put(RT.GEAR, mine["row"], zone, v)
         if v is not None and what in GEAR:
             self._edit(work)
 
