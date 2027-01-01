@@ -261,6 +261,25 @@ class Engine(unittest.TestCase):
         self.assertTrue(json.loads(p.read_text())["mods"][0]["memory"])
 
 
+class Used(unittest.TestCase):
+    """Is there music of the player's own? Decides whether START asks about online play."""
+
+    def test_what_the_settings_say(self):
+        from types import SimpleNamespace
+        from app import music_page
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, XDG_CONFIG_HOME=d, APPDATA=d):
+            m = SimpleNamespace(folder=Path(d, "home/music"), _view={}, _error="")
+            used = lambda: music_page.MusicBoard.used(m)
+            old, new = Path(d, "nhl27-music-manager/config.json"), m.folder / "config.json"
+            self.assertFalse(used())
+            for file, text, want in ((old, {"events": {"win": {"source": "player"}}}, True), (new, {"events": {"win": {"source": "game"}}, "off": []}, False), (new, {"events": {}, "off": ["a#1"]}, True), (new, None, False)):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(json.dumps(text) if text else "{broken", encoding="utf-8")
+                self.assertEqual(used(), want, text)
+            m._error = music_page.OPEN + ": close it first"                                       # then START takes its music
+            self.assertTrue(used())
+
+
 class FFmpeg(unittest.TestCase):
     """A computer without FFmpeg, and a stand-in for winget: nothing is downloaded or installed."""
 

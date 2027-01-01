@@ -6,8 +6,8 @@ Faceoff (nhl27core.faceoff): on Windows PLAY is pressed in Faceoff's own window,
 game's files are only read. IMPORT takes a preset file from somebody else (checked, shown first, added switched off), EXPORT
 writes one to share; the editor is app/tuning_page.py. IMPORT TUNED GAME reads the eboot.bin of a copy of the game that was
 tuned with another tool and keeps the differences as a preset.
-Presets are for offline play only. On Windows Faceoff goes online by itself when it has an online ID, so START asks first
-then, and every patch with presets also holds the places of Faceoff's online patch (gamepatch.keep_offline): Faceoff refuses the two together.
+Presets and own music are for offline play only. On Windows Faceoff goes online by itself when it has an online ID, so START asks first
+then, and every patch also holds the places of Faceoff's online patch (gamepatch.keep_offline): Faceoff refuses the two together.
 What runs in the game is read from Faceoff's own log, never assumed. Registered in QML as the singleton `Presets`.
 settings: presets_on, presets_music, faceoff_dir (found next to the save folder unless chosen)."""
 from __future__ import annotations
@@ -62,8 +62,9 @@ class PresetsBoard(QObject):
         self._seen = False                   # a game started here with a patch file: its result is shown
         self._patched = False
         self.music_part = lambda root, title: FO.music_patch(self.faceoff(), title)       # with the MUSIC mode: its own (music_page.py)
+        self.music_used = lambda: False      # does the player have music of their own? Set by the MUSIC mode; asked only on Windows
         self._offline = False                # the player said "play offline" for this start
-        self._locked = False                 # this start has presets
+        self._locked = False                 # this start has presets or own music
         self._closed = False
         self._checked.connect(self._on_checked)
         self._started.connect(self._on_started)
@@ -104,7 +105,7 @@ class PresetsBoard(QObject):
     def _without(self):
         """Before Faceoff opens without a patch file: nothing of an earlier start may be left in its settings."""
         if not self._disarm():
-            raise FO.Problem("Faceoff's settings still hold the presets and cannot be changed")
+            raise FO.Problem("Faceoff's settings still hold the presets or the music and cannot be changed")
 
     @Slot()
     def close(self):
@@ -123,6 +124,10 @@ class PresetsBoard(QObject):
         self._start_error = ""
         self.b.home.save_settings(faceoff_dir=str(found))
         self.refresh()
+
+    def _changes(self):
+        """Does a start now change the game: presets or own music?"""
+        return bool(self._on()) or self._music() and self.music_used()
 
     def _on(self):
         on = self._set("presets_on", [])
@@ -384,7 +389,7 @@ class PresetsBoard(QObject):
             text = problem or "READY"
         return {"canStart": not self._running and not self._state and not problem, "text": text, "running": self._running,
                 "bad": bool(problem) and self._state != "checking" and not self._running, "error": self._start_error,
-                "music": self._music(), "waiting": self._state == "play", "ask": self._state == "ask", "windows": FO.WINDOWS, "faceoff": str(self._found or ""), "on": [p["name"].upper() for p in on],
+                "music": self._music(), "ownMusic": self._state == "ask" and self._music() and self.music_used(), "waiting": self._state == "play", "ask": self._state == "ask", "windows": FO.WINDOWS, "faceoff": str(self._found or ""), "on": [p["name"].upper() for p in on],
                 "active": [a.upper() for a in self._active or []], "known": self._active is not None,
                 "last": self._seen, "folder": str(self.b.home.root / "presets")}
 
@@ -396,7 +401,7 @@ class PresetsBoard(QObject):
         if not self._info()["canStart"] or not self.allow_start:
             return
         self._offline = False
-        if FO.WINDOWS and self._on() and FO.online_id(self._found):
+        if FO.WINDOWS and FO.online_id(self._found) and self._changes():
             self._state = "ask"
             self.changed.emit()
             return
@@ -404,7 +409,7 @@ class PresetsBoard(QObject):
 
     @Slot(str)
     def answer(self, what):
-        """To "offline?": "offline" = start with the presets, "online" = open Faceoff without them, anything else = don't start."""
+        """To "offline?": "offline" = start with the presets and the music, "online" = open Faceoff without both, anything else = don't start."""
         if self._state != "ask":
             return
         self._state = ""
@@ -423,7 +428,7 @@ class PresetsBoard(QObject):
 
     def _go(self):
         self._state, self._start_error, self._active, self._seen = "starting", "", None, False
-        self._locked, self._closed = bool(self._on()), False
+        self._locked, self._closed = bool(FO.WINDOWS and self._changes()), False
         self.changed.emit()
         threading.Thread(target=self._start_worker, args=(self._on(), self._music()), daemon=True).start()
 
@@ -435,16 +440,13 @@ class PresetsBoard(QObject):
         if not presets and not part:
             return None
         parts = [GP.make(game, presets)] if presets else []
-        if presets:
-            GP.keep_offline(game, parts[0], FO.trust_files(fo) if fo else [])
-        if part:
-            try:
+        try:
+            if part:
                 parts.append(json.loads(part.read_text(encoding="utf-8")))
-                joined = GP.join(game, parts)
-            except (GP.Refused, ValueError, KeyError, TypeError) as e:
-                raise GP.Refused(f"Music: {e}") from e
-        else:
+            GP.keep_offline(game, parts[0], FO.trust_files(fo) if fo else [])
             joined = GP.join(game, parts)
+        except (GP.Refused, ValueError, KeyError, TypeError) as e:
+            raise GP.Refused(f"Music: {e}" if part else str(e)) from e
         # on Windows in Faceoff's own folder: its path has to get through a script and a command line
         path = (fo if FO.WINDOWS else self.b.home.root / "game-patch") / FO.PATCH
         store.atomic_write_json(path, joined)
@@ -504,7 +506,7 @@ class PresetsBoard(QObject):
             self._state, self._wait_until, self._seen = "", 0.0, self._patched
             self._disarm()                   # the game has its options: Faceoff's settings as they were, also for online play
         elif self._state == "play" and self._locked and not self._offline and self._found and FO.online_id(self._found):
-            self._disarm()                   # Faceoff got its online ID after START: presets out, the next START asks
+            self._disarm()                   # Faceoff got its online ID after START: both out, the next START asks
             self._state, self._began, self._start_error = "", 0.0, "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"
         elif self._wait_until and time.time() > self._wait_until:
             self._state, self._wait_until, self._start_error, self._began = "", 0.0, "NHL 27 DID NOT START", 0.0

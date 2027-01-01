@@ -625,7 +625,7 @@ class ShotRunner(QObject):
                 (".z", lambda: click("toPresets")), ("to-presets", lambda: want("to the presets", w.property("page"), "presets")), (".za", lambda: self._menu("mode")), ("menu", lambda: None),
                 (".zb", lambda: QMetaObject.invokeMethod(w, "setMode", Q_ARG("QVariant", "music"))), (".zc", lambda: want("and back", w.property("page"), "soundtrack")),
                 ("starting-with-error", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())),
-                ("play-in-faceoff", lambda: (setattr(pr, "_start_error", ""), setattr(pr, "_state", "play"), pr.changed.emit())), ("offline-ask", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())),
+                ("play-in-faceoff", lambda: (setattr(pr, "_start_error", ""), setattr(pr, "_state", "play"), pr.changed.emit())), ("offline-ask", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())), (".zd0", lambda: want("the question names the music", item("askOn").property("text"), "ON: OWN MUSIC")),
                 (".zd", lambda: click("askCancel")), (".ze", lambda: want("question closed", pr._state, "")), (".zf0", lambda: setattr(mu, "_active", False)), *[(f".zf{k}", lambda: None) for k in (1, 2, 3)],
                 (".zg", lambda: lost("winget", "", "")), ("ffmpeg-install", lambda: want("FFmpeg button", (item("getFfmpeg").property("text"), mu.info["note"]), ("INSTALL FFMPEG", "FFMPEG IS MISSING"))),
                 (".zh", lambda: lost("winget", "running", "")), ("ffmpeg-running", lambda: want("it installs", (item("getFfmpeg").property("text"), item("getFfmpeg").property("enabled_"), mu.info["note"]), ("INSTALLING…", False, "INSTALLING FFMPEG"))),

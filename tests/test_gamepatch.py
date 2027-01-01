@@ -313,6 +313,31 @@ class BoardTests(unittest.TestCase):
                     self.assertEqual(len(went), 1)
         self.assertEqual((self.fo / FO.ONLINE_ID).read_text(), "not read")
 
+    def test_asks_before_own_music_too(self):
+        b, FO = self.board, self.P.FO
+        b.game_dir, went = self.dir, []
+        b._go = lambda: went.append(1)
+        (self.fo / FO.ONLINE_ID).write_text("x")
+        for windows, switch, used, asks in ((True, True, True, True), (True, True, False, False), (True, False, True, False), (False, True, True, False)):
+            b.b.home.save_settings(presets_on=[], presets_music=switch)
+            b.music_used, b._state = lambda: used, ""
+            went.clear()
+            with self.subTest(windows=windows, switch=switch, used=used), mock.patch.object(FO, "WINDOWS", windows), mock.patch.object(self.P.emulator, "find_emulators", lambda: []):
+                b.start()
+                self.assertEqual((b._state, len(went), b.info["ownMusic"]), ("ask", 0, True) if asks else ("", 1, False))
+
+    def test_an_online_id_after_a_start_with_music_only(self):
+        b = self.board
+        cfg, online = self.windows([])
+        b.b.home.save_settings(presets_on=[])
+        b.music_used = lambda: True
+        with mock.patch.object(b, "build", lambda on, music: ((self.fo / self.P.FO.PATCH).write_text("{}"), self.fo / self.P.FO.PATCH)[1]):
+            self.armed(b)
+            self.assertEqual((b._state, cfg.is_file()), ("play", True))
+            online.write_text("new")
+            b.poll()
+        self.assertEqual((b._state, cfg.is_file()), ("", False))
+
     def armed(self, b):
         """Presets on, START pressed on Windows, Faceoff open and waiting for PLAY."""
         b.start()
@@ -405,6 +430,17 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(len(made["mods"][0]["memory"]), len(GP.make(g, b._presets)["mods"][0]["memory"]) + 1)
         with self.assertRaises(GP.Refused):                                          # the two together
             GP.join(g, [made, json.loads(good.read_text())])
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "music"))
+        import game_patch
+        music = self.dir / FO.MUSIC
+        game_patch.update(str(GAME), str(music), 27127)                              # the real one of the music
+        with mock.patch.object(FO, "music_patch", lambda *a: music):
+            for on, names in (([], ["Music Manager"]), (b._presets, ["Presets: Mine", "Music Manager"])):
+                made = json.loads(b.build(on, True).read_text())
+                self.assertEqual([m["name"] for m in made["mods"]], names)
+                self.assertEqual(GP.join(g, [made]), made)
+                with self.assertRaises(GP.Refused):
+                    GP.join(g, [made, json.loads(good.read_text())])
 
     @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
     def test_the_music_managers_patch_is_joined(self):

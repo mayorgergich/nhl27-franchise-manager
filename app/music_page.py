@@ -5,6 +5,7 @@ settings: presets_music (OWN MUSIC, the same switch as in MODS)."""
 from __future__ import annotations
 
 import math
+import json
 import queue
 import sys
 import threading
@@ -103,7 +104,7 @@ class MusicBoard(QObject):
         self._jobs: queue.Queue = queue.Queue()
         self._thread = None
         self._got.connect(self._on_got)
-        presets.music_part = self.part
+        presets.music_part, presets.music_used = self.part, self.used
 
     # ------------------------------------------------------------------ beside the window
     def _work(self):
@@ -531,6 +532,18 @@ class MusicBoard(QObject):
         self._do("undo")
 
     # ------------------------------------------------------------------ START
+    def used(self) -> bool:
+        """Music of the player's own, as the settings on the disk say; before the first start of this mode those of the Music Manager.
+        Also while the Music Manager is open: then START takes its music."""
+        mine = self.folder / "config.json"
+        try:
+            d = json.loads((mine if mine.is_file() else FO.music_settings()).read_text(encoding="utf-8"))
+            if d.get("off") or any(c.get("source", "game") != "game" for c in d.get("events", {}).values()):
+                return True
+        except (OSError, ValueError, AttributeError):
+            pass
+        return bool(self._view.get("used")) or self._error.startswith(OPEN)
+
     def part(self, root: Path, title: str) -> Path | None:
         """The music's part of the patch file, for START (not in the window's thread); None = no music of one's own."""
         if not (self.folder / "config.json").is_file() and not FO.music_settings().is_file():
