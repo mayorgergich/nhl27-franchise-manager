@@ -136,7 +136,7 @@ class Event:
         self.set_volume(conf)
         self.count = 0.0
         self.own = self.decide()
-        self.go_on = conf["source"] != "song" and bool(conf.get("go_on", self.base in GO_ON))
+        self.go_on = (conf["source"] != "song" or self.base == "team-intro") and bool(conf.get("go_on", self.base in GO_ON))     # no puck ends an intro: silence there is a game that stands still
 
     def set_volume(self, conf):
         self.conf, self.volume = conf, round(max(.1, min(1.5, float(conf.get("volume", 1.0)))), 2)

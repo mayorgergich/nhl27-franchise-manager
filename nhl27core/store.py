@@ -27,7 +27,7 @@ from .settings import Settings, atomic_write_json, fsync_dir as _fsync_dir
 from .franchise import (ACC_KEY, CEILING, PLAYER_CHUNK, TARGET_KEY, TIER_KEY, FranchiseSave, is_backup_pool, is_writable_slot,
                         rating_part)
 
-APP_VERSION = "0.10.1"
+APP_VERSION = "0.10.2"
 STAGING_NAME = "_FranchiseManager"
 FINAL_STATES = {"done", "aborted", "rolled-back"}
 _LINEAGE_LOCK = threading.RLock()
