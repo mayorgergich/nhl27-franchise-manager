@@ -705,6 +705,104 @@ class ShotRunner(QObject):
             (".hq", lambda: click("headRemove")), (".hq2", lambda: want("taken off again", edits().get("LcvS"), 0)),
         ]
 
+    def _teamedit_steps(self, nav):
+        """ROSTERS > TEAMS with a real mouse: names, colours, gear and arena of Montreal; saved, and the names in the second folder."""
+        from pathlib import Path
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from nhl27core import emulator, rosters as RS, rostertables as RT
+        from nhl27core.gamefiles.archive import GameFiles
+        from nhl27core.gamefiles.tables import read_strings
+        emulator.find_emulators = lambda *a: []              # the owner may be playing: nothing of that game is touched here
+        te, rm, sb, w, idle = self.scorebug.names, self.rosters, self.scorebug, self.win, [(".tw", lambda: None)]
+        _at, move, _click, want = self._mouse()
+
+        def named(name, root=None):
+            for c in (root or w.contentItem()).childItems():
+                if c.isVisible():
+                    got = c if c.objectName() == name else named(name, c)
+                    if got:
+                        return got
+
+        def press(pt):
+            move(pt)
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pt)
+
+        def click(name):
+            it = named(name)
+            press(it.mapToScene(it.boundingRect().center()).toPoint())
+
+        def write(name, text):
+            click(name)
+            QTest.keyClick(w, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+            for c in text:
+                QTest.keyClick(w, c)
+            QTest.keyClick(w, Qt.Key.Key_Return)
+
+        def typed(text):                                     # into the palette's field, which has the focus
+            for c in text:
+                QTest.keyClick(w, c)
+            QTest.keyClick(w, Qt.Key.Key_Return)
+
+        def club():
+            return te.info["club"]
+
+        def first():
+            return club()["colours"][0]["items"][0]["value"]
+
+        def names():
+            return [x["value"] for x in club()["names"]]
+
+        def purple():
+            c = te.picture.now["helmet"].pixelColor(200, 150)
+            return c.blue() > 2 * c.green() and c.red() > 2 * c.green()
+
+        def written():
+            r = RS.Roster(Path(rm.info["saveDir"]) / rm._key)
+            t, c = r.db.table(RT.TEAM), RT.codes(RT.TEAM)
+            row = RT.rows(t, c)[15]
+            hats, menu = RT.gear(r.db.table(RT.GEAR), 15), RT.menu(r.db.table(RT.JERSEY), 15)
+            shell = lambda key: RT.worn(hats, RT.HELMET, int(key.split("_")[0]), int(key.split("_")[2]))["zones"][0]                             # noqa: E731
+            return RT.read(t, c, row, "feprimarycolor"), *(shell(next(x["key"] for x in menu if x[k])) == 0x8000FF for k in ("home", "away"))
+
+        def worn(what):
+            return {te._now(RT.GEAR, te._worn(15, what, j)["row"], "zone1") for j in te._jerseys(15).values()}
+
+        def texts(root):
+            out = []
+            for lang in ("eng_us", "fre_fr"):
+                with GameFiles(root) as g:
+                    t = {k.lower(): v for k, v in read_strings(g.read(g.find(f"loc/{lang}.db"))).items()}
+                out += [t["nhlteamname_mtl"], t["nhlteamname_abbr3_mtl"], t["teamline2_mtl"], t["nhlteamname_tor"]]
+            return out
+        new = ["Testville Bears", "TST", "Bears", "Toronto Maple Leafs"]
+        return [
+            (".ta", lambda: (rm.refresh(), rm.openRoster("base"))), *idle, (".tb", lambda: nav("rteams")), ("teams-open", lambda: want("Montreal, nothing pending", (club()["name"], names(), rm.info["pending"]), ("MONTREAL CANADIENS", ["Montreal", "Canadiens", "Montreal Canadiens", "MTL"], False))),
+            (".tc", lambda: click("feprimarycolor")), ("teams-palette", lambda: typed("00c040")),
+            (".tc1", lambda: click("feprimarycolor")), (".tc2", lambda: click("pick3")), (".tc3", lambda: want("a colour of the palette", (first(), named("palette")), (te.info["palette"][3], None))),
+            (".tc4", lambda: click("feprimarycolor")), (".tc5", lambda: click("pickBack")), (".tc6", lambda: want("back to the old one", rm.info["editedTeams"], 0)), (".tc7", lambda: click("feprimarycolor")), (".tc8", lambda: typed("00c040")),
+            ("teams-colour", lambda: want("menu colour", (club()["colours"][0]["items"][0]["value"], rm.info["editedTeams"]), ("#00C040", 1))),
+            (".td", lambda: click("helmet_2440051")), (".td1", lambda: typed("#8000FF")), ("teams-helmet", lambda: want("helmet colour", [x["value"] for x in club()["gear"][0]["items"] if x["key"] == "2440051"], ["#8000FF"])), ("teams-helmet-drawn", lambda: want("the picture is that colour", (sorted(club()["pictures"]), purple()), (["gloves", "helmet"], True))),
+            (".te", lambda: click("gloves_2440051")), (".te1", lambda: typed("zzz")), (".te2", lambda: want("no colour: nothing", [x["text"] for x in te.changes()], ["MENUS · HELMET"])), (".te3", lambda: [QTest.keyClick(w, Qt.Key.Key_Escape) for _ in range(2)]), (".te4", lambda: want("Esc empties, then closes the palette", w.property("page"), "rteams")),
+            (".tf", lambda: te.setJersey("AWAY")), ("teams-away", lambda: want("the away helmet is its own", (club()["jersey"], club()["gear"][0]["items"][0]["value"] != "#8000FF", "helmet" in club()["pictures"]), ("AWAY", True, True))),
+            (".tf1", lambda: click("gearJersey")), (".tf1a", lambda: [QTest.keyClick(w, k) for k in (*[Qt.Key.Key_Up] * 30, Qt.Key.Key_Return)]), (".tf1b", lambda: want("HOME from the list, its helmet not yet on all", (club()["jersey"], club()["toAll"]), ("HOME", "wait"))),
+            (".tf2", lambda: click("gloves_2440051")), (".tf3", lambda: typed("00FF00")), (".tf4", lambda: want("one set's gloves", len(worn("gloves")) > 1, True)), (".tf5", lambda: click("gearToAll")),
+            ("teams-all", lambda: want("every jersey, coloured before", (worn("gloves"), worn("helmet"), club()["toAll"]), ({0x00FF00}, {0x8000FF}, "done"))), (".tf6", lambda: te.setJersey("AWAY")), ("teams-all-away", lambda: want("the away set shows it", club()["gear"][0]["items"][0]["value"], "#8000FF")),
+            (".tg", lambda: (te.setLink("horn", "TORONTO MAPLE LEAFS"), te.setArenaName("Test Arena"))),
+            ("teams-links", lambda: want("horn, arena name", (club()["horn"], club()["arenaName"]), ("TORONTO MAPLE LEAFS", "Test Arena"))),
+            (".th", lambda: te.setLink("arena", "TORONTO MAPLE LEAFS")), ("teams-arena", lambda: want("another club's arena", (club()["arena"], club()["ownArena"]), ("TORONTO MAPLE LEAFS", False))), (".th1", lambda: te.setLink("arena", "OWN")),
+            (".ti", lambda: write("name_city", "Testville")), (".ti1", lambda: write("name_nickname", "Bears")), (".ti2", lambda: write("name_abbr", "tor")),
+            ("teams-taken", lambda: want("TOR is taken, the full name follows", (names(), te.info["names"]["error"]), (["Testville", "Bears", "Testville Bears", "MTL"], "TOR IS TORONTO MAPLE LEAFS"))),
+            (".tj", lambda: write("name_abbr", "tst")), ("teams-names", lambda: want("names wait", (names()[3], te.info["names"]["wait"]), ("TST", True))),
+            (".tk", lambda: click("namesToGame")), *idle, *idle, ("teams-in-game", lambda: want("in the game's second folder, in every language", (te.info["names"]["inGame"], texts(sb.folder()), sb.root() == sb.folder()), (True, new * 2, True))),
+            (".tl", lambda: nav("rsave")), ("teams-pending", lambda: want("one team on the SAVE page", [(x["name"], x["text"]) for x in rm.changes], [("MONTREAL CANADIENS", "MENUS · HELMET · GLOVES · GOAL HORN · ARENA NAME")])),
+            (".tm", lambda: rm.save()), *idle, *idle, ("teams-saved", lambda: want("in the new roster", (rm.info["msgOk"], written(), rm.info["pending"]), (True, (0x00C040, True, True), False))),
+            (".tn", lambda: nav("rteams")), ("teams-again", lambda: want("opened again", (club()["colours"][0]["items"][0]["value"], names()[2]), ("#00C040", "Testville Bears"))),
+            (".to", lambda: click("teamRevert")), (".to1", lambda: want("names undone, the roster's stay", (names()[2], te.info["names"]["wait"]), ("Montreal Canadiens", True))),
+            (".tp", lambda: click("namesToGame")), *idle, *idle, ("teams-back", lambda: want("no second folder left", (sb.folder().exists(), te.info["names"]["wait"]), (False, False))),
+            (".tq", lambda: te.search("marl")), ("teams-search", lambda: want("found", [x["name"] for x in te.info["clubs"]], ["TORONTO MARLIES"])), (".tq1", lambda: click("team63")), ("teams-ahl", lambda: want("an AHL club", (club()["name"], te.info["league"]), ("TORONTO MARLIES", "AHL"))),
+        ]
+
     def _own_scorebug_steps(self, click, want):
         """One made from NHL27FM_TEST_LOGO: every control with a real mouse, into the second folder, out as a PNG and in again."""
         import os
@@ -1457,7 +1555,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1481,6 +1579,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._head_steps(nav)) if script == "heads" else \
+            (lambda: self._teamedit_steps(nav)) if script == "teamedit" else \
             (lambda: self._guide_steps(nav)) if script in ("guidebug", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
@@ -2347,7 +2446,7 @@ class ShotRunner(QObject):
     def maybe_start(self):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
-            (self.script in ("rosters", "rosterclicks", "heads", "guideheads") and self.win.property("mode") == "rosters") or \
+            (self.script in ("rosters", "rosterclicks", "heads", "guideheads", "teamedit") and self.win.property("mode") == "rosters") or \
             (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
@@ -2379,7 +2478,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
                 (self.script == "music" and self._songs_due()) or \
-                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads", "teamedit") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

@@ -98,10 +98,10 @@ def state(folder) -> dict | None:
         return None
 
 
-def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str, str] | None = None, language: str = "eng_us",
+def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str, str] | None = None, language: str | tuple = "eng_us",
          pictures: dict[str, bytes] | None = None, place: tuple | None = None) -> dict:
     """The second game folder with the score clock `swf`, the texts {id: text} and the pictures {name: RGBA pixels} in it, in place of one made before.
-    place: (where the score clock goes, where it fades), see `scorebug.move`; only with `swf`. The game must not
+    language: the language file the texts go into, or several. place: (where the score clock goes, where it fades), see `scorebug.move`; only with `swf`. The game must not
     be running from it."""
     root, folder = Path(root).resolve(), Path(os.path.abspath(folder))
     if folder == root or root in folder.parents or folder in root.parents:
@@ -123,9 +123,11 @@ def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str
                 want += [(scorebug.COLLECTOR, k, v) for k, v in moved.items()]
     if texts:
         with GameFiles(root) as g:
-            put, file, data = words.plan(g, texts, language)
-            writes += put
-            want.append((None, file, data))
+            hints = []
+            for one in (language,) if isinstance(language, str) else language:
+                put, file, data = words.plan(g, texts, one, hints)
+                writes += put
+                want.append((None, file, data))
     spots = []                                                               # [(location in the archives, what it must hold)]
     if pictures:
         with GameFiles(root) as g:

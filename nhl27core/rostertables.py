@@ -35,9 +35,10 @@ def lowest(table: str) -> dict[str, int]:
     return {name: low for name, low in gamedata.load("field_names.json").get(table, {}).values()}
 
 
-def read(t: T.Table, c: dict, row: int, name: str):
+def read(t: T.Table, c: dict, row: int, name: str, low: dict | None = None):
+    """low: `lowest` of the table, for many reads in a row."""
     f = t.f[c[name]]
-    return t.text(row, f) if f["type"] == 0 else t.get(row, f) + lowest(t.name).get(name, 0)
+    return t.text(row, f) if f["type"] == 0 else t.get(row, f) + (lowest(t.name) if low is None else low).get(name, 0)
 
 
 def rows(t: T.Table, c: dict, name: str = "index") -> dict[int, int]:
@@ -86,17 +87,29 @@ def wrong(dec: bytes, changes: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- a team's jersey menu
-def gear(dec: bytes, team: int) -> list[dict]:
-    """The colour rows of a team's gear: [{"row", "kind", "brand", "era", "variant", "zones": [15 colours]}]; -1 = for all the others."""
-    t, c = T.TDB(bytes(dec)).table(GEAR), codes(GEAR)
-    return [{"row": i, **{k: read(t, c, i, n) for k, n in (("kind", "equipment"), ("brand", "brand"), ("era", "era"), ("variant", "variant"))},
-             "zones": [read(t, c, i, f"zone{z}") for z in range(1, 16)]}
-            for i in range(t.cur_records) if read(t, c, i, "team") == team and read(t, c, i, "equipment") >= 0]
+GLOVES, HELMET = 4, 7                                                # kinds of gear whose colours show in the game (2027-01-01)
 
 
-def menu(dec: bytes, team: int) -> list[dict]:
-    """The lines of a team's menu as the game shows them: [{"key": address, "home", "away", "light"}]."""
-    t, c = JU._table(dec), JU._codes()
+def gear(dec, team: int) -> list[dict]:
+    """The colour rows of a team's gear: [{"row", "kind", "brand", "era", "variant", "zones": [15 colours]}]; -1 = for all the others.
+    dec: a database, or its open gear table."""
+    t, c = dec if isinstance(dec, T.Table) else T.TDB(bytes(dec)).table(GEAR), codes(GEAR)
+    low = lowest(GEAR)
+    return [{"row": i, **{k: read(t, c, i, n, low) for k, n in (("kind", "equipment"), ("brand", "brand"), ("era", "era"), ("variant", "variant"))},
+             "zones": [read(t, c, i, f"zone{z}", low) for z in range(1, 16)]}
+            for i in range(t.cur_records) if read(t, c, i, "team", low) == team and read(t, c, i, "equipment", low) >= 0]
+
+
+def worn(pieces: list[dict], kind: int, era: int, variant: int) -> dict | None:
+    """The row of `gear` the game takes for a helmet or gloves with a jersey: its number counts more than its era, the first two numbers of
+    its address (era_club_number)."""
+    fit = [x for x in pieces if x["kind"] == kind and x["brand"] == -1 and x["era"] in (-1, era) and x["variant"] in (-1, variant)]
+    return max(fit, key=lambda x: (x["variant"] == variant, x["era"] == era), default=None)
+
+
+def menu(dec, team: int) -> list[dict]:
+    """The lines of a team's menu as the game shows them: [{"key": address, "home", "away", "light"}]. dec: a database, or its open table."""
+    t, c = dec if isinstance(dec, T.Table) else JU._table(dec), JU._codes()
     mine = [i for i, (row, _) in enumerate(JU._keys(t, c)) if row == team]
     keys = JU._keys(t, c)
     mine.sort(key=lambda i: t.get(i, c["orderid"]))

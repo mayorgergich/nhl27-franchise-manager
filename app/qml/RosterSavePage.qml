@@ -11,10 +11,10 @@ Item {
     Panel {
         id: chP
         x: 96; y: 200; width: 1100; height: 760 + rs.ex
-        Hdr { x: 24; y: 22; text: "PENDING EDITS · " + (rs.i.editedPlayers || 0) + " PLAYER" + (rs.i.editedPlayers === 1 ? "" : "S") + " · " + (rs.i.editedFields || 0) + " FIELD" + (rs.i.editedFields === 1 ? "" : "S") }
-        Chip { anchors.right: parent.right; anchors.rightMargin: 20; y: 12; visible: (rs.i.editedPlayers || 0) > 0; text: "DISCARD ALL"; height: 32; fontSize: 15; onClicked: Rosters.discard() }
+        Hdr { x: 24; y: 22; text: "PENDING EDITS · " + (rs.i.editedPlayers || 0) + " PLAYER" + (rs.i.editedPlayers === 1 ? "" : "S") + " · " + (rs.i.editedFields || 0) + " FIELD" + (rs.i.editedFields === 1 ? "" : "S") + (rs.i.editedTeams ? " · " + rs.i.editedTeams + " TEAM" + (rs.i.editedTeams === 1 ? "" : "S") : "") }
+        Chip { anchors.right: parent.right; anchors.rightMargin: 20; y: 12; visible: !!rs.i.pending; text: "DISCARD ALL"; height: 32; fontSize: 15; onClicked: Rosters.discard() }
         Small { x: 24; y: 48; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12; text: rs.i.ready ? "ON TOP OF " + rs.i.title : "NO ROSTER OPEN" }
-        Txt { x: 24; y: 92; visible: (rs.i.editedPlayers || 0) === 0; text: "NOTHING EDITED YET"; color: "#B9B9C0"; font.pixelSize: 19 }
+        Txt { x: 24; y: 92; visible: !rs.i.pending; text: "NOTHING EDITED YET"; color: "#B9B9C0"; font.pixelSize: 19 }
         ListView {
             id: chL
             x: 0; y: 74; width: parent.width; height: parent.height - 84; clip: true
@@ -31,7 +31,7 @@ Item {
                 Txt { anchors.right: parent.right; anchors.rightMargin: 24; y: 8; text: cr.modelData.ovr ? "OVR " + cr.modelData.ovr : ""; font.pixelSize: 19 }
                 Txt { id: ct; x: 24; y: 38; width: parent.width - 48; wrapMode: Text.WordWrap; text: cr.modelData.text; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 15 }
                 Rectangle { z: -1; anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; radius: 3; color: crma.containsMouse ? "#14FFFFFF" : "transparent" }
-                MouseArea { id: crma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Rosters.select(cr.modelData.pid); win.go("rplayers") } }
+                MouseArea { id: crma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (cr.modelData.row !== undefined) { TeamEdit.select(cr.modelData.row); win.go("rteams") } else { Rosters.select(cr.modelData.pid); win.go("rplayers") } }
                 Chip { anchors.right: parent.right; anchors.rightMargin: 120; y: 6; visible: cr.modelData.op !== undefined; text: "REMOVE"; height: 28; fontSize: 13
                        onClicked: Rosters.removeOp(cr.modelData.op) }
             }

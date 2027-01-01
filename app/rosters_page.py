@@ -48,6 +48,7 @@ class RosterManagerBoard(QObject):
         self._key = ""
         self._edits: dict[int, dict] = {}
         self._ops: list[dict] = []           # team moves and new players, in order
+        self._cells: dict[tuple, object] = {}        # values of teams, arenas and gear (app.teams_page): {(table, row, field): value}
         self._teams: list[dict] = []         # NHL + AHL teams of the open roster (rostermoves.teams)
         self._tab = "ratings"                # card: ratings | team | new
         self._dst = -1                       # TEAM tab: destination team number
@@ -74,6 +75,7 @@ class RosterManagerBoard(QObject):
         self._ovr_msg = ""                   # card: the overall edit's 'can't reach' note
         self._gt: dict[int, int] = {}        # card: next-season targets the player set (pid -> overall)
         self._org_cache = None
+        self.team_changes = list             # app.teams_page: what `_cells` says, for the SAVE page
         self._seen: dict[str, tuple] = {}    # slot -> (its files' stamp, content hash, a roster that opens)
         self._stamp = None                   # of the open roster when it was opened
         self._blocked = None
@@ -131,7 +133,7 @@ class RosterManagerBoard(QObject):
         self._lib = lib = self.read_library()
         self._active = RS.active_roster(self._dir())
         cur = next((x for x in lib if x["key"] == self._key), None)
-        if self._r and not (self._edits or self._ops) and (cur is None or cur["stamp"] != self._stamp):
+        if self._r and not self.pending() and (cur is None or cur["stamp"] != self._stamp):
             self._r = None                                    # deleted, or saved again in the game
         if not self._r:
             can = [x["key"] for x in lib if not x["locked"]]
@@ -146,9 +148,9 @@ class RosterManagerBoard(QObject):
     def openRoster(self, key):
         if key == self._key and self._r:
             return
-        if self._edits or self._ops:
+        if self.pending():
             n = self._get_info()["editedPlayers"]
-            self.b.toast.emit(f"save or discard your {n} edited player{'s' if n != 1 else ''} first", "error")
+            self.b.toast.emit(f"save or discard your {n} edited player{'s' if n != 1 else ''} first" if n else "save or discard your edited teams first", "error")
             return
         self._open(key)
 
@@ -162,6 +164,7 @@ class RosterManagerBoard(QObject):
             self._key = key
             self._edits = {}
             self._ops = []
+            self._cells = {}
             self._teams = RM.movable_teams(self._r.sd.dec)     # every real club (316), not only NHL / AHL
             self._op_msg = ""
             self._sel = -1
@@ -296,6 +299,9 @@ class RosterManagerBoard(QObject):
         except (ValueError, KeyError) as e:
             return str(e)
 
+    def pending(self) -> bool:
+        return bool(self._edits or self._ops or self._cells)
+
     def _dirty(self):
         self._rows_cache = None
         self._org_cache = None
@@ -309,6 +315,7 @@ class RosterManagerBoard(QObject):
         lock = self.b._lock                                   # polled by the backend; save() looks again itself
         nxt = RS.next_free(self._dir())
         n_fields = sum(len(v) for v in self._edits.values()) + len(self._ops)
+        teams = self.team_changes()
         cur = next((x for x in self._lib if x["key"] == self._key), None)
         # creating a franchise asks Default or Custom; Custom copies the active custom roster
         mine = next((x for x in self._lib if x["slot"] and x["slot"] == a.get("name")), None)
@@ -335,12 +342,13 @@ class RosterManagerBoard(QObject):
             "leagues": self._leagues(),
             "editedPlayers": len(set(self._edits) | {o["pid"] for o in self._ops if o["op"] == "move"})
                              + sum(1 for o in self._ops if o["op"] == "create"), "editedFields": n_fields,
+            "editedTeams": len(teams), "pending": self.pending(),
             "tab": self._tab, "opMsg": self._op_msg, "opOk": self._op_ok,
             "orgAvail": self._org_team() is not None, "view": self._view,
             "locked": lock.blocked, "lockText": lock.text.upper() if lock.blocked else "",
             "target": nxt[0] if nxt else "", "targetGame": nxt[1].upper() if nxt else "",
             "defaultName": nxt[1] if nxt else "", "name": self._name, "game": cur["game"] if cur else "",
-            "canSave": bool(r and (self._edits or self._ops) and nxt and not lock.blocked and not self._saving),
+            "canSave": bool(r and self.pending() and nxt and not lock.blocked and not self._saving),
             "msg": self._msg, "msgOk": self._msg_ok, "saveDir": str(self._dir()),
         }
 
@@ -644,7 +652,7 @@ class RosterManagerBoard(QObject):
                                     + (" · X-FACTORS CLEARED" if o.get("clearXf") else "")})
         out.sort(key=lambda x: (x.get("op", -1) >= 0, x["name"]))
         more = max(0, len(self._edits) - self.CHANGES_MAX) + max(0, len(self._ops) - self.CHANGES_MAX)
-        return out + ([{"pid": -1, "name": f"AND {more} MORE", "team": "", "ovr": "", "text": ""}] if more else [])
+        return self.team_changes() + out + ([{"pid": -1, "name": f"AND {more} MORE", "team": "", "ovr": "", "text": ""}] if more else [])
 
     changes = Property("QVariantList", _get_changes, notify=changed)
 
@@ -969,8 +977,9 @@ class RosterManagerBoard(QObject):
 
     @Slot()
     def discard(self):
-        if self._edits or self._ops or self._gt:
+        if self.pending() or self._gt:
             self._edits = {}
+            self._cells = {}
             self._ops = []
             self._gt = {}
             self._msg = ""
@@ -1054,12 +1063,12 @@ class RosterManagerBoard(QObject):
     def _save(self):
         self._saving = False
         try:
-            out = RS.save_new(self._r, self.b.folder, self._home(), self._name.strip(), self._edits, self._ops)
+            out = RS.save_new(self._r, self.b.folder, self._home(), self._name.strip(), self._edits, self._ops, cells=dict(self._cells))
         except (store.SafetyError, OSError, ValueError, KeyError) as e:
             self._msg, self._msg_ok = f"NOT SAVED: {e}".upper(), False
             self.refresh()
             return
-        self._edits, self._ops, self._r, self._key = {}, [], None, out["slot"]
+        self._edits, self._ops, self._cells, self._r, self._key = {}, [], {}, None, out["slot"]
         self.refresh()                                        # opens what was just saved: keep editing on top of it
         n = out["players"]
         self._msg, self._msg_ok = (f"SAVED: {out['title']} · {n} PLAYER{'S' if n != 1 else ''} · IN THE GAME IT IS "

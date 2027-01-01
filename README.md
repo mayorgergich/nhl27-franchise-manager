@@ -12,7 +12,7 @@ name next to NHL27 at the top left to switch:
 - [**Mods**](#mods): change how the game plays, make your own scorebug, and unlock jerseys the game leaves out of its menus.
 - [**Music**](#music): your own music, horns and goal songs in the game.
 
-**New here?** The [quick start](docs/QUICK-START.md) shows the first steps. There are also guides for [scorebugs](docs/SCOREBUG.md) and [headshots](docs/HEADSHOTS.md).
+**New here?** The [quick start](docs/QUICK-START.md) shows the first steps. There are also guides for [scorebugs](docs/SCOREBUG.md), [headshots](docs/HEADSHOTS.md) and [teams](docs/TEAMS.md).
 
 **Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
 
@@ -93,6 +93,7 @@ Start from the default roster of your own copy of the game or from a custom rost
 - **Moves:** put a player on any club in the NHL, AHL, ECHL, PWHL, junior or Europe, or swap two players. A
   spare takes the free place in the old club's lines.
 - **New players:** copy a similar player, then choose the name, the club and whether to keep the X-Factors.
+- **Teams:** change a club's names, colours, helmets, gloves, goal horn and arena, with a picture of the equipment as you pick colours. [How it works](docs/TEAMS.md)
 - **Headshots:** give any player your own photo. The app cuts out a plain background and places it like the game's portraits. [How it works](docs/HEADSHOTS.md)
 - **All fields:** every value the roster holds for a player, with a search. Most of them can be changed.
 - **Spreadsheet (CSV):** export every field of every player, or of one league, and open the files in Excel, LibreOffice or

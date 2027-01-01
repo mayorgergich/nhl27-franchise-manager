@@ -136,6 +136,14 @@ class RealGame(unittest.TestCase):
                 if team < 32:
                     self.assertEqual([x["key"] for x in RT.menu(RT.arrange(dec, team, order[::-1]), team)], order[::-1])
             self.assertFalse([x for x in left if x < 32])
+            gear, jerseys = db.table(RT.GEAR), db.table(RT.JERSEY)
+            for club in range(32):                           # the home and away jersey of every NHL club have a helmet and gloves, and are not number 0 and 1
+                pieces, spots = RT.gear(gear, club), {k: x["key"].split("_") for x in RT.menu(jerseys, club) for k in ("home", "away") if x[k]}
+                self.assertEqual(set(spots), {"home", "away"})
+                for era, _, number in spots.values():
+                    self.assertGreater(int(number), 1)
+                    for kind in (RT.HELMET, RT.GLOVES):
+                        self.assertIsNotNone(RT.worn(pieces, kind, int(era), int(number)), (club, kind))
             print("menus that can be sorted:", sorted_, "left alone:", len(left))
 
 

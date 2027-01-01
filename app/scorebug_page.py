@@ -9,7 +9,8 @@ use, every START of the app on Linux starts that folder (`Presets.root`); on Win
 player chooses it there once. A design can belong to clubs: then the game folder holds them all (app.clockset), and the clock shows the
 one of the home club, or else of the away club, and the one in use in every other match. After an update of the game the folder is out of date: it is not used until it is made again.
 Registered in QML as `Scorebug`, the preview is image://clock/<n>. settings: scorebug (the folder in use, "" = the game's own),
-scorebug_clubs ({club: the folder of its design}), scorebug_made (which state of the designs the game folder holds), heads_made (which state of the headshots, app.headshots)."""
+scorebug_clubs ({club: the folder of its design}), scorebug_made (which state of the designs the game folder holds), heads_made (which state of the headshots, app.headshots),
+names_made (the same of the clubs' new names, app.teams_page)."""
 from __future__ import annotations
 
 import hashlib
@@ -27,7 +28,7 @@ from PySide6.QtQuick import QQuickImageProvider
 
 from app import bugfile as BF, clockart as CA, clockset, customs
 from nhl27core import emulator, faceoff as FO, media, store
-from nhl27core.gamefiles import clockswitch, gamefolder as GF, scorebug as SB
+from nhl27core.gamefiles import clockswitch, gamefolder as GF, scorebug as SB, texts as TX
 from nhl27core.gamefiles.archive import GameFilesError
 
 ERRORS = (OSError, ValueError, LookupError, GameFilesError, zlib.error)
@@ -62,6 +63,7 @@ class ScorebugBoard(QObject):
         self._kit_error, self._designs, self._art = "", {}, {}
         self._done.connect(lambda f: f())
         self.heads = None                                    # app.headshots: pictures() and state()
+        self.names = None                                    # app.teams_page: texts(), state() and shorts()
         presets.root, presets.game = self.root, self.game
         presets.changed.connect(self.changed)
 
@@ -93,8 +95,8 @@ class ScorebugBoard(QObject):
         return game.parent / PLACE / game.name
 
     def root(self) -> Path:
-        """For START: the second folder while a score clock or a headshot is in use and the folder fits the game."""
-        if (self._used() or self.b.home.settings().get("scorebug_made") or self.b.home.settings().get("heads_made")) and not FO.WINDOWS:
+        """For START: the second folder while a score clock, a headshot or a new name is in use and the folder fits the game."""
+        if (self._used() or self.b.home.settings().get("scorebug_made") or self.b.home.settings().get("heads_made") or self.b.home.settings().get("names_made")) and not FO.WINDOWS:
             made = GF.state(self.folder())
             if made and not made["old"]:
                 return self.folder()
@@ -148,7 +150,8 @@ class ScorebugBoard(QObject):
     def _whole_state(self, key) -> str:
         """The same for everything that comes into the game folder with `key` in use."""
         own, clubs = self._state(key) if self._own(key) else "", self._clubs()
-        return hashlib.sha1(json.dumps([own, [(c, self._state(k)) for c, k in clubs.items()]]).encode()).hexdigest() if clubs else own
+        short = {c: x for c, x in self.names.shorts().items() if c in clubs} if self.names else {}       # the clock knows a club by its short name
+        return hashlib.sha1(json.dumps([own, [(c, self._state(k)) for c, k in clubs.items()], *([short] if short else [])]).encode()).hexdigest() if clubs else own
 
     def _picture(self, key) -> QImage:
         """The logo or the finished picture of a design, prepared once."""
@@ -479,33 +482,35 @@ class ScorebugBoard(QObject):
         made, heads = self._whole_state(pick), self.heads
         design, art = (dict(self._design(pick)), QImage(self._picture(pick))) if own else ({}, None)
         faces, state = (heads.pictures(), heads.state()) if heads else ({}, "")
+        named, shorts = (self.names.state(), self.names.shorts()) if self.names else ("", {})
         others = list(dict.fromkeys(k for k in clubs.values() if k != pick))
         theirs = [(dict(self._design(k)), QImage(self._picture(k))) for k in others]
 
         def work():
             if emulator.find_emulators():
                 raise ValueError("close NHL 27 first")
+            more = {"pictures": faces, "texts": self.names.texts(game), "language": TX.LANGUAGES} if named else {"pictures": faces}
             if clubs:
                 first = (design, art) if own else (self._dir() / pick / CLOCK).read_bytes() if pick else SB.original(game)
-                swf, pictures, place = clockset.build(SB.original(game), [first, *theirs], {c: others.index(k) + 1 if k != pick else 0 for c, k in clubs.items()}, self._kit)
-                GF.make(game, folder, swf, "SCOREBUGS", pictures={**pictures, **faces}, place=place)
+                swf, pictures, place = clockset.build(SB.original(game), [first, *theirs], {c: others.index(k) + 1 if k != pick else 0 for c, k in clubs.items()}, self._kit, shorts)
+                GF.make(game, folder, swf, "SCOREBUGS", **{**more, "pictures": {**pictures, **faces}}, place=place)
             elif own:
-                GF.make(game, folder, CA.clock(SB.original(game), design, not art.isNull()), design["name"], pictures={**CA.pictures(design, art, self._kit), **faces}, place=CA.place(design))
+                GF.make(game, folder, CA.clock(SB.original(game), design, not art.isNull()), design["name"], **{**more, "pictures": {**CA.pictures(design, art, self._kit), **faces}}, place=CA.place(design))
             elif pick:
-                GF.make(game, folder, (self._dir() / pick / CLOCK).read_bytes(), pick, pictures=faces)
-            elif faces:
-                GF.make(game, folder, None, "", pictures=faces)
+                GF.make(game, folder, (self._dir() / pick / CLOCK).read_bytes(), pick, **more)
+            elif faces or named:
+                GF.make(game, folder, None, "", **more)
             else:
                 GF.remove(folder)
                 if folder.parent.is_dir() and not any(folder.parent.iterdir()):
                     folder.parent.rmdir()
 
         def after(_):
-            self.b.home.save_settings(scorebug=pick, scorebug_made=made, heads_made=state)
+            self.b.home.save_settings(scorebug=pick, scorebug_made=made, heads_made=state, names_made=named)
             self._say("")                                    # the list says what is in use
             self._presets.changed.emit()
             then()
-        self._later("MAKING THE GAME FOLDER…" if pick or clubs or faces else "PUTTING IT BACK…", work, after)
+        self._later("MAKING THE GAME FOLDER…" if pick or clubs or faces or named else "PUTTING IT BACK…", work, after)
 
     @Slot()
     def remove(self):

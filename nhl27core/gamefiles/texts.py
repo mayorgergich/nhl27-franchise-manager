@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 import struct
+import unicodedata
+from difflib import SequenceMatcher
 
 from ..container import crc_mpeg2
 from ..tdb import TDB
@@ -16,6 +18,7 @@ from .archive import GameFiles
 EMPTY = 0xFFFFFFFF                                          # where an entry without a text points
 ROOM = re.compile(r"TXT_NHL16_PATCH_(3_)?NOTES(_GAMEPLAY)?")
 # what an entry says about a team -> the ids it goes by; {} is the number of the team or its short name
+LANGUAGES = ("eng_us", "fre_fr", "ger_de", "swe_se", "fin_fi", "cze_cz", "lng_lg")
 IDS = {"name": ("NHLTeamName_{}",), "abbr": ("NHLTeamName_Abbr3_{}", "X_XLA_TEAM_{}"), "city": ("NHLCityName_{}", "CITYLINE1_{}", "TEAMLINE1_{}"),
        "nickname": ("NICKLINE2_{}", "TEAMLINE2_{}", "TXT_NICKNAME_{}", "TXT_NICKNAME_ALT_{}")}
 
@@ -27,7 +30,8 @@ class TextsError(ValueError):
 class _Part:
     """One table of a language file."""
 
-    def __init__(self, data, t):
+    def __init__(self, data, t, hint=None):
+        """hint: {id: entry} of this table in another language. It counts only where the ids asked for (`sure`) are really there."""
         self.data, self.t, self.base = data, t, t.records_end
         self.entries = [struct.unpack_from("<II", t.record_bytes(i), 0) for i in range(t.cur_records)]
         self.nodes = [data[self.base + 4 * i:self.base + 4 * i + 4] for i in range(min(map(min, self.entries)) // 4)]
@@ -40,7 +44,14 @@ class _Part:
                     todo.append((after, bits + str(side)))
                 else:
                     self.codes[byte] = bits + str(side)
-        self.ids = {self.text(key, 1)[0].lower(): i for i, (key, _) in enumerate(self.entries)}
+        self.ids = hint or self.read_ids()
+
+    def read_ids(self) -> dict[str, int]:
+        return {self.text(key, 1)[0].lower(): i for i, (key, _) in enumerate(self.entries)}
+
+    def sure(self, ids) -> bool:
+        """Every one of `ids` that the hint knows lies where it says."""
+        return all(self.ids[k] < len(self.entries) and self.text(self.entries[self.ids[k]][0], 1)[0].lower() == k for k in ids if k in self.ids)
 
     def text(self, at, head) -> tuple[str, int]:
         """(text, the bytes it takes)"""
@@ -67,11 +78,24 @@ class _Part:
         return len(raw).to_bytes(2, "big") + int(bits or "0", 2).to_bytes(len(bits) // 8, "big")
 
 
-def change(data: bytes, words: dict[str, str]) -> list[tuple[int, bytes]]:
-    """[(place in the language file, bytes)] that give the ids of `words` their new texts. Every id must be there."""
+def _parts(data: bytes, tables, wanted, hints: list | None) -> list[_Part]:
+    """The tables with texts. Reading every id takes seconds: with `hints` (a list, filled by the first language) the others are only checked."""
+    if hints and len(hints) == len(tables):
+        parts = [_Part(data, t, h) for t, h in zip(tables, hints)]
+        if all(p.sure({*wanted, *(k for k in p.ids if ROOM.fullmatch(k.upper()))}) for p in parts):
+            return parts
+    parts = [_Part(data, t) for t in tables]
+    if hints is not None:
+        hints[:] = [p.ids for p in parts]
+    return parts
+
+
+def change(data: bytes, words: dict[str, str], hints: list | None = None) -> list[tuple[int, bytes]]:
+    """[(place in the language file, bytes)] that give the ids of `words` their new texts. Every id must be there. hints: see `_parts`."""
     tables = TDB(data).tables
     ends = {t.start: min([x.start for x in tables if x.start > t.start], default=len(data)) for t in tables}
-    parts, out, left = [_Part(data, t) for t in tables if t.cur_records], [], {k.lower(): v for k, v in words.items()}
+    left, out = {k.lower(): v for k, v in words.items()}, []
+    parts = _parts(data, [t for t in tables if t.cur_records], set(left), hints)
     for p in parts:
         mine = {k: left.pop(k) for k in list(left) if k in p.ids}
         if not mine:
@@ -108,10 +132,25 @@ def apply(data: bytes, writes) -> bytes:
     return bytes(out)
 
 
-def team(texts: dict[str, str], number: int, short: str, new: dict[str, str]) -> dict[str, str]:
+def alike(a: str, b: str) -> bool:
+    """Two spellings of one club: Québec / Quebec Remparts, Sault Ste. Marie / Soo Greyhounds, TPS Turku / Turku TPS."""
+    plain = lambda s: re.sub(r"[^a-z ]", "", unicodedata.normalize("NFKD", s.lower()).replace("/", " "))                     # noqa: E731
+    a, b = plain(a), plain(b)
+    return bool({w for w in a.split() if len(w) > 2} & set(b.split())) or SequenceMatcher(None, a.replace(" ", ""), b.replace(" ", "")).ratio() > 0.6
+
+
+def team(texts: dict[str, str], number: int, short: str, new: dict[str, str], full: str = "") -> dict[str, str]:
     """{text id: new text} for a team: `new` is {"name", "abbr", "city", "nickname"} or some of them. `short` is its artabbr. An id with
-    the short name is only taken when it says the same as the one with the number: clubs of other leagues share short names."""
+    the short name is only taken when it says the same as the one with the number: clubs of other leagues share short names.
+    full: the club's whole name. Where the short name stands for it, its ids count and the number's only if they agree: the numbers of four
+    clubs of the league still say ATL, ARZ, Eastern and Western, and those of other leagues have none."""
     have, out = {k.lower(): v for k, v in texts.items()}, {}
+    if full and alike(full, have.get(f"nhlteamname_{short}".lower(), "")):
+        for what, text in new.items():
+            ids = {k: have[k] for i in IDS[what] if (k := i.format(short).lower()) in have}
+            out.update(dict.fromkeys(ids, text))
+            out.update({k: text for i in IDS[what] if have.get(k := i.format(number).lower()) in set(ids.values())})
+        return out
     for what, text in new.items():
         now = {have[i.format(number).lower()] for i in IDS[what] if i.format(number).lower() in have}
         for i in IDS[what]:
@@ -122,11 +161,11 @@ def team(texts: dict[str, str], number: int, short: str, new: dict[str, str]) ->
     return out
 
 
-def plan(g: GameFiles, words: dict[str, str], language="eng_us") -> tuple[list[tuple[str, int, bytes]], str, bytes]:
+def plan(g: GameFiles, words: dict[str, str], language="eng_us", hints: list | None = None) -> tuple[list[tuple[str, int, bytes]], str, bytes]:
     """(what to write: [(archive, offset, bytes)], the file, as the game will read it)."""
     from .scorebug import _pieces
     name = g.find(f"loc/{language}.db")
     guid, start, _ = g._files[name]
     data = g.read(name)
-    writes = change(data, words)
+    writes = change(data, words, hints)
     return [x for at, b in writes for x in _pieces(g, guid, start + at, b)], name, apply(data, writes)
