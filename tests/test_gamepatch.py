@@ -105,8 +105,7 @@ class SmallProgramTests(unittest.TestCase):
             g, call = self.program(*before, kind=kind)
             s = g.at_call(call)
             self.assertEqual((s.default, s.where), (0, None), what)
-            with self.assertRaises(GP.Refused, msg=what):
-                GP.takes(s, True if kind == "bool" else 1)
+            GP.takes(s, True if kind == "bool" else 1)                               # through a step of ours
         g, call = self.program(GP.ON, b"\x45\x31\xc9", kind="int")                   # only a part of a number: not understood
         self.assertIsNone(g.at_call(call))
 
@@ -118,13 +117,18 @@ class GameTests(unittest.TestCase):
         cls.game = GP.Game(GAME)
         cls.bouncy = GP.load_preset(GP.BUILT_IN / "bouncy-puck.nhl27preset")
 
+    def copy(self):
+        t = copy.copy(self.game)
+        t._found, t._how = None, {}
+        return t
+
     def test_bouncy_puck(self):
         d = GP.make(self.game, [self.bouncy, GP.load_preset(GP.BUILT_IN / "bounce-only.nhl27preset")])
         self.assertEqual(len(d["mods"][0]["memory"]), 3)
-        t = copy.copy(self.game)
+        t = self.copy()
         t.m = bytes(self.apply(d)[0])
         for c in self.bouncy["changes"]:
-            self.assertAlmostEqual(t.setting(c["name"], t.names([c["name"]])[c["name"]]).default, c["value"], 6)
+            self.assertAlmostEqual(t.setting(c["name"]).default, c["value"], 6)
         self.assertEqual((d["id"], d["version"], d["process"]), ("PPSA34063", "01.003.001", "eboot.bin"))
 
     def test_check_gives_the_games_own_numbers_or_the_reason(self):
@@ -134,8 +138,9 @@ class GameTests(unittest.TestCase):
         self.assertEqual({k: round(v, 4) for k, v in ok["defaults"].items()},
                          {"gPuckCoefRest": 0.35, "gPuckAngularDampingIce": 0.1, "gPuckAngularDamping": 0.008})
         self.assertEqual(ok["error"], "")
-        for r, word in ((old, "01.004.000"), (far, "outside"), (unknown, "0 places"), (kind, "a number"), (zero, "no room"), (twice, "2 places")):
+        for r, word in ((old, "01.004.000"), (far, "outside"), (unknown, "not set in the way"), (kind, "a number")):
             self.assertIn(word, r["error"])
+        self.assertEqual((zero["error"], twice["error"]), ("", ""))
         with self.assertRaises(GP.Refused):
             GP.make(self.game, [preset(value=1.5)])
         with self.assertRaises(GP.Refused):
@@ -166,11 +171,10 @@ class GameTests(unittest.TestCase):
         p["changes"] = [{"name": n, "label": n, "value": v} for n, v in
                         (("gPuckRolledBackMinFramesForRollbackShot", 7), ("gCFEnableEASHLInstruction", False), ("gPuckCoefRest", 0.6180123))]
         m, new = self.apply(GP.make(self.game, [p]))
-        t = copy.copy(self.game)
+        t = self.copy()
         t.m = bytes(m)
-        leas = t.names([c["name"] for c in p["changes"]])
-        self.assertEqual([t.setting(c["name"], leas[c["name"]]).default for c in p["changes"][:2]], [7, False])
-        load = self.game.setting("gPuckCoefRest", leas["gPuckCoefRest"]).where
+        self.assertEqual([t.setting(c["name"]).default for c in p["changes"][:2]], [7, False])
+        load = self.game.setting("gPuckCoefRest").where
         self.assertAlmostEqual(new[load + 8 + struct.unpack("<i", t.read(load + 4, 4))[0]], 0.6180123, 6)
         self.assertEqual(len(new), 1)
         self.assertEqual(GP.check(self.game, [preset(knob="gPuckRolledBackMinFramesForRollbackShot", value=2.5)])[0]["error"][-14:], "a whole number")
@@ -185,39 +189,73 @@ class GameTests(unittest.TestCase):
         self.assertEqual(GP.make(g, [preset(knob="gDoPuckHops", value=False)])["mods"][0]["memory"], [])
         off = [s for s, _, _ in g.all_settings() if s.type == "bool" and not s.default]
         self.assertGreater(len(off), 1000)
+        off = [s for s in off if s.where is not None and not s.twin]
         self.assertEqual({g.read(s.where, 3) for s in off}, {GP.OFF})
         p["changes"] = [{"name": s.name, "label": s.name, "value": True} for s in off]
         d = GP.make(g, [p])
         self.assertEqual(GP.join(g, [d]), d)
-        t = copy.copy(g)
+        t = self.copy()
         t.m = bytes(self.apply(d)[0])
         self.assertEqual(len(t.m), len(g.m))
         for s in off:
-            self.assertEqual(t.at_call(s.call), s._replace(default=True), s.name)
+            self.assertEqual(t.at_call(s.call, *g._how[s.call]), s._replace(default=True), s.name)
+
+    def test_numbers_without_a_place_of_their_own(self):
+        """All of them at once: the call of each goes to a step that holds the wanted number and ends at the same constructor."""
+        g, p, want = self.game, preset(), {}
+        for s, _, _ in g.all_settings():
+            if s.where is None and (s.most is None or s.least is None or s.least <= s.most):
+                v = next((x for x in (s.most, s.least, True) if x is not None and (s.type == "bool") == isinstance(x, bool) and not GP.same(s, x)), None)
+                if v is not None:
+                    want[s] = v
+        self.assertGreater(len(want), 3900)
+        p["changes"] = [{"name": s.name, "label": s.name, "value": v} for s, v in want.items()]
+        d = GP.make(g, [p])
+        self.assertEqual(GP.join(g, [d]), d)
+        memory = {int(e["offset"], 16): bytes.fromhex(e["on"]) for e in d["mods"][0]["memory"]}
+        self.assertLess(max(memory) + 16, GP.NEW + GP.PAGE + 1)
+        for s, v in want.items():
+            at = s.call + 5 + struct.unpack("<i", memory[s.call][1:])[0]
+            code = memory[at]
+            n = 9 if s.type == "float" else 6
+            self.assertEqual((memory[s.call][0], code[:n], code[n]), (0xE8, GP._step(s.type, v), 0xE9), s.name)
+            old = s.call + 5 + struct.unpack("<i", g.read(s.call + 1, 4))[0]
+            self.assertEqual(at + n + 5 + struct.unpack("<i", code[n + 1:n + 5])[0], old, s.name)
+        self.assertEqual((GP._step("float", .5).hex(), GP._step("int", 7).hex()), ("b80000003fc5f96ec0", "41b807000000"))      # mov eax; vmovd xmm0,eax | mov r8d
+
+    def test_the_second_name_of_a_setting(self):
+        """Another tool's list calls some settings by their label, which is another one of the game's names."""
+        g = self.game
+        self.assertEqual(g.setting("gBBSizeForPlayerControllerPuckTest").name, "gBBPaddingForPlayerControllerPuckTest")
+        a, b = (preset(n, 3.0, knob="gBB" + n + "ForPlayerControllerPuckTest") for n in ("Padding", "Size"))
+        self.assertEqual(GP.make(g, [a, b])["mods"][0]["memory"], GP.make(g, [a])["mods"][0]["memory"])
+        b["changes"][0]["value"] = 4.0
+        with self.assertRaises(GP.Refused):
+            GP.make(g, [a, b])
 
     def test_all_settings(self):
         rows = self.game.all_settings()
         by = {s.name: (s, group) for s, group, _ in rows}
         self.assertEqual(len(by), len(rows))
-        self.assertGreater(len(rows), 19_000)
+        self.assertGreater(len(rows), 24_500)
         self.assertEqual(by["gPuckCoefRest"][1], "Physics/Materials")
         self.assertEqual(by["gACTOR_IsLeaving_NewMethod"][1], "AI/LineChange")      # its group comes from a register set long before
-        self.assertNotIn("gMinHopSpeedEffect", by)                                   # a number that is 0 in the game: no room
         self.assertEqual((by["gDoPuckHops"][0].default, by["gDoPuckHops"][1]), (False, "Physics/Puck/Hops"))
-        self.assertNotIn("gGoalieDumpPuckSpeed", by)                                 # set in two places
+        self.assertEqual([by[n][0].default for n in ("gAvoidGoalieRadius", "gGoalieDumpPuckSpeed")], [2, 39])
+        self.assertAlmostEqual(by["gAvoidGoalieRadius:2"][0].default, 4.8, 5)        # one name, two settings
+        self.assertIsNotNone(by["gHUT_StreamlineModeEnter"][0].twin)                 # one setting, made twice
         # every setting offered by the editor must be one that can really be patched: a sample from the whole list
-        pick = [s for s, _, _ in rows[::97]]
+        pick = [s for s, _, _ in rows[::97] if s.where is not None]
         p = preset()
         p["changes"] = [{"name": s.name, "label": s.name, "value": (not s.default) if s.type == "bool" else s.least if s.least is not None and s.least != s.default else s.default} for s in pick]
         self.assertEqual(GP.check(self.game, [p])[0]["error"], "")
         d = GP.make(self.game, [p])
         m, new = self.apply(d)
-        t = copy.copy(self.game)
+        t = self.copy()
         t.m = bytes(m)
-        leas = t.names([c["name"] for c in p["changes"]])
         for c, s in zip(p["changes"], pick):
             if s.type != "float":
-                self.assertEqual(t.setting(s.name, leas[s.name]).default, c["value"], s.name)
+                self.assertEqual(t.setting(s.name).default, c["value"], s.name)
             else:
                 at = s.where + 8 + struct.unpack("<i", t.read(s.where + 4, 4))[0]
                 self.assertEqual(new[at] if at in new else struct.unpack("<f", t.read(at, 4))[0], struct.unpack("<f", struct.pack("<f", c["value"]))[0], s.name)
@@ -227,8 +265,7 @@ class GameTests(unittest.TestCase):
         constant or at padding in the code; plus a changed maximum and a change that is no tuning at all."""
         g, m = self.game, bytearray(self.game.m)
         names = ["gPuckCoefRest", "gPuckAngularDamping", "gPuckRolledBackMinFramesForRollbackShot", "gCFEnableEASHLInstruction", "gHustleStrengthMalus", "gDoPuckHops"]
-        leas = g.names(names)
-        s = {n: g.setting(n, leas[n]) for n in names}
+        s = {n: g.setting(n) for n in names}
         code, size, place, _ = g.code
         pad = m.index(b"\xcc" * 16, place) + 3 & ~3
         pad += (code - place - pad) % 4
@@ -585,7 +622,7 @@ class BoardTests(unittest.TestCase):
         self.addCleanup(t._timer.stop)
 
         def s(name, kind, default, least=None, most=None):
-            return GP.Setting(name, kind, default, least, most, 1, 1, 1), "AI/Goalie/X", name + " label"
+            return GP.Setting(name, kind, default, least, most, 1, 1), "AI/Goalie/X", name + " label"
         t._on_read((("PPSA34063", "01.003.001"), t._named([s("a", "float", 0.5, 0.0, 1.0), s("b", "int", 3, 1, 9), s("c", "bool", True)])))
         t.setArea("")
         self.assertEqual([x["label"] for x in t.info["areas"]], ["BASICS", "ALL SETTINGS", "★ FAVOURITES", "IN THIS PRESET", "GOALIE"])

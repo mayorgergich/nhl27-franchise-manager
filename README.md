@@ -166,8 +166,8 @@ Good to know:
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.
 - A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.
-- On/off settings work both ways, also the ones that are off in the normal game, such as **Puck hops**. Numbers that are 0 in the normal game
-  can't be changed yet.
+- On/off settings work both ways, also the ones that are off in the normal game, such as **Puck hops**, and numbers that are 0 can be changed too.
+- Some settings have two names in the game. The search finds both, and the tip shows them.
 - Your own music from the [Music](#music) mode starts together with the presets.
 - On Windows the app adds one option to Faceoff's settings for NHL 27 while it waits for **PLAY**, and takes it out again when the game runs.
 - Played with so far, on Linux: both included presets, decimals made on the Tuning page, **Bouncy puck** together with own music, and **Puck hops**
