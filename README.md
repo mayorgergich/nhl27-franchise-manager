@@ -175,7 +175,7 @@ From the source, on any Linux with Python 3.12 or newer: `python -m pip install 
 The first start asks for two folders:
 
 - **Saves**: your Faceoff folder (or its `_SaveData`)
-- **Game**: the NHL 27 folder Faceoff starts, with `Data` and `Patch` in it
+- **Game**: the NHL 27 folder Faceoff starts, with `Data` and `Patch` in it. A packed game (`ampr_zstd` files) works too
 
 The app then reads the game's tables and texts once, which takes a few seconds, and again after a game update.
 
