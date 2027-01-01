@@ -13,7 +13,9 @@ sys.path.append(str(ROOT / "music"))
 
 import engine  # noqa: E402
 import match_log  # noqa: E402
-import music_manager as M  # noqa: E402
+
+sys.path.remove(str(ROOT / "music"))
+sys.modules.pop("packed", None)                              # nhl27core has one of the same name, which test_packed wants
 
 FACTS = dict(event="facts", type=1, started=1, teams=[1, 2], score=[0, 0], scorer=-1, scorer_name="")
 

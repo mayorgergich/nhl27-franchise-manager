@@ -229,6 +229,8 @@ class MusicBoard(QObject):
             notes.append(f"Reading the game's songs: {v['reading']:.0%}")
         elif v.get("list_problem"):
             notes.append(v["list_problem"])
+        if v and self.link.old:
+            notes.append("Updated: the new music part starts when the game is closed")
         get = self._ffmpeg()
         notes += [get["about"] if x == "FFmpeg" and get else f"{x} is missing" for x in v.get("missing", [])]
         if self._error:

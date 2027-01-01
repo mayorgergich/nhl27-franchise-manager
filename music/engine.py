@@ -479,7 +479,7 @@ class Engine:
             self.installer.start()
 
     def do_here(self):
-        return dict(pid=os.getpid())
+        return dict(pid=os.getpid(), version=self.m.notes.version)
 
     def do_end(self):
         self.ended.set()

@@ -28,6 +28,7 @@ class MatchLog:
 
     def __init__(self, folder, manager):
         self.folder, self.m, self.on = folder, manager, False
+        self.version = version()                # now: an update puts other files here while this engine still runs
         self.lines, self.thread = queue.Queue(), None
         self.fresh()
 
@@ -91,7 +92,7 @@ class MatchLog:
             self.thread = threading.Thread(target=self.write, daemon=True); self.thread.start()
         self.open = True
         self.lines.put((time.strftime("match-%Y-%m-%d_%H-%M-%S.txt"),))
-        self.put(f"NHL 27 Manager {version()}, match log of {time.strftime('%Y-%m-%d')}\n{platform.system()} {platform.release()}, {platform.version() if sys.platform == 'win32' else platform.machine()}\n"
+        self.put(f"NHL 27 Manager {self.version}, match log of {time.strftime('%Y-%m-%d')}\n{platform.system()} {platform.release()}, {platform.version() if sys.platform == 'win32' else platform.machine()}\n"
                  "Left: the time, then the period and the game's clock. \"Yours\" is music you have set.\n")
 
     # --- what is set
