@@ -9,7 +9,7 @@ import re
 import struct
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QImageReader, QLinearGradient, QPainter, QPainterPath, QPen
 
 from nhl27core.gamefiles import clockskin as C, pictures as P
 from nhl27core.gamefiles.archive import GameFiles, decompress, zstd
@@ -95,7 +95,10 @@ class Kit:
 
 def logo(path, cut=True) -> QImage:
     """The player's logo without empty edges; with `cut` a plain background around it goes too. An empty image when it can't be read."""
-    im = QImage(str(path))
+    read = QImageReader(str(path))
+    if bytes(read.format()) in (b"svg", b"svgz") and not read.size().isEmpty():        # drawn, not a picture: as large as it is of use
+        read.setScaledSize(read.size().scaled(600, 600, Qt.AspectRatioMode.KeepAspectRatio))
+    im = read.read()
     if im.isNull():
         return im
     if max(im.width(), im.height()) > 600:
