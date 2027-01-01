@@ -47,5 +47,12 @@ Panel {
                      Info { anchors.verticalCenter: parent.verticalCenter; tip: "Your music player or browser. A browser gives the sound of all its tabs." + (start.p.windows ? " Not yet tried on a real Windows PC." : "") } }
                Drop { objectName: "musicPlayer"; width: Math.min(natural, 300); anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; label: ""; value: start.i.player || "AUTOMATIC"; options: start.i.players || []
                       enabled: start.can; onPicked: function(v) { Music.player(v) } } }
+        Item { width: parent.width; height: 34
+               Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
+                     Txt { text: "MATCH LOG"; font.pixelSize: 22 }
+                     Info { anchors.verticalCenter: parent.verticalCenter; tip: "While on, every start of the game writes a text file: what happened, which song played and why. For reporting a problem. The last 20 are kept, on this computer only." } }
+               Row { spacing: 14; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                     Chip { objectName: "openLogs"; height: 32; fontSize: 14; text: "OPEN FOLDER"; onClicked: Music.openLogs() }
+                     Toggle { objectName: "switch-log"; on: !!start.i.log; can: !!start.i.canLog; onClicked: Music.toggleLog() } } }
     }
 }

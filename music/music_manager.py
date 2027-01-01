@@ -276,7 +276,7 @@ class Voice:
 
 class Manager:
     def __init__(self, path, log=None):
-        self.path, self.base, self.log = path, os.path.dirname(os.path.abspath(path)), log
+        self.path, self.base, self.log, self.notes = path, os.path.dirname(os.path.abspath(path)), log, None
         self.lock = threading.RLock()
         self.conf = dict(port=PORT, player="auto", events={}, volumes=2)
         if os.path.isfile(path):
@@ -665,6 +665,8 @@ class Manager:
             self.conn.sendall(struct.pack("<IB", len(payload) + 1, kind) + payload)
 
     def event(self, **what):
+        if self.notes:
+            self.notes.add(what)                # the match log that a player can switch on
         if self.log:
             self.log.write(json.dumps(dict(t=round(time.time(), 3), **what)) + "\n"); self.log.flush()
 
@@ -950,7 +952,7 @@ class Manager:
             if e is not None and not e.own:
                 e.own = e.decide()
             e = self.swap.get(song, e)
-        self.event(event="start", voice=voice, song=song, name=self.names.get(song), key=keys[0], own=e.source.name if action == OWN and e and e.source else None, off=song in self.gone, action=action, volume=e.volume if e else None, gain=e.gain if e else None, cue_frames=from_cue, blocks=blocks, total=total)
+        self.event(event="start", voice=voice, song=song, name=self.names.get(song), key=keys[0], line=keys[-1], ours=e.key if e else None, own=e.source.name if action == OWN and e and e.source else None, off=song in self.gone, action=action, volume=e.volume if e else None, gain=e.gain if e else None, cue_frames=from_cue, blocks=blocks, total=total)
         if keys[-1] in ARENA:
             self.songs_now[voice] = song, total
         if self.place_of(voice, keys[-1]):
@@ -1477,6 +1479,7 @@ class Manager:
             self.drop, self.dropped, self.songs_now = 0, 0, {}
             self.send_table()
             self.build()
+            self.event(event="connected")
         while True:
             size, kind = struct.unpack("<IB", self.receive(conn, 5))
             if not 1 <= size <= 4096:
@@ -1499,6 +1502,8 @@ class Manager:
     def reset(self):
         """The game is gone, and with it everything that was laid ready."""
         with self.lock:
+            if self.conn:
+                self.event(event="gone")
             self.conn, self.playing, self.home = None, None, None
             events, self.events, self.openings, self.voices, self.by_song = self.events, {}, {}, {}, {}
             for e in events.values():

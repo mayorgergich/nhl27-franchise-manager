@@ -203,6 +203,10 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
 - **PLAYERS:** a goal song for a single player, also for your own pro. It is heard in every arena.
 - **GAME SONGS:** every song of the game, and of your own folders: listen to it, or switch it off.
 - **START NHL 27** starts the game with your music and with the presets that are on. Changes you make while the game runs are heard at once.
+- **MATCH LOG:** off until you switch it on. While it is on, every start of the game writes a text file: goals, whistles and penalties, each song of
+  the game, what was heard in its place, and why. Something sounds wrong? Switch it on, play until it happens, press **OPEN FOLDER** and add the
+  newest file to your [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues). It names your song files, your settings and the
+  players who score, but no folders. The last 20 files are kept, and only on your PC.
 
 Good to know:
 
