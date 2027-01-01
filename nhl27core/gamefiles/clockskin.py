@@ -368,11 +368,12 @@ def _apart(code: Code, period: tuple[int, int], time: tuple[int, int]) -> None:
     code.last("setData", out + b"".join(code.part(n) + b"\x27\x61" + seen for n in ("_bgMount", "_bgTextureMount", "_dividerMount")))
 
 
-def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None) -> bytes:
+def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None, score=None) -> bytes:
     """The score clock `swf` with the layers `front` and `back` at `at` (from the clock's upper left corner), the clubs' logos in their
     rows, and `styles`: {part such as "Team": {list: {value: number or font}}}; the values under "+" are new in their list.
     inks: {text of a club's row: 0xRRGGBB}; boxed=False: no box behind the league's logo; places, messages: {part: (x, y)} of the clock
-    and of its messages; apart: (period, time), see `_apart`."""
+    and of its messages; apart: (period, time), see `_apart`; score: (room right of a
+    score with two digits, and how much more right of one digit)."""
     version, body = SB.unpack(swf)
     todo = {}
 
@@ -387,6 +388,8 @@ def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles
         plan("ScoreclockTeamSubwdgt", _logos)
     if inks:
         plan("ScoreclockTeamSubwdgt", lambda c: _inks(c, inks))
+    if score:
+        plan("ScoreclockTeamSubwdgt", lambda c: (c.value("setData", "TEXT_PADDING", score[0]), c.value("setData", "SINGLE_DIGIT_TEXT_OFFSET", score[1])))
     if not boxed:
         plan("ScoreclockLogoSubwdgt", _unboxed)
     if places:

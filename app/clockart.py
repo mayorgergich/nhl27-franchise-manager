@@ -26,7 +26,7 @@ HOLES = ((0, 0, 131, 40), (137, 0, 56, 40), (199, 0, 131, 40), (336, 0, 56, 40))
 PERIOD, CLOCK, END = (398, 0, 48, 40), (452, 0, 72, 40), (530, 0, 56, 40)               # the period, the time, the logo
 BELOW = 48                                                  # what is as high as the whole clock hangs under the line
 SILVER, GOLD = "#B9BEC6", 0xF6C324
-ROW = {"teamAbbrProps": {"x": 58, "y": 4, "style": "FONT_HEADER_6"}, "bgHighlight": {"x": 2, "y": -6, "width": 52, "height": 52, "alpha": 1}}
+ROW = {"teamAbbrProps": {"x": 54, "y": 4, "style": "FONT_HEADER_6"}, "bgHighlight": {"x": 8, "y": 1, "width": 38, "height": 38, "alpha": 1}}      # the tallest club logo fills 97 % of its picture
 TIME = {"periodLabelProps": {"y": 10, "style": "FONT_HEADER_6"},
         **{k: {"y": 41} for k in ("timerMinutesLabelProps", "timerSecondsLabelProps", "lastMinuteTimerSecondsLabelProps", "lastMinuteTimerDecimalLabelProps", "lastMinuteTimerTenthSecondsLabelProps")},
         **{k: {"y": 38} for k in ("timerColonLabelProps", "lastMinuteTimerColonLabelProps")}}
@@ -277,7 +277,9 @@ def template(d: dict, art: QImage, kit: Kit, scale=2) -> QImage:
 
 
 def _row(d: dict) -> dict:
-    return {**ROW, "bgHighlight": {**ROW["bgHighlight"], "x": 7 if d["team"] == "bar" else 2}}
+    """A club's row with its logo."""
+    logo, name = (14, 60) if d["layout"] == "line" else (11 if d["team"] == "bar" else 8, 54)
+    return {"teamAbbrProps": {**ROW["teamAbbrProps"], "x": name}, "bgHighlight": {**ROW["bgHighlight"], "x": logo}}
 
 
 def _inks(d: dict) -> dict:
@@ -292,8 +294,9 @@ def clock(own: bytes, d: dict) -> bytes:
     flat = {"bgGradientProps": {"alpha": 0}}
     team = {"Team": _row(d)} if d["clubs"] else {}
     if d["layout"] == "line":
+        team = {"Team": {**team.get("Team", {}), "teamScoreProps": {"style": "FONT_HEADER_6", "y": 4}}}
         high = {"_mainShootoutMount": (0, BELOW), "_goalMount": (0, BELOW), "_mainPostGoalMount": (80, BELOW), "_logoMount": (0, BELOW)}
-        return C.skin(own, front=True, back=True, at=LINE_AT, logos=bool(d["clubs"]), inks=_inks(d), boxed=False, apart=((PERIOD[2] // 2 - 2, 8), (CLOCK[0] - PERIOD[0] + CLOCK[2] // 2 - 2, 4)),      # a text begins 2 pixels inside its label
+        return C.skin(own, front=True, back=True, at=LINE_AT, logos=bool(d["clubs"]), inks=_inks(d), boxed=False, score=(17, 13), apart=((PERIOD[2] // 2 - 2, 8), (CLOCK[0] - PERIOD[0] + CLOCK[2] // 2 - 2, 4)),      # a text begins 2 pixels inside its label
                      
                       styles={**team, "Time": {"periodLabelProps": {"style": "FONT_HEADER_7"}}, "Logo": flat},
                       places={**high, "_awayTeamMount": (0, 0), "_homeTeamMount": (199, 0), "_timeMount": (PERIOD[0], 0), "_statsMount": (-3000, 0), "_gameStipulationMount": (PERIOD[0], 45)},
@@ -328,13 +331,13 @@ def preview(d: dict, art: QImage, kit: Kit, scale=1.0) -> QImage:
         tint = QImage(bytes(b for x in range(193) for b in (*QColor(c).getRgb()[:3], _strength(d, x))), 193, 1, 4 * 193, QImage.Format.Format_RGBA8888)
         q.drawImage(QRectF(x0, y, 193, 40), tint)
         if d["clubs"] and club in kit.logos:
-            q.drawImage(QRectF(x0 + _row(d)["bgHighlight"]["x"], y - 6, 52, 52), kit.logos[club])
+            b = _row(d)["bgHighlight"]
+            q.drawImage(QRectF(x0 + b["x"], y + b["y"], b["width"], b["height"]), kit.logos[club])
         if d["clubs"]:
-            text(name, x0 + 58, y + 4, 6)
+            text(name, x0 + _row(d)["teamAbbrProps"]["x"], y + 4, 6)
         else:
             text(name, x0 + 10, y + 8, 7, "wide")
-        w = QFontMetricsF(kit.font("score", *SIZES[5])).horizontalAdvance(score)
-        text(score, x0 + 193 - w / 2 - 31, y + 2, 5, "score", c=QColor(_inks(d).get("_teamScore", 0xFFFFFF)))
+        text(score, 0, y + (4 if line else 2), 6 if line else 5, "text" if line else "score", centre=x0 + (163 if line else 162), c=QColor(_inks(d).get("_teamScore", 0xFFFFFF)))
         q.restore()
     if line:
         text("2ND", 0, 8, 7, centre=PERIOD[0] + PERIOD[2] / 2 - 2)

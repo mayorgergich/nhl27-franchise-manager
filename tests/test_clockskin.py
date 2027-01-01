@@ -90,7 +90,7 @@ class Clock(unittest.TestCase):
 
     def test_line(self):
         """Everything on one line: where the parts hang, the texts' colours, and every jump still ends at an instruction."""
-        new = C.skin(self.swf, front=True, back=True, logos=True, inks={"_teamScore": 0xF6C324}, boxed=False, apart=((24, 8), (90, 4)),
+        new = C.skin(self.swf, front=True, back=True, logos=True, inks={"_teamScore": 0xF6C324}, boxed=False, apart=((24, 8), (90, 4)), score=(17, 13),
                      places={"_homeTeamMount": (199, 0), "_mainPostGoalMount": (80, 48), "_logoMount": (0, 48)}, messages={"_homeMessageMount": (199, 46)})
         S.check(new, self.swf)
         self.assertIsNotNone(S.fit(new, len(self.swf)))
