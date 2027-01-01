@@ -185,6 +185,14 @@ class Engine(unittest.TestCase):
         until(lambda: (self.folder / "config.json").exists() and self.saved() == want)
         self.assertEqual(self.saved(), want)
         self.assertEqual([self.line("goal-horn")[k] for k in ("can_fade", "can_dip", "fade_out")], [False, False, 0])
+        self.assertFalse(self.line("goal-horn")["can_goal_song"])                                  # only a file or folder can be horn and goal song in one
+        self.link.ask("set", key="goal-horn", source="song", path=song, goal_song=True)
+        self.link.ask("set", key="goal-home", goal_song=True)
+        self.assertEqual([self.line(k)[x] for k in ("goal-horn", "goal-home") for x in ("can_goal_song", "goal_song")], [True, True, False, False])
+        self.link.ask("set", key="goal-horn", volume=.5)
+        self.assertTrue(self.line("goal-horn")["goal_song"])
+        self.link.ask("set", key="goal-horn", source="game")
+        self.assertFalse(self.line("goal-horn")["goal_song"])
         for key in ("goal-tying", "power-play:vancouver"):
             self.link.ask("set", key=key, source="same")
         self.link.ask("set", key="goal-home", fade_in=99, fade_out=-4)

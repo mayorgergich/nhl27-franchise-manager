@@ -14,6 +14,7 @@ CONFIG.json: {"port": 27127, "songs": "songs.json", "state": "state", "player": 
  fade_in, fade_out: seconds. The fade-out is over when the puck is dropped, or when the game's own song is. In the arena 1.5 when
          nothing is said. Nothing is heard while the puck is in play, whatever it says
  under_horn: how loud the music is while the horn sounds, 1 = as always, 0.7 when nothing is said
+ goal_song: goal-horn: the file is horn and goal song in one, and goes on in the game's goal song (not in the introduction)
  share:  1 = always, 0.25 = every fourth song, the others are the game's own
  go_on:  player and list: the next time the song goes on where the game cut it (true in the menus), or a new song starts
          (everywhere else, so every whistle has its own song)
@@ -37,6 +38,7 @@ CUE_FRAMES = 2 * RATE
 KEEP = 10 * RATE * FRAME
 PORT = 27127
 PENALTY = ("penalty-home", "penalty-away")      # short songs of the game, a whistle song follows after about .45 s
+GOAL_HORN = 30.0                    # seconds: a horn so soon after a goal belongs to it, measured 1.0 to 1.1. The introduction has one too
 CUT = .3                            # seconds of fade where the game goes from one song to the next, and the player's goes on
 MATCH = (*ARENA, "highlights", "broadcast")       # these are heard when a match has begun
 ARENA_GAIN = 1.65                   # music in the arena at 100 %, against the game's own songs; found by ear in the game
@@ -211,11 +213,13 @@ class Opening(Event):
 
 
 class PlayOn(Event):
-    """The song of a penalty in the whistle song that the game plays after it: the same source goes on until the puck is dropped. line: which one it is heard in."""
+    """The song of a penalty in the whistle song that the game plays after it, or the file of the horn in the goal song: the same source goes on
+    until the puck is dropped. line: which one it is heard in."""
 
     def __init__(self, penalty, line):
         super().__init__(penalty.key, dict(penalty.conf), penalty.source)
-        self.base, self.fade_in = line, max(self.fade_in, CUT)
+        self.base, self.fade_in, self.single = line, max(self.fade_in, CUT), False
+        self.fade_out = max(0.0, min(5.0, float(penalty.conf.get("fade_out", usual_fade(line)))))
         self.ready = self.gain, self.fade_in
 
     own = property(lambda self: True, lambda self, new: None)       # the penalty song has had its turn already
@@ -534,7 +538,7 @@ class Manager:
                 if m in self.events:
                     self.by_song[s] = self.events[m]
                 continue
-            if keys[-1] in self.carry and s not in self.gone:
+            if keys[-1] in self.carry and s not in self.gone and (keys[-1] in PLAY or ":" in self.carry[keys[-1]].key or f"goal-home:{home}" not in conf):       # a goal song for this team alone goes before a horn for all
                 self.by_song[s] = self.carry[keys[-1]]
                 continue
             if keys[-1] == "broadcast" and "broadcast_intro_" in self.names[s] and (o := self.opening_tune(known)):
@@ -560,19 +564,31 @@ class Manager:
         return m if m and (m in self.events or conf[m].get("source") == "game") else None
 
     def plays_on(self, e):
-        """Does this song of a penalty go on when the game's own is over? Until the puck is dropped, unless a power play or another moment has music of its own."""
-        if not (isinstance(e, PlayOn) and self.carry or e.base in PENALTY) or e.source is None or not self.now or self.now.get("Game_IsClockRunning") or self.dropped:
+        """Does this song of a penalty, or the file with horn and goal song, go on when the game's own is over? Until the puck is dropped, unless a power
+        play or another moment has music of its own."""
+        goal = self.carry.get("goal-home")
+        if not (goal and goal.source is e.source or isinstance(e, PlayOn) and self.carry or e.base in PENALTY) or e.source is None or not self.now or self.now.get("Game_IsClockRunning") or self.dropped:
             return False
-        return not any(self.moment(line, self.home) for line in PLAY)
+        return bool(goal and goal.source is e.source) or not any(self.moment(line, self.home) for line in PLAY)
 
     def play_on(self, e):
         """The whistle songs get the music of this penalty song."""
+        if (goal := self.carry.get("goal-home")) and goal.source is e.source:
+            return                              # since the horn began
         if any(x is not None and x.source is e.source and not isinstance(x, PlayOn) for s, x in self.by_song.items() if (self.keys_now(s) or ["?"])[-1] in PLAY):
             return                              # the music player in both: it goes on by itself
-        if self.carry and self.carry[PLAY[0]].source is not e.source:
+        if self.carry and next(iter(self.carry.values())).source is not e.source:
             self.end_carry()
         if not self.carry:
             self.carry = {line: PlayOn(e, line) for line in PLAY}
+            self.event(event="play-on", line=e.key)
+            self.link()
+
+    def horn_goes_on(self, e):
+        """The horn of a goal has begun, and its file has the goal song too: the game's goal song gets the rest of it, also when it begins below the horn."""
+        if e.conf.get("goal_song") and time.monotonic() < self.scored + GOAL_HORN and not (self.carry and next(iter(self.carry.values())).source is e.source):
+            self.end_carry()
+            self.carry = {"goal-home": PlayOn(e, "goal-home")}
             self.event(event="play-on", line=e.key)
             self.link()
 
@@ -580,8 +596,8 @@ class Manager:
         """The puck is dropped, or the match is over: the whistle songs have their own music again, and the next penalty a new song."""
         if not self.carry:
             return
-        s, self.carry = self.carry[PLAY[0]].source, {}
-        if not getattr(s, "live", False) and ((v := self.voices.get(s.voice)) is None or isinstance(v.event, PlayOn)):
+        s, self.carry = next(iter(self.carry.values())).source, {}
+        if not getattr(s, "live", False) and ((v := self.voices.get(s.voice)) is None or isinstance(v.event, PlayOn) and v.leaving):
             self.drop_cues(s)
             s.next_track()
         self.link()
@@ -884,6 +900,8 @@ class Manager:
                         s = v.source
                         if s.voice != voice or v.leaving:
                             continue
+                        if self.plays_on(v.event):
+                            continue            # no puck ends it: silence here is a game that stands still
                         if v.event.go_on:
                             if not v.owed and time.monotonic() > v.due - (0 if len(v.needs) > 1 else PAUSE - .3):
                                 self.hand_back(voice, v)
@@ -961,6 +979,8 @@ class Manager:
         finally:
             if keys[-1] == "goal-horn":
                 self.horn_begins(voice, e, action, total)
+                if action == OWN and e is not None and e.source is not None and self.now:
+                    self.horn_goes_on(e)
                 known, self.goal = self.goal, time.monotonic() + 30
                 self.horn = (self.places.get(song, ""), time.monotonic())
                 if not known:
@@ -1017,7 +1037,7 @@ class Manager:
     def start_song(self, e, key, voice, song, action, cue, from_cue, total=0, begins=False):
         if e is not None and e.single and action == OWN and e.source is not None and e.source.voice in self.voices:
             return                              # another layer of the same horn: silent
-        if e is not None and action == OWN and e.source is not None and e.base in BACKGROUND:
+        if e is not None and action == OWN and e.source is not None and (e.base in BACKGROUND or isinstance(e, PlayOn)):
             owner = self.voices.get(e.source.voice)
             if owner and not owner.paused and owner.event.base not in (*BACKGROUND, *MENUS):
                 v = self.voices[voice] = Voice(e, b"", total)
@@ -1149,6 +1169,7 @@ class Manager:
     def no_facts(self):
         self.shooter = ""                       # the setting of the player who scored last, "" when they have none
         self.now, self.in_play, self.stopped, self.hits = {}, {}, 0, set()      # the moments as the game says them, as they were when the clock last ran, and when it was stopped; those of MOMENTS that are true
+        self.scored = -GOAL_HORN                # when the last goal was
         self.facts, self.man, self.mine = {}, (-1, 0), False        # the match as the game sees it; the man the player has, and since when; whether that one scored last
 
     def scorer(self):
@@ -1180,6 +1201,8 @@ class Manager:
         self.facts = dict(type=n[0], started=n[1], review=n[2], scorer=n[3], teams=n[4:6], score=n[6:8], last_scorers=n[8:10], arena=n[10], arena_audio=n[11], user=n[12], locked=n[13],
                           scorer_id=n[14], scorer_team=n[15], scorer_number=n[16], user_id=n[17], user_number=n[18], short=text[:2], names=text[2:4], arena_name=text[4], scorer_name=text[5], user_name=text[6],
                           scorer_code=[int.from_bytes(words[w][:4], "little") if n[22] == 4 else 0 for w in (7, 5)])        # first and last name
+        if old.get("score") and old["type"] != NO_MATCH != self.facts["type"] and sum(self.facts["score"]) > sum(old["score"]):
+            self.scored = time.monotonic()
         self.look()
         mine, self.mine = self.mine, self.own_goal(old)
         self.event(event="facts", **self.facts, mine=self.mine, sizes=n[19:24], raw=[w.hex() for w in words])
