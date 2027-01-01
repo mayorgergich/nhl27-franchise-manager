@@ -24,6 +24,7 @@ ART_ID = 0x9C
 URL = "image://game/"
 _STATE: dict = {}
 _ANY: dict = {}
+own_face = None                              # number -> the address of the player's own headshot for it, or "" (app.headshots)
 
 
 def norm(s) -> str:
@@ -112,4 +113,14 @@ def face_url(fs, player) -> str:
     except Exception:                                   # noqa: BLE001
         return ""
     art = int.from_bytes(rec[ART_ID:ART_ID + 2], "little")
-    return f"{URL}face/{art}" if art and _has("face", art) else ""          # 0 = the game's own silhouette
+    return face(art)
+
+
+def face(art) -> str:
+    """The address of the portrait with this number, the player's own headshot first; "" without one (0 = the game's own silhouette)."""
+    return own_face and own_face(art) or (f"{URL}face/{art}" if art and _has("face", art) else "")
+
+
+def faces() -> list[int]:
+    """The numbers of every portrait the game has."""
+    return [int(n) for n in _STATE.get("cat", {}).get("face", ())]

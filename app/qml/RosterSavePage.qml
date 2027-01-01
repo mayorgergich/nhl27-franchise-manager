@@ -66,6 +66,17 @@ Item {
             Chip { text: "SAVE NEW ROSTER  ⟶"; primary: !!rs.i.canSave; enabled_: !!rs.i.canSave; width: 260; height: 46; onClicked: Rosters.save() }
             Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.msg; text: rs.i.msg || ""; color: rs.i.msgOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
         }
+        Column {                                 // the headshots: into the game after saving
+            readonly property var h: Heads.info || ({})
+            id: hs; visible: !!h.any; x: 24; y: 420; width: parent.width - 48; spacing: 10
+            Small { text: "PICTURES"; color: App.header.accent; font.pixelSize: 13 }
+            Txt { objectName: "headsText"; width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16
+                  text: hs.h.working || (hs.h.inGame ? (hs.h.choose ? "CHOOSE THIS GAME IN FACEOFF:  " + hs.h.choose : "IN THE GAME · START IT FROM NHL 27 MANAGER") : hs.h.error || "NOT IN THE GAME YET")
+                  color: hs.h.working ? "#C6CCD8" : hs.h.inGame && !hs.h.choose ? "#3DDC5A" : "#FFB547" }
+            Row { spacing: 10
+                  Chip { objectName: "headsToGame"; visible: !!hs.h.wait; text: "PUT THEM IN THE GAME"; height: 38; fontSize: 16; enabled_: !rs.i.locked; onClicked: Heads.toGame() }
+                  Chip { text: "SHOW FILES"; height: 38; fontSize: 16; onClicked: App.openFolder(hs.h.all) } }
+        }
         RosterCsv { x: 24; y: parent.height - height - 24; width: parent.width - 48 }
     }
 }

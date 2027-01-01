@@ -543,6 +543,81 @@ class ShotRunner(QObject):
             ("scorebug-removed", lambda: want("removed", (len(sb.info["rows"]), state()[3]), (1, "REMOVED"))),
         ]
 
+    def _head_steps(self, nav):
+        """A headshot with a real mouse: the photo NHL27FM_TEST_PHOTO for a player of a custom roster, saved, and into the second folder, there also beside a scorebug."""
+        import os
+        from pathlib import Path
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        from nhl27core import emulator, rosters as RS
+        from nhl27core.gamefiles import gamefolder as GF, pictures as P
+        from nhl27core.gamefiles.archive import GameFiles, decompress, zstd
+        emulator.find_emulators = lambda *a: []              # the owner may be playing: nothing of that game is touched here
+        h, rm, sb, w, keep, idle = self.heads, self.rosters, self.scorebug, self.win, {}, [(".hw", lambda: None)]
+        _at, move, _click, want = self._mouse()
+
+        def named(root, name):
+            for c in root.childItems():
+                if c.isVisible():
+                    if c.objectName() == name:
+                        return c
+                    got = named(c, name)
+                    if got:
+                        return got
+
+        def click(name):
+            it = named(w.contentItem(), name)
+            pt = it.mapToScene(it.boundingRect().center()).toPoint()
+            move(pt)
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pt)
+        photo, who, own = os.environ["NHL27FM_TEST_PHOTO"], os.environ.get("NHL27FM_TEST_PLAYER", "Michael Hage"), sb.game()
+
+        def faces(root):
+            with GameFiles(root) as g:
+                return [P.image(*(decompress(g._range(x), zstd()) for x in locs[-2:]))[2] for _, locs in g.bundles("ui", f"ui/textures/common/playerportraits/p{keep['n']}_") if len(locs) == P.PARTS]
+
+        def place():
+            d = h._mine()
+            return d and (round(d["size"], 3), round(d["x"]), round(d["y"]))
+
+        def drag():
+            keep["place"] = place()
+            k = self.k()
+            a, b = QPoint(round(700 * k), round(450 * k)), QPoint(round(760 * k), round(455 * k))
+            QTest.mousePress(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, a)
+            QTest.mouseMove(w, b)
+            QTest.mouseRelease(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, b)
+
+        def edits():
+            return {k.split(".")[1]: v for k, v in rm._edits.get(rm._sel, {}).items()}
+
+        def written():
+            r = RS.Roster(Path(rm.info["saveDir"]) / rm._key)
+            return r.db.table("cPbu").get(r._bio_row(keep["pid"]), "rnOl"), r.db.table("cPbu").get(r._bio_row(keep["pid"]), "LcvS")
+        return [
+            (".ha", lambda: rm.openRoster(os.environ.get("NHL27FM_TEST_ROSTER", "RosterCustom2"))), (".hb", lambda: (nav("rplayers"), rm.selectName(who))), (".hb2", lambda: keep.update(pid=rm._sel)),
+            ("heads-none", lambda: want("no picture yet", (rm.card["name"], rm.card["face"]), (who.upper(), ""))),
+            (".hc", lambda: click("cardPicture")), ("heads-empty", lambda: want("the picture opens", (h.info["name"], h.info["own"]), (who.upper(), False))),
+            (".hd", lambda: h.choose(__file__)), ("heads-refused", lambda: want("no picture: refused", (bool(h.info["msg"]), edits()), (True, {}))),
+            (".he", lambda: h.choose(photo)), *idle, (".he2", lambda: keep.update(n=edits().get("rnOl"), place=place())),
+            ("heads-chosen", lambda: want("cut out, his own folder, pending", (h.info["own"], h.info["plain"], edits() == {"rnOl": keep["n"], "LcvS": 1}, sorted(p.name for p in h._mine()["dir"].iterdir()), h._mine()["dir"].name),
+                                          (True, True, True, ["headshot.json", "photo.png", "portrait.png"], f"{who} {keep['pid']}"))),
+            (".hf", drag), (".hf2", lambda: want("dragged", (place()[1] - keep["place"][1] > 20, place()[0]), (True, keep["place"][0]))),
+            (".hg", lambda: click("headBigger")), (".hg2", lambda: want("bigger", place()[0] > keep["place"][0], True)),
+            (".hh", lambda: click("headCut")), ("heads-whole", lambda: want("with its background", h.info["cut"], False)), (".hh2", lambda: click("headCut")),
+            (".hi", lambda: click("headRemove")), ("heads-removed", lambda: want("as before", (edits(), h.info["own"]), ({}, False))),
+            (".hj", lambda: h.choose(photo)), *idle, (".hj2", lambda: want("the same number and place again", (edits().get("rnOl"), place()), (keep["n"], keep["place"]))),
+            (".hk", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), ("heads-card", lambda: want("Esc closes it, the card shows him", (h.info["pid"], w.property("page"), rm.card["face"][:14]), (-1, "rplayers", "image://heads/"))),
+            (".hl", lambda: nav("rsave")), ("heads-pending", lambda: want("one change: the picture", [c["text"] for c in rm.changes], ["PICTURE"])),
+            (".hm", lambda: rm.save()), *idle, (".hm2", lambda: None), *idle,
+            ("heads-saved", lambda: want("in the roster and in the game", (rm.info["msgOk"], written(), h.info["inGame"], sb.root() == sb.folder(), len(faces(sb.root())), len(set(faces(sb.root()))), faces(sb.root())[0] != faces(own)[0]),
+                                         (True, (keep["n"], 1), True, True, 3, 1, True))),
+            (".hn", lambda: sb.new()), *idle, (".hn1", lambda: sb.use()), *idle, (".hn2", lambda: want("with a scorebug beside it", (len(GF.state(sb.folder())["pictures"]) > 1, h.info["inGame"], faces(sb.root())[0] != faces(own)[0]), (True, True, True))),
+            (".ho", lambda: sb.pick("")), (".ho2", lambda: sb.use()), *idle, (".ho3", lambda: want("the scorebug goes, the headshot stays", (GF.state(sb.folder())["pictures"], sb.info["inUse"]), ([f"common/playerportraits/p{keep['n']}"], True))),
+            (".hp", lambda: (nav("rplayers"), rm.selectName(who))), (".hp2", lambda: click("cardPicture")), ("heads-again", lambda: want("still there to change", (h.info["own"], place()), (True, keep["place"]))),
+            (".hq", lambda: click("headRemove")), (".hq2", lambda: want("taken off again", edits().get("LcvS"), 0)),
+        ]
+
     def _own_scorebug_steps(self, click, want):
         """One made from NHL27FM_TEST_LOGO: every control with a real mouse, into the second folder, out as a PNG and in again."""
         import os
@@ -591,7 +666,7 @@ class ShotRunner(QObject):
             (".ts", lambda: sb.importFile(os.environ["NHL27FM_TEST_LOGO"])), (".tt", lambda: want("another size is refused", sb.info["ok"], False)),
             (".tu", lambda: (was.append(front(sb.root())), click("scorebugUse", name=True))), *idle,
             ("scorebug-whole-used", lambda: want("the same picture comes out", max(abs(a - b) for a, b in zip(front(sb.root())[3::4], was[1][3::4])) < 40, True)),
-            (".v1", lambda: sb.pick("1.clock")), (".v2", lambda: click("scorebug-layout-line", name=True)), (".v3", lambda: click("scorebugGold", name=True)), (".v4", lambda: click("scorebug-team-full", name=True)), (".v4b", lambda: click("scorebugFrame", name=True)),
+            (".v1", lambda: sb.pick("MY SCOREBUG TNT")), (".v2", lambda: click("scorebug-layout-line", name=True)), (".v3", lambda: click("scorebugGold", name=True)), (".v4", lambda: click("scorebug-team-full", name=True)), (".v4b", lambda: click("scorebugFrame", name=True)),
             ("scorebug-line", lambda: want("one line, gold score", [design()[k] for k in ("layout", "score", "team", "frame")], ["line", "gold", "full", False])),
             (".v5", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-line-used", lambda: want("one line in the second folder", (sb.info["inUse"], sb.info["stale"], len(GF.state(sb.folder())["pictures"]) if "pictures" in GF.state(sb.folder()) else 6), (True, False, 6))),
             (".v6", lambda: click("scorebug-layout-rows", name=True)), (".v7", lambda: want("and back", design()["layout"], "rows")),
@@ -1197,7 +1272,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "heads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1219,6 +1294,7 @@ class ShotRunner(QObject):
             (lambda: self._edit_click_steps(nav)) if script == "editclicks" else \
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
+            (lambda: self._head_steps(nav)) if script == "heads" else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
             (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug") else \
@@ -2073,7 +2149,7 @@ class ShotRunner(QObject):
     def maybe_start(self):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
-            (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters") or \
+            (self.script in ("rosters", "rosterclicks", "heads") and self.win.property("mode") == "rosters") or \
             (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
@@ -2091,7 +2167,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
-                (self.script == "files" and self.files._busy) or (self.script in ("scorebug", "ownbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "files" and self.files._busy) or (self.script == "heads" and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

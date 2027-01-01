@@ -14,6 +14,7 @@ from app.pro_edit import ProEdit
 from app.contracts import ContractsBoard
 from app.roster_page import RosterBoard
 from app.scorebug_page import ScorebugBoard
+from app.headshots import HeadshotBoard
 from app.draft import DraftBoard
 from app.freeagents_page import FreeAgentBoard
 from app.morale_page import MoraleBoard
@@ -46,7 +47,7 @@ from app.viewmode import ViewMode
 
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
-ROSTER_SCRIPTS = ("rosters", "rosterclicks")   # the same for the Rosters pages
+ROSTER_SCRIPTS = ("rosters", "rosterclicks", "heads")   # the same for the Rosters pages
 MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug")   # and for the MODS pages
 MUSIC_SCRIPTS = ("music",)                     # and for MUSIC
 
@@ -147,10 +148,13 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(FilesBoard, "Nhl27", 1, 0, "Files", files)
     scorebug = ScorebugBoard(backend, presets)  # finished score clocks, in a second game folder that START uses
     qmlRegisterSingletonInstance(ScorebugBoard, "Nhl27", 1, 0, "Scorebug", scorebug)
+    heads = HeadshotBoard(backend, roster_mgr, scorebug)         # own photos as portraits, in that folder too
+    qmlRegisterSingletonInstance(HeadshotBoard, "Nhl27", 1, 0, "Heads", heads)
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
     engine.addImageProvider("clock", scorebug.picture)
+    engine.addImageProvider("heads", heads.picture)
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
     if not engine.rootObjects():
         sys.exit("QML failed to load")
@@ -194,7 +198,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         runner.beapro, runner.pro_edit = beapro, pro_edit
         runner.updates = updates
         runner.presets, runner.tuning, runner.jerseys, runner.unlock, runner.music = presets, tuning, jerseys, unlock, music
-        runner.files, runner.scorebug = files, scorebug
+        runner.files, runner.scorebug, runner.heads = files, scorebug, heads
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)
         beapro.loadedChanged.connect(runner.maybe_start)

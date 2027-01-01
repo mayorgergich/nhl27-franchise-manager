@@ -15,6 +15,7 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 
 from nhl27core import chemistry as CH
 from nhl27core import gamedata
+from nhl27core import media as MD
 from nhl27core import potential as PT
 from nhl27core import projection as PJ
 from nhl27core import rostergrowth as RG
@@ -28,6 +29,7 @@ GROUPS = ("ALL", "F", "D", "G")
 SORTS = ("ovr", "name", "team", "tier")
 MAX_ROWS = 600                           # list rows shown (search narrows it)
 BASE_KEY = "base"
+ART, HAS = "cPbu.rnOl", "cPbu.LcvS"      # which portrait a player has, and that he has one
 
 
 class RosterManagerBoard(QObject):
@@ -35,6 +37,7 @@ class RosterManagerBoard(QObject):
     cardChanged = Signal()
     CSV_ORDERS = ["LEAGUE AND TEAM", "NAME A TO Z"]
     CHANGES_MAX = 300                        # pending edits the SAVE page lists
+    saved = Signal()                         # a roster was written
     imported = Signal()                      # a CSV import added edits: the SAVE page shows them
 
     def __init__(self, backend):
@@ -264,6 +267,26 @@ class RosterManagerBoard(QObject):
     def _move_of(self, pid):
         return next((o for o in self._ops if o["op"] == "move" and o["pid"] == pid), None)
 
+    def portrait(self, p) -> tuple[int, int]:
+        """(number, shown 0/1) of the player's portrait in the opened roster, without the pending edits."""
+        t, row = self._r.db.table("cPbu"), self._r._bio_row(p.pid)
+        if row is None or ART[5:] not in t.f or HAS[5:] not in t.f:
+            return 0, 0
+        return t.get(row, ART[5:]), t.get(row, HAS[5:])
+
+    def set_portrait(self, pid, art, has):
+        """A pending edit: this portrait for the player."""
+        p = self._player(pid)
+        ed = self._edits.setdefault(pid, {})
+        for key, v, old in zip((ART, HAS), (art, has), self.portrait(p)):
+            ed.pop(key, None)
+            if v != old:
+                ed[key] = v
+        if not ed:
+            self._edits.pop(pid, None)
+        self._msg = ""
+        self._dirty()
+
     def _try_ops(self, ops) -> str:
         """'' when the edits + these operations build a consistent roster, else the reason."""
         try:
@@ -356,7 +379,10 @@ class RosterManagerBoard(QObject):
         sh = PT.shown(r.age(p))
         ok = self._overall_ok(p)
         lev = R.levers(p.kind, self._type(p), cur) if ok and (R.type_exact(p.kind, self._type(p)) or self._type(p) in R.PARAMS) else []
+        ed = self._edits.get(p.pid, {})
+        art, has = (ed.get(k, v) for k, v in zip((ART, HAS), self.portrait(p)))
         return {
+            "face": MD.face(art) if has else "",
             "pid": p.pid, "name": p.name.upper(), "team": (p.team or "NO TEAM").upper(), "pos": self._posn(p),
             "age": r.age(p) if r.age(p) is not None else "", "ovrOk": ok, "ovrMsg": self._ovr_msg,
             "levers": [{"label": R.label(p.kind, k).upper(), "gain": f"+{v:.2f}"} for k, v in lev],
@@ -566,7 +592,11 @@ class RosterManagerBoard(QObject):
             base = {**self._r.ratings(p)}
             pot0 = self._r.potential(p) or (0, 0)
             parts, fields = [], None
+            if ART in ch or HAS in ch:
+                parts.append("PICTURE")
             for k, v in ch.items():
+                if k in (ART, HAS):
+                    continue
                 if "." in k:
                     fields = fields or {f"{x['table']}.{x['code']}": x["value"] for x in self._r.field_rows(p)}
                     parts.append(RC.describe(self._r, p, k, fields.get(k, "?"), v))
@@ -1019,3 +1049,4 @@ class RosterManagerBoard(QObject):
         self._msg, self._msg_ok = (f"SAVED: {out['title']} · {n} PLAYER{'S' if n != 1 else ''} · IN THE GAME IT IS "
                                    f"{RS.game_label(out['slot'])}").upper(), True
         self.changed.emit()
+        self.saved.emit()

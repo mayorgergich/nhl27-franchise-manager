@@ -23,7 +23,7 @@ JERSEY = re.compile(r"(\d+)_(\d+)_0_(\d+)_ui_textures_common_brt$")             
 PARTS = 6                                   # a picture's own bundle: list, three descriptions, the texture, its pixels
 BC1, BC3 = 0x36, (0x3C, 0x3D)
 CLEAR = bytes(16)
-LIST = re.compile(r"_(ui_textures_common|arena_graphics_textures)_brt")             # the game lists most pictures twice, for its menus and for matches
+LIST = re.compile(r"_(ui_textures_common|arena_graphics_textures|ui_realm_textures_player_portraits)_brt")      # most pictures are listed twice, for the menus and for matches, faces once more
 
 
 def _number(kind, rest) -> str:

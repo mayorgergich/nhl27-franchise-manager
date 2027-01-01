@@ -153,10 +153,17 @@ Item {
         id: cardP
         x: 1016; y: 200; width: 880; height: 760 + rp.ex
         visible: rp.c.pid !== undefined
-        Txt { x: 24; y: 16; width: parent.width - 220; elide: Text.ElideRight; text: rp.c.name || ""; font.weight: Font.ExtraBold; font.pixelSize: 32 }
-        Small { x: 24; y: 58; width: parent.width - 220; elide: Text.ElideRight; font.pixelSize: 15
+        Rectangle {                              // his picture: a click changes it
+            objectName: "cardPicture"; x: 20; y: 10; width: 118; height: 82; radius: 3; clip: true; color: pma.containsMouse ? "#33FFFFFF" : "#14FFFFFF"; border.color: pma.containsMouse ? "white" : "#28FFFFFF"
+            Face { visible: cpic.status !== Image.Ready; x: 9; y: 1; width: 100; height: 81 }
+            Image { id: cpic; x: 1; y: 4; width: 116; height: 77; source: rp.c.face || ""; sourceSize: Qt.size(256, 170); fillMode: Image.PreserveAspectFit; asynchronous: true; smooth: true; mipmap: true }
+            MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Heads.open(rp.c.pid) }
+            Hint { anchors.fill: parent; tip: (Heads.info || ({})).pid >= 0 ? "" : "CHANGE THE PICTURE" }
+        }
+        Txt { x: 152; y: 16; width: parent.width - 348; elide: Text.ElideRight; text: rp.c.name || ""; font.weight: Font.ExtraBold; font.pixelSize: 32 }
+        Small { x: 152; y: 58; width: parent.width - 348; elide: Text.ElideRight; font.pixelSize: 15
                 text: (rp.c.team || "") + "  ·  " + (rp.c.pos || "") + "  ·  " + (rp.c.type || "") }
-        Small { x: 24; y: 78; width: parent.width - 220; elide: Text.ElideRight; font.pixelSize: 12; color: "#B9B9C0"
+        Small { x: 152; y: 78; width: parent.width - 348; elide: Text.ElideRight; font.pixelSize: 12; color: "#B9B9C0"
                 text: "TEAMS: " + (rp.c.teamsLine || "") }
         Txt { anchors.right: parent.right; anchors.rightMargin: 24; y: 8; text: rp.c.ovr !== undefined ? rp.c.ovr : ""; font.weight: Font.ExtraBold; font.pixelSize: 56
               color: rp.c.ovr > rp.c.ovr0 ? "#3DDC5A" : rp.c.ovr < rp.c.ovr0 ? "#FF5A5A" : "white" }
@@ -429,4 +436,5 @@ Item {
             }
         }
     }
+    HeadshotDialog { anchors.fill: parent }
 }
