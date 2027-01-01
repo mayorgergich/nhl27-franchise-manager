@@ -129,5 +129,61 @@ class GameTests(unittest.TestCase):
             self.assertTrue(any(px[3::4]))
 
 
+class UnlockTests(unittest.TestCase):
+    """Lines added to and taken out of the jersey menus of a made-up roster: Owls (picture number 5) and Foxes (6), eight free rows."""
+    NAMES = [("teamid", 10), ("style", 2), ("teamartid", 15), ("variant", 9), ("fevariant", 9), ("variantleadingscorer", 9), ("jerseyindex", 3),
+             ("orderid", 8), ("isdefault", 2), ("locstring", 4), ("active", 1), ("islockable", 1), ("ischampionsleague", 1), ("yearstart", 11),
+             ("yearend", 11), ("variantlegend", 3), ("islightcolor", 1), ("helmetnumbers", 1)]
+
+    def setUp(self):
+        from tests import test_rosters as TR
+        from nhl27core import jerseyunlock, tdb
+        self.JU, self.tdb = jerseyunlock, tdb
+        names = [*self.NAMES, ("scoreclockcolor", 16)]
+        codes = {n: f"f{i:03}" for i, (n, _) in enumerate(names)}
+        teams = {"0": {"name": "Owls", "leagueName": "NHL", "category": "pro"}, "1": {"name": "Foxes", "leagueName": "NHL", "category": "pro"},
+                 "40": {"name": "Created", "leagueName": "", "category": "custom"}}
+        files = {"field_names.json": {"wgjx": {c: [n, 0] for n, c in codes.items()}}, "roster_world.json": {"teams": teams}}
+        schema = {"ttOk": [("row", "qEfv", 10), ("art", "rnOl", 15)], "wgjx": [(n, codes[n], b) for n, b in names]}
+
+        def row(team, style, art, variant, index, **more):
+            return {"teamid": team, "style": style, "teamartid": art, "variant": variant, "fevariant": variant, "variantleadingscorer": variant,
+                    "jerseyindex": index, "orderid": index, "active": 1, "scoreclockcolor": 100 + team, **more}
+        with mock.patch.object(TR, "SCHEMA", schema):
+            self.dec = TR.database({"ttOk": [{"row": 0, "art": 5}, {"row": 1, "art": 6}, {"row": 40, "art": 7}],
+                                    "wgjx": [row(0, 2, 5, 0, 0, isdefault=1), row(0, 2, 5, 1, 1, helmetnumbers=1, islightcolor=1), row(1, 1, 6, 0, 0), row(40, 0, 7, 0, 0)]})
+        self.codes = codes
+        p = mock.patch.object(jerseyunlock.gamedata, "load", files.__getitem__)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def get(self, dec, line, name):
+        t = self.tdb.TDB(dec).table("wgjx")
+        return t.get(self.JU.lines(dec).index(line), self.codes[name])
+
+    def test_add(self):
+        new = self.JU.apply(self.dec, [(0, "2_5_3"), (0, "1_9_2"), (1, "2_5_3")])
+        self.assertTrue(self.tdb.crcs_ok(new))
+        self.assertEqual(self.JU.lines(new), [(0, "2_5_0"), (0, "2_5_1"), (0, "2_5_3"), (0, "1_9_2"), (1, "1_6_0"), (1, "2_5_3"), (40, "0_7_0")])
+        line = (0, "2_5_3")
+        self.assertEqual([self.get(new, line, n) for n in ("jerseyindex", "orderid", "fevariant", "isdefault", "locstring", "helmetnumbers", "active")], [2, 2, 3, 0, 2, 1, 1])
+        self.assertEqual(self.get(new, (1, "2_5_3"), "scoreclockcolor"), 101)       # the team's own, although the line comes from the Owls
+        self.assertEqual(self.JU.room(new), self.JU.room(self.dec) - 3)
+
+    def test_take_out(self):
+        new = self.JU.apply(self.JU.apply(self.dec, [(0, "2_5_3"), (1, "0_7_1")]), (), [(0, "2_5_3"), (1, "0_7_1")])
+        self.assertEqual(new, self.dec)
+
+    def test_refused(self):
+        for add, out in (([(0, "2_5_0")], []), ([(0, "")], []), ([(9, "2_5_3")], []), ([], [(0, "2_5_3")]), ([(0, f"2_5_{n}") for n in range(2, 9)], []),
+                         ([(t, f"2_5_{n}") for n in range(2, 7) for t in (0, 1)], [])):
+            with self.subTest(add=add, out=out), self.assertRaises(ValueError):
+                self.JU.apply(self.dec, add, out)
+
+    def test_teams(self):
+        self.assertEqual([t["label"] for t in self.JU.teams()], ["FOXES · NHL", "OWLS · NHL"])
+        self.assertEqual(self.JU.owners(self.dec), {5: 0, 6: 1})
+
+
 if __name__ == "__main__":
     unittest.main()

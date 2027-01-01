@@ -3,7 +3,8 @@ import QtQuick
 Row {
     id: jm
     property var marks: []
-    readonly property var looks: ({ HIDDEN: { tint: "#FF9A3C", tip: "In the game, but in no jersey menu" } })
+    readonly property var looks: ({ HIDDEN: { tint: "#FF9A3C", tip: "In the game, but in no jersey menu" },
+                             UNLOCKED: { tint: "#3DDC5A", tip: "In a team's jersey menu with the roster chosen here" } })
     spacing: 4
     Repeater {
         model: (jm.marks || []).filter(m => !!jm.looks[m])

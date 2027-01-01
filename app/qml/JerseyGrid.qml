@@ -6,6 +6,7 @@ GridView {
     property int across: 8
     property var picked: ""                      // the id of the one shown large
     property color accent: App.header.accent
+    property var unlocked: ({})                 // addresses that the chosen roster has in a menu
     signal pick(string id)
     // Qt reads the picture asked for last first, so the first tile would come last. The tiles wait here instead, and the
     // ones on screen go from the top; a tile that is scrolled past is never read.
@@ -53,7 +54,7 @@ GridView {
                   font.pixelSize: 13; font.weight: Font.DemiBold; color: "#8D95A6" }
             MouseArea { id: jma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: jg.pick(jt.modelData.id) }
             Hint { anchors.fill: parent; tip: [jn.truncated ? jt.modelData.name : "", js.truncated ? js.text : ""].filter(t => t !== "").join("\n") }
-            JerseyMarks { x: 6; y: 6; marks: jt.modelData.marks }
+            JerseyMarks { x: 6; y: 6; marks: jg.unlocked[jt.modelData.key] ? ["UNLOCKED"] : jt.modelData.marks }
         }
     }
     Rectangle {                                  // where in a long list

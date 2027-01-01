@@ -55,7 +55,9 @@ Item {
         x: 450; y: jp.y0; width: 980; height: jp.ht; title: jp.i.title || ""; note: jp.i.shown || ""; tabs: jp.i.tabs || []
         onPicked: function(k) { Jerseys.setShow(k) }
         Txt { anchors.centerIn: parent; visible: grid.count === 0; text: "NO JERSEYS"; font.pixelSize: 18; color: "#8D95A6" }
-        JerseyGrid { id: grid; objectName: "jerseyGrid"; x: 8; y: 8; width: 960; height: mid.bodyHeight - 10; across: 6; model: Jerseys.rows; picked: jp.s.id || ""; onPick: function(id) { Jerseys.pick(id) } }
+        JerseyGrid { id: grid; objectName: "jerseyGrid"; x: 8; y: 8; width: 960; height: mid.bodyHeight - 10; across: 6; model: Jerseys.rows; unlocked: Unlock.info.unlocked || ({}); picked: jp.s.id || ""; onPick: function(id) { Jerseys.pick(id) } }
     }
-    JerseyCard { x: 1440; y: jp.y0; width: 470; height: jp.ht; d: jp.s }
+    JerseyCard { x: 1440; y: jp.y0; width: 470; height: jp.ht - un.height - 10; d: jp.s; unlocked: Unlock.info.unlocked || ({}) }
+    JerseyUnlock { id: un; x: 1440; y: jp.y0 + jp.ht - height; width: 470; height: Math.max(380, jp.ht - 660) }
+    Timer { running: true; interval: 200; onTriggered: Unlock.refresh() }                                         // the page first
 }

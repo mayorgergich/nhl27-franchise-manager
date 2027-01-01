@@ -1,4 +1,5 @@
-"""JERSEYS page (MODS mode): every jersey of the game, by league and team. Needs no save and writes nothing.
+"""JERSEYS page (MODS mode): every jersey of the game, by league and team. Needs no save and writes nothing
+(UNLOCK is app/jerseyunlock_page.py).
 
 The list on the left opens one league at a time; ALL, a league or a team decides what the tiles show. The search goes
 through all leagues: every word has to be in the jersey's name, its team or its league. Registered in QML as `Jerseys`."""

@@ -34,6 +34,7 @@ from app.talks_page import TalksBoard
 from app.rosters_page import RosterManagerBoard
 from app.trades_page import TradeBoard
 from app.jerseys_page import JerseysBoard
+from app.jerseyunlock_page import JerseyUnlock
 from app.updates_page import UpdateBoard
 from app.music_page import MusicBoard
 from app.presets_page import PresetsBoard
@@ -44,7 +45,7 @@ from app.viewmode import ViewMode
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
 ROSTER_SCRIPTS = ("rosters", "rosterclicks")   # the same for the Rosters pages
-MOD_SCRIPTS = ("presets", "jerseys")          # and for the MODS pages
+MOD_SCRIPTS = ("presets", "jerseys", "unlock")   # and for the MODS pages
 MUSIC_SCRIPTS = ("music",)                     # and for MUSIC
 
 
@@ -138,6 +139,8 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(TuningBoard, "Nhl27", 1, 0, "Tuning", tuning)
     jerseys = JerseysBoard()                   # every jersey of the game
     qmlRegisterSingletonInstance(JerseysBoard, "Nhl27", 1, 0, "Jerseys", jerseys)
+    unlock = JerseyUnlock(backend, roster_mgr, jerseys)          # the hidden ones into a new roster
+    qmlRegisterSingletonInstance(JerseyUnlock, "Nhl27", 1, 0, "Unlock", unlock)
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
@@ -183,7 +186,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         runner.view = view
         runner.beapro, runner.pro_edit = beapro, pro_edit
         runner.updates = updates
-        runner.presets, runner.tuning, runner.jerseys, runner.music = presets, tuning, jerseys, music
+        runner.presets, runner.tuning, runner.jerseys, runner.unlock, runner.music = presets, tuning, jerseys, unlock, music
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)
         beapro.loadedChanged.connect(runner.maybe_start)

@@ -483,11 +483,14 @@ class Roster:
             raise ValueError("this roster can't be saved without the game's default roster, and that could not be read")
         return read_slot(gamedata.default_roster())
 
-    def write_new(self, out: Path, title: str, changes: dict[int, dict], ops: list[dict] = (), when=None) -> None:
+    def write_new(self, out: Path, title: str, changes: dict[int, dict], ops: list[dict] = (), when=None,
+                  jerseys=((), ())) -> None:
         """Write a NEW slot folder `out` (RosterCustom<n>, must not exist): the edited database, the name in param.bin
         (title + subtitle: the PS save list and the manager show it) and the metadata's FileDisplayName. The game's own
-        roster list shows only "Custom Roster N" (game_label). when: the date it gets (default: now)."""
-        self.write_dec(out, title, self.build_db(changes, ops), when)
+        roster list shows only "Custom Roster N" (game_label). when: the date it gets (default: now); jerseys: see save_new."""
+        from . import jerseyunlock
+        dec = self.build_db(changes, ops)
+        self.write_dec(out, title, jerseyunlock.apply(dec, *jerseys) if any(jerseys) else dec, when)
 
     def write_dec(self, out: Path, title: str, dec: bytes, when=None) -> None:
         """Write a NEW slot folder `out` holding the database `dec` (built from this roster: same size and tables), with
@@ -689,13 +692,14 @@ def _with_vfile(sd: SlotData, name: str, blob: bytes) -> SlotData:
     return SlotData(sd.slot, bytes(data), sd.index_raw, idx, main, sd.ts, sd.main_vfile, sd.dec)
 
 
-def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: list[dict] = ()) -> dict:
+def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: list[dict] = (), jerseys=((), ())) -> dict:
     """Write roster `r` with its edits as a NEW custom roster: the next free RosterCustom<n>, never an existing one. Prepared
     in the app's own folder, read back and checked edit by edit, moved into the save folder in one step, checked again.
     Refused while the game that owns the save folder runs (looked at before the work and once more before the move).
+    jerseys: (lines to add to jersey menus, lines to take out), see nhl27core.jerseyunlock.
     folder / home: store.SaveFolder, store.Home. Returns {"slot", "title", "players"}."""
-    from . import store
-    if not changes and not ops:
+    from . import jerseyunlock, store
+    if not changes and not ops and not any(jerseys):
         raise ValueError("nothing to save")
 
     def closed(what):
@@ -712,8 +716,11 @@ def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: 
     stage = folder.staging("roster")
     try:
         new = stage / slot
-        r.write_new(new, title, changes, ops)
-        _verify(Roster(new), changes, ops)
+        r.write_new(new, title, changes, ops, jerseys=jerseys)
+        written = Roster(new)
+        _verify(written, changes, ops)
+        if any(jerseys) and set(jerseyunlock.lines(written.sd.dec)) != set(jerseyunlock.lines(r.sd.dec)) - set(jerseys[1]) | set(jerseys[0]):
+            raise ValueError("verification failed: the jersey menus are not as chosen")
         content = db_hash(new)
         closed("Nothing was written into the save folder")
         live = folder.dir / slot
@@ -728,7 +735,7 @@ def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: 
     players = len(set(changes) | {o.get("newPid", o.get("pid")) for o in ops})
     home.log({"event": "roster-written", "slot": slot, "title": title, "from": r.slot.name, "players": len(changes),
               "fields": sum(len(v) for v in changes.values()), "moves": sum(o["op"] == "move" for o in ops),
-              "created": sum(o["op"] == "create" for o in ops)})
+              "created": sum(o["op"] == "create" for o in ops), "jerseys": len(jerseys[0]), "jerseysOut": len(jerseys[1])})
     return {"slot": slot, "title": title, "players": players}
 
 

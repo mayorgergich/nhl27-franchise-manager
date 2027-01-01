@@ -421,13 +421,13 @@ class ShotRunner(QObject):
                     yield x
                     todo += x.childItems()
 
-        def click(text, xmin=0, xmax=1920, name=False):
+        def click(text, xmin=0, xmax=1920, name=False, ymin=64):
             k = w.property("k")
             for it in items():
                 if (it.objectName() if name else it.property("text")) != text:
                     continue
                 at = it.mapToScene(QPointF(it.width() / 2, it.height() / 2))
-                if xmin * k <= at.x() <= xmax * k and 64 * k < at.y() < w.height() or (text == "JERSEYS" and not xmin and at.y() < 64 * k):
+                if xmin * k <= at.x() <= xmax * k and ymin * k < at.y() < w.height() or (text == "JERSEYS" and not xmin and at.y() < 64 * k):
                     # through the event queue, as a real mouse: QTest.mouseClick keeps Python locked meanwhile, and the first
                     # picture's thread needs Python too (the page would never open)
                     for what, down in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton), (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
@@ -449,6 +449,8 @@ class ShotRunner(QObject):
             g = next(it for it in items() if it.objectName() == name)
             g.setProperty("contentY", part * (g.property("contentHeight") - g.height()))
         left = {"xmax": 440}
+        if self.script == "unlock":
+            return self._unlock_steps(click, want, keys, left)
         return [
             (".ja", lambda: click("JERSEYS")),
             ("jerseys-nhl", lambda: want("the page without a franchise", (w.property("page"), self.b.header["ready"], je.info["title"]), ("jerseys", False, "NHL"))),
@@ -479,6 +481,59 @@ class ShotRunner(QObject):
             ("jerseys-far-down", lambda: want("a team far down the list is in view", any(it.property("text") == "WINNIPEG JETS" and it.mapToScene(QPointF(0, 0)).x() < 440 * w.property("k")
                                                                                        and 160 * w.property("k") < it.mapToScene(QPointF(0, 0)).y() < w.height() - 20 for it in items()), True)),
         ]
+
+    def _unlock_steps(self, click, want, keys, left):
+        """UNLOCK with a real mouse, and SAVE: for copies of the saves only."""
+        from pathlib import Path
+        from nhl27core import jerseyunlock as JU
+        from nhl27core.container import read_slot
+        w, je, un, keep = self.win, self.jerseys, self.unlock, {}
+        right = {"xmin": 1440}
+
+        def files():
+            return {p.name: (p / "DATA").read_bytes() for p in Path(self.b.save_dir).iterdir() if (p / "DATA").is_file()}
+
+        def saved():
+            new = [n for n in files() if n not in keep["files"]]
+            return JU.lines(read_slot(Path(self.b.save_dir) / new[0]).dec) if len(new) == 1 else []
+
+        def pick(jersey):
+            je.show(jersey[0])
+            je.pick(next(j["id"] for j in je.rows if j["key"] == jersey[1]))
+        digital, allstar, sabres = "2_15_3", "1_31_2", "0_3_3"
+        return [
+            (".ua", lambda: click("JERSEYS")), (".ub", lambda: keep.update(files=files())), (".ub2", lambda: None),
+            (".uc", lambda: want("the roster the game loads is chosen", (un.info["ready"], un.info["pending"], un.info["canSave"]), (True, 0, False))),
+            (".ud", lambda: pick(("Montreal Canadiens", digital))),
+            ("unlock-hidden", lambda: want("its own club is offered", (un.info["can"], un.info["team"], un.info["has"]), (True, "MONTREAL CANADIENS · NHL", False))),
+            (".ue", lambda: click("UNLOCK", ymin=780, **right)),
+            ("unlock-one", lambda: want("unlocked, not saved yet", ([(r["to"], r["state"]) for r in un.info["rows"]], un.info["has"], un.info["canSave"], files() == keep["files"]),
+                                       ([("MONTREAL CANADIENS · NHL", "new")], True, True, True))),
+            (".uf", lambda: pick(("Buffalo Sabres", sabres))), (".ug", lambda: click("BUFFALO SABRES · NHL", **right)), (".ug2", lambda: keys("montreal")),
+            ("unlock-teams", lambda: None), (".ug3", lambda: self._key_return()),
+            (".uh", lambda: want("another team by typing", un.info["team"], "MONTREAL CANADIENS · NHL")), (".ui", lambda: click("UNLOCK", ymin=780, **right)),
+            (".uj", lambda: je.choose("nhl")), (".uj2", lambda: je.pick(next(j["id"] for j in je.rows if j["key"] == allstar))),
+            (".uk", lambda: want("a club that is gone: the team chosen last", un.info["team"], "MONTREAL CANADIENS · NHL")), (".ul", lambda: click("UNLOCK", ymin=780, **right)),
+            ("unlock-three", lambda: want("three", (un.info["count"], un.info["pending"]), (3, 3))),
+            (".um", lambda: click("TAKE OUT", **right)), (".un", lambda: want("and out again", un.info["count"], 2)), (".uo", lambda: click("UNLOCK", ymin=780, **right)),
+            (".up", lambda: click("SAVE NEW ROSTER  ⟶", **right)), (".up2", lambda: None), (".up3", lambda: None), (".up4", lambda: None),
+            ("unlock-saved", lambda: want("saved as a new roster, every other file as it was", (un.info["ok"], un.info["msg"][:12], un.info["pending"], un.info["count"],
+                                          {k: v for k, v in files().items() if k in keep["files"]} == keep["files"], [x for x in saved() if x[0] == 15][-3:]),
+                                          (True, "SAVED: LOAD ", 0, 3, True, [(15, digital), (15, sabres), (15, allstar)]))),
+            (".uq", lambda: want("the saved roster is open", un.info["roster"].startswith(tuple(x for x in un.info["rosters"] if "+ JERSEYS" in x)), True)),
+            (".ur", lambda: pick(("Montreal Canadiens", digital))), (".us", lambda: click("TAKE OUT", **right)),
+            ("unlock-out", lambda: want("marked to be taken out", [(r["key"], r["state"]) for r in un.info["rows"] if r["state"]], [(digital, "out")])),
+            (".ut", lambda: pick(("Montreal Canadiens", "2_15_0"))), ("unlock-in-menu", lambda: want("one of the game's own menu", (un.info["can"], un.info["why"]), (False, "IN THE GAME'S MENU"))),
+            (".uv", lambda: (je.setShow("hidden"), je.choose(""))), (".uw", lambda: je.pick(next(j["id"] for j in je.rows if not JU.ADDRESS.fullmatch(j["key"])))),
+            ("unlock-cannot", lambda: want("no menu can show it", (un.info["can"], un.info["why"]), (False, "NO MENU CAN SHOW IT"))),
+            (".ux", lambda: [un.flip(row, a) for row, a in zip((t["row"] for t in JU.teams() for _ in range(3)), un._hidden())]),
+            ("unlock-many", lambda: want("a long list", un.info["count"] > 400, True)),
+        ]
+
+    def _key_return(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        QTest.keyClick(self.win, Qt.Key.Key_Return)
 
     @staticmethod
     def _every_league():
@@ -984,7 +1039,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1008,7 +1063,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
-            (lambda: self._jersey_steps(nav)) if script == "jerseys" else \
+            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock") else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -1861,7 +1916,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys", "unlock") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return

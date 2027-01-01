@@ -25,7 +25,7 @@ names and looks, trades, signings and league rules.
 **History** keeps the past seasons together: Cup winners, final standings, awards, every season of your club, what became of each
 draft class, and the trades.
 
-**Jerseys**, on the team page, shows every jersey of a club and its farm team, also the ones the game has but leaves out of its menu. **MODS > Jerseys** shows those of every team in the game, by league, and needs no save.
+**Jerseys**, on the team page, shows every jersey of a club and its farm team, also the ones the game has but leaves out of its menu. **MODS > Jerseys** shows those of every team in the game, by league, and needs no save. **Unlock** there puts hidden jerseys into a team's jersey menu and saves that as a new custom roster: load it in the game, and they can be picked in Play Now and in your franchises. Your other rosters and your franchises stay as they are. Not tested online.
 
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)

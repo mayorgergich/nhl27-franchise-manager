@@ -51,7 +51,7 @@ def parse_args(argv):
                     "projection (growth target + labels, new slot: copies only) | "
                     "settings (the settings strip at unproven values) | "
                     "beapro (the Be a Pro pages; no franchise is opened) | rosters (the Rosters pages) | "
-                    "rosterclicks (edits and saves a roster: copies only) | presets | jerseys (the MODS pages) | music (the MUSIC page)")
+                    "rosterclicks (edits and saves a roster: copies only) | presets | jerseys (the MODS pages) | unlock (saves a roster: copies only) | music (the MUSIC page)")
     ap.add_argument("--mode", default=None, choices=("franchise", "rosters", "beapro", "mods", "music"), help="start in this mode (default: "
                     "franchise; Be a Pro or Rosters when the save folder holds only those)")
     ap.add_argument("--shot-delay", type=int, default=1500)

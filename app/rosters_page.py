@@ -102,8 +102,8 @@ class RosterManagerBoard(QObject):
             self._seen[s["slot"]] = (stamp, h, opens)
         return opens, bool(mine) and h == mine.get("hash")
 
-    @Slot()
-    def refresh(self):
+    def read_library(self) -> list[dict]:
+        """The rosters there are: the default one, then those of the save folder."""
         lib = []
         if RS.has_default():
             lib.append({"key": BASE_KEY, "slot": "", "title": "DEFAULT ROSTER", "path": str(gamedata.default_roster()), "game": "",
@@ -120,7 +120,11 @@ class RosterManagerBoard(QObject):
                         "game": RS.game_label(s["slot"]).upper() if custom else "", "base": False, "locked": not opens,
                         "online": not custom, "stamp": (s["mtime"], s["size"]),
                         "when": time.strftime("SAVED %b %d %H:%M", time.localtime(s["mtime"])).upper()})
-        self._lib = lib
+        return lib
+
+    @Slot()
+    def refresh(self):
+        self._lib = lib = self.read_library()
         self._active = RS.active_roster(self._dir())
         cur = next((x for x in lib if x["key"] == self._key), None)
         if self._r and not (self._edits or self._ops) and (cur is None or cur["stamp"] != self._stamp):

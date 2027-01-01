@@ -175,7 +175,7 @@ Window {
     Shortcut { sequence: "Ctrl+Y"; enabled: win.fr; onActivated: win.go("league") }
     Shortcut { sequence: "Ctrl+E"; enabled: win.fr; onActivated: win.go("expansion") }
     Shortcut { sequence: "Ctrl+U"; enabled: win.fr; onActivated: win.go("rules") }
-    Shortcut { sequence: "Ctrl+R"; onActivated: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : win.page === "jerseys" ? undefined : win.mods ? Presets.refresh() : Rosters.refresh() }
+    Shortcut { sequence: "Ctrl+R"; onActivated: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : win.page === "jerseys" ? Unlock.refresh() : win.mods ? Presets.refresh() : Rosters.refresh() }
     function refreshSaves() { if (win.page === "picker") App.refreshPicker(); else App.refresh() }   // REFRESH: the save folder again
     Shortcut { sequence: "Ctrl+G"; enabled: win.fr; onActivated: View.toggle() }       // GAME VIEW <-> TRUE VALUES
     Shortcut { sequence: "Ctrl+S"; enabled: !win.bp && !win.mods; onActivated: { if (!win.fr) win.go("rsave"); else if (win.page !== "review") win.go("review"); else if (App.header.canApply) App.prepareApply() } }
