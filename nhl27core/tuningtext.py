@@ -95,6 +95,12 @@ def label(name, given) -> str:
     return b.title if b else given
 
 
+def effect(name) -> str:
+    """The short line under the name: what higher, lower, ON or a number does; without that, the first sentence of the tip."""
+    said = re.split(r"(?<=\.)\s+(?=[A-Z0-9])", basics()[name].tip)
+    return " ".join([x for x in said if " = " in x or x.startswith("Closer to")] or said[:1]).rstrip(".")
+
+
 def tip(name) -> str:
     b = basics().get(name)
     return f"{b.tip}\n\nName in the game: {name}" if b else f"Name in the game: {name}"

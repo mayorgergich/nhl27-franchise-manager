@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import Nhl27
 
 // MODS mode: the preset editor. Left the areas of the game's settings, in the middle the settings, right the preset being made.
@@ -26,6 +27,9 @@ Item {
                     onTextEdited: Tuning.setText(f.what, text) }
     }
 
+    component Bar: ScrollBar { policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff; width: 8; padding: 2
+                               contentItem: Rectangle { radius: 2; color: parent.pressed ? "#A9B0BF" : "#4A5266" } }
+
     // ------------------------------------------------------------ areas
     Panel {
         x: 96; y: 200; width: 320; height: tp.h
@@ -36,13 +40,14 @@ Item {
             property real keep: 0
             onModelChanged: contentY = Math.max(0, Math.min(keep, contentHeight - height))
             onMovementEnded: keep = contentY
+            ScrollBar.vertical: Bar {}
             delegate: Rectangle {
                 id: ar
                 required property var modelData
                 readonly property bool on: modelData.key === (tp.i.area || "")
                 objectName: "area-" + modelData.key
-                width: areas.width; height: 38; radius: 3; color: on ? "#EDEDED" : ama.containsMouse ? "#1AFFFFFF" : "transparent"
-                Txt { x: ar.modelData.sub ? 28 : 12; width: 222 - x; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ar.modelData.label; font.pixelSize: 17; color: ar.on ? "#111" : ar.modelData.sub ? "#C6CBD6" : "white" }
+                width: areas.width - 10; height: 38; radius: 3; color: on ? "#EDEDED" : ama.containsMouse ? "#1AFFFFFF" : "transparent"
+                Txt { x: ar.modelData.sub ? 28 : 12; width: 218 - x; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: ar.modelData.label; font.pixelSize: 17; color: ar.on ? "#111" : ar.modelData.sub ? "#C6CBD6" : "white" }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: ar.modelData.count; font.pixelSize: 16; color: ar.on ? "#444" : "#8D95A6" }
                 MouseArea { id: ama; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { areas.keep = areas.contentY; Tuning.setArea(ar.modelData.key) } }
             }
@@ -77,19 +82,25 @@ Item {
         Row { anchors.right: parent.right; anchors.rightMargin: 24; y: 26; spacing: 8
               Txt { text: tp.ready ? tp.i.shown + (tp.i.shown === 1 ? " SETTING" : " SETTINGS") : ""; color: "#A9B0BF"; font.pixelSize: 18 }
               Info { anchors.verticalCenter: parent.verticalCenter; tip: "BASICS are the settings most people look for. ALL SETTINGS lists everything in your game that can be changed. Hover over a name to see what it changes. Try a preset in the game before you share it." } }
-        Small { x: 530; y: 72; width: 90; horizontalAlignment: Text.AlignRight; text: "NORMAL" }
-        Small { x: 640; y: 72; text: "NEW" }
+        Small { x: 436; y: 72; width: 76; horizontalAlignment: Text.AlignRight; text: "NORMAL" }
+        Small { x: 532; y: 72; text: "LESS" }
+        Small { x: 532; y: 72; width: 196; horizontalAlignment: Text.AlignRight; text: "MORE" }
+        Small { x: 748; y: 72; text: "NEW" }
         ListView {
             id: list
             y: 94; width: parent.width; height: parent.height - 106; clip: true; model: Tuning.model; boundsBehavior: Flickable.StopAtBounds; reuseItems: false; cacheBuffer: 200
+            ScrollBar.vertical: Bar {}
             delegate: Item {
                 id: row
                 required property string s_name
                 required property string s_label
-                required property string s_area
+                required property string s_hint
+                required property string s_least
+                required property string s_most
+                required property real s_spot
+                required property real s_mid
                 required property string s_kind
                 required property string s_normal
-                required property string s_range
                 required property string s_value
                 required property string s_error
                 required property bool s_fav
@@ -99,20 +110,57 @@ Item {
                 Rectangle { x: 12; y: 2; width: parent.width - 24; height: 56; radius: 3; color: row.s_value !== "" ? "#1EFFFFFF" : "#0AFFFFFF"; border.color: row.s_error !== "" ? "#FF5A5A" : row.s_value !== "" ? "#603DDC7A" : "transparent" }
                 Txt { objectName: "fav-" + row.s_name; x: 24; y: 15; text: "★"; font.pixelSize: 24; color: row.s_fav ? "#FFB547" : "#3A4152"
                       MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: Tuning.toggleFavourite(row.s_name) } }
-                Txt { x: 62; y: 8; width: 450; elide: Text.ElideRight; text: row.s_label; font.pixelSize: 20 }
-                Small { x: 62; y: 35; width: 450; elide: Text.ElideRight; text: row.s_error !== "" ? row.s_error : row.s_area; color: row.s_error !== "" ? "#FF8A8A" : "#8D95A6" }
-                MouseArea { id: rma; x: 62; width: 450; height: parent.height; hoverEnabled: true }
+                Txt { x: 62; y: 8; width: 366; elide: Text.ElideRight; text: row.s_label; font.pixelSize: 20 }
+                Small { x: 62; y: 35; width: 366; elide: Text.ElideRight; text: row.s_error !== "" ? row.s_error : row.s_hint; color: row.s_error !== "" ? "#FF8A8A" : "#8D95A6" }
+                MouseArea { id: rma; x: 62; width: 366; height: parent.height; hoverEnabled: true }
                 Tip { visible: rma.containsMouse; text: row.s_tip }
-                Txt { x: 530; y: 18; width: 90; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; text: row.s_normal; color: "#A9B0BF" }
+                Txt { x: 436; y: 18; width: 76; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; text: row.s_normal; color: "#A9B0BF" }
                 Rectangle {
-                    visible: row.s_kind !== "bool"; x: 640; y: 11; width: 110; height: 38; radius: 3; color: vi.activeFocus ? "#33FFFFFF" : "#1AFFFFFF"; border.color: row.s_error !== "" ? "#FF5A5A" : vi.activeFocus ? "white" : "#30FFFFFF"
+                    visible: row.s_kind !== "bool"; x: 744; y: 11; width: 92; height: 38; radius: 3; color: vi.activeFocus ? "#33FFFFFF" : "#1AFFFFFF"; border.color: row.s_error !== "" ? "#FF5A5A" : vi.activeFocus ? "white" : "#30FFFFFF"
                     TextInput { id: vi; objectName: "value-" + row.s_name; x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; clip: true; maximumLength: 24; activeFocusOnTab: parent.visible
-                                text: row.s_value; color: "white"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 20; selectionColor: "#EDEDED"; selectedTextColor: "#111"
-                                onActiveFocusChanged: if (activeFocus) list.positionViewAtIndex(row.index, ListView.Contain)
+                                text: sl.moved >= 0 ? sl.say : row.s_value; color: "white"; font.family: "Barlow Condensed"; font.weight: Font.Bold; font.pixelSize: 20; selectionColor: "#EDEDED"; selectedTextColor: "#111"
+                                onActiveFocusChanged: if (activeFocus) list.positionViewAtIndex(row.index, ListView.Contain); else Tuning.settle(row.s_name)
+                                Keys.onUpPressed: Tuning.nudge(row.s_name, 1)
+                                Keys.onDownPressed: Tuning.nudge(row.s_name, -1)
+                                Keys.onReturnPressed: nextItemInFocusChain().forceActiveFocus()
                                 onTextEdited: Tuning.setValue(row.s_name, text) }
                 }
-                Chip { objectName: "flip-" + row.s_name; visible: row.s_kind === "bool"; x: 640; y: 11; width: 110; height: 38; fontSize: 18; text: row.s_value || row.s_normal; primary: row.s_value !== ""; onClicked: Tuning.flip(row.s_name) }
-                Small { x: 762; y: 22; width: 118; elide: Text.ElideRight; text: row.s_range; font.pixelSize: 15; color: "#8D95A6" }
+                Item {                       // less - the game's own value in the middle - more
+                    id: sl
+                    objectName: "slide-" + row.s_name
+                    visible: row.s_mid >= 0; x: 524; y: 8; width: 212; height: 44
+                    property real moved: -1
+                    readonly property real t: moved >= 0 ? moved : row.s_spot
+                    readonly property bool set: moved >= 0 ? sl.say !== row.s_normal : row.s_value !== ""
+                    readonly property string say: moved >= 0 ? Tuning.at(row.s_name, moved) : ""
+                    function place(x) { return Math.max(0, Math.min(1, (x - 8) / 196)) }
+                    Rectangle { x: 8; y: 14; width: 196; height: 4; radius: 2; color: "#2B3240" }
+                    Rectangle { x: 8 + 196 * Math.min(sl.t, row.s_mid); y: 14; width: 196 * Math.abs(sl.t - row.s_mid); height: 4; color: "#3DDC7A" }
+                    Rectangle { x: 7 + 196 * row.s_mid; y: 9; width: 2; height: 14; color: "#8D95A6" }
+                    Rectangle { x: 196 * sl.t; y: 8; width: 16; height: 16; radius: 8; color: sl.set ? "white" : "#8D95A6" }
+                    Small { x: 8; y: 27; text: row.s_least; font.pixelSize: 13; color: "#8D95A6" }
+                    Small { x: 8; y: 27; width: 196; horizontalAlignment: Text.AlignRight; text: row.s_most; font.pixelSize: 13; color: "#8D95A6" }
+                    MouseArea { width: 212; height: 32; cursorShape: Qt.PointingHandCursor; preventStealing: true
+                                onPressed: function(e) { sl.moved = sl.place(e.x) }
+                                onPositionChanged: function(e) { if (pressed) sl.moved = sl.place(e.x) }
+                                onCanceled: sl.moved = -1
+                                onReleased: { var t = sl.moved; sl.moved = -1; Tuning.slide(row.s_name, t) } }
+                }
+                Rectangle {                  // ON | OFF
+                    id: fl
+                    objectName: "flip-" + row.s_name
+                    visible: row.s_kind === "bool"; x: 532; y: 11; width: 196; height: 38; radius: 3; color: "#1AFFFFFF"; border.color: activeFocus ? "white" : "#30FFFFFF"; activeFocusOnTab: visible
+                    readonly property string now: row.s_value || row.s_normal
+                    Keys.onSpacePressed: Tuning.flip(row.s_name)
+                    Repeater { model: ["OFF", "ON"]
+                        Rectangle { required property string modelData; required property int index
+                            x: 3 + 95 * index; y: 3; width: 95; height: 32; radius: 2; color: fl.now !== modelData ? "transparent" : row.s_value !== "" ? "#EDEDED" : "#40FFFFFF"
+                            Txt { anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 17; color: fl.now !== parent.modelData ? "#8D95A6" : row.s_value !== "" ? "#111" : "white" } } }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Tuning.flip(row.s_name) }
+                }
+                Txt { objectName: "reset-" + row.s_name; visible: row.s_value !== ""; x: 850; y: 17; text: "↺"; font.pixelSize: 22; color: rsm.containsMouse ? "white" : "#A9B0BF"
+                      MouseArea { id: rsm; anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Tuning.reset(row.s_name) }
+                      Tip { visible: rsm.containsMouse; text: "Back to the game's own value" } }
             }
         }
         Txt { anchors.centerIn: parent; visible: !tp.ready || tp.i.shown === 0; width: 700; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.pixelSize: 24
@@ -142,22 +190,25 @@ Item {
         Hdr { x: 24; y: 268; text: "CHANGED VALUES · " + (tp.d.rows || []).length }
         ListView {
             id: mine
-            x: 24; y: 296; width: 500; height: parent.height - 296 - 118; clip: true; model: tp.d.rows || []; boundsBehavior: Flickable.StopAtBounds
+            x: 24; y: 296; width: 508; height: parent.height - 296 - 118; clip: true; model: tp.d.rows || []; boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: Bar {}
             delegate: Item {
                 id: mr
                 required property var modelData
-                width: mine.width; height: 44
+                width: 496; height: 44
                 Rectangle { y: 43; width: parent.width; height: 1; color: "#2B3240" }
-                Txt { y: 10; width: 250; elide: Text.ElideRight; text: mr.modelData.label; font.pixelSize: 18; color: mr.modelData.error ? "#FF8A8A" : "#C6CBD6" }
-                MouseArea { id: mma; width: 250; height: parent.height; hoverEnabled: true }
+                Txt { y: 10; width: 222; elide: Text.ElideRight; text: mr.modelData.label; font.pixelSize: 18; color: mr.modelData.error ? "#FF8A8A" : "#C6CBD6" }
+                MouseArea { id: mma; width: 222; height: parent.height; hoverEnabled: true }
                 Tip { visible: mma.containsMouse; text: mr.modelData.label + "\n" + mr.modelData.tip + (mr.modelData.error ? "\n" + mr.modelData.error : "") }
-                Txt { x: 256; y: 10; width: 100; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; visible: mr.modelData.was !== ""; text: mr.modelData.was + "  →"; font.pixelSize: 18; color: "#8D95A6" }
-                Txt { x: 364; y: 10; width: 92; elide: Text.ElideRight; text: mr.modelData.to; font.pixelSize: 18 }
-                Chip { objectName: "drop-" + mr.modelData.name; anchors.right: parent.right; y: 7; width: 32; height: 30; fontSize: 15; text: "✕"; onClicked: Tuning.setValue(mr.modelData.name, "") }
+                Txt { x: 226; y: 10; width: 90; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; visible: mr.modelData.was !== ""; text: mr.modelData.was + "  →"; font.pixelSize: 18; color: "#8D95A6" }
+                Txt { x: 324; y: 10; width: 70; elide: Text.ElideRight; text: mr.modelData.to; font.pixelSize: 18 }
+                Txt { x: 396; y: 11; width: 62; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; text: mr.modelData.by; font.pixelSize: 16; color: "#3DDC7A" }
+                Chip { objectName: "drop-" + mr.modelData.name; anchors.right: parent.right; y: 7; width: 32; height: 30; fontSize: 15; text: "✕"; onClicked: Tuning.reset(mr.modelData.name) }
             }
         }
         Txt { x: 24; y: parent.height - 104; width: 500; elide: Text.ElideRight; text: tp.d.problem || ""; font.pixelSize: 17; color: "#FFB547" }
-        Chip { objectName: "draftSave"; x: 24; y: parent.height - 70; width: 500; height: 48; fontSize: 20; text: "SAVE PRESET"; primary: true; enabled_: !!tp.d.canSave; onClicked: Tuning.save() }
+        Chip { objectName: "draftSave"; x: 24; y: parent.height - 70; width: tp.d.on ? 500 : 150; height: 48; fontSize: 20; text: "SAVE"; primary: !!tp.d.on; enabled_: !!tp.d.canSave; onClicked: Tuning.save() }
+        Chip { objectName: "draftSaveOn"; visible: !tp.d.on; x: 184; y: parent.height - 70; width: 340; height: 48; fontSize: 20; text: "SAVE AND SWITCH ON"; primary: true; enabled_: !!tp.d.canOn; onClicked: Tuning.saveOn() }
     }
 
     Rectangle {

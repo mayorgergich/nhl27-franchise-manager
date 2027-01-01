@@ -186,6 +186,12 @@ class PresetsBoard(QObject):
         self.b.home.save_settings(presets_on=on)
         self.changed.emit()
 
+    def switchOn(self, key):
+        """For the editor: a preset it has just saved."""
+        on = list(self._set("presets_on", []))
+        if key not in on and self._state not in ("ask", "starting", "play"):
+            self.b.home.save_settings(presets_on=on + [key])
+
     @Slot()
     def toggleMusic(self):
         if self._state not in ("ask", "starting", "play"):

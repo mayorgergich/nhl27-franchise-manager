@@ -619,6 +619,21 @@ class ShotRunner(QObject):
             for c in text:
                 QTest.keyClick(w, c)
 
+        def drag(name, a, b):
+            todo, it = [w.contentItem()], None
+            while todo and it is None:
+                x = todo.pop()
+                it = x if x.objectName() == name else None
+                todo += x.childItems()
+            p = [it.mapToScene(QPointF(8 + 196 * t, 14)).toPoint() for t in (a, (a + b) / 2, b)]
+            QTest.mousePress(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, p[0])
+            QTest.mouseMove(w, p[1])
+            QTest.mouseMove(w, p[2])
+            QTest.mouseRelease(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, p[2])
+
+        def stars():
+            return next(x["count"] for x in tu.info["areas"] if x["key"] == "*fav")
+
         def many():
             for n in [n for n in tu._s if tu._s[n][0].type == "float"][:40]:
                 tu.setValue(n, "123456.789")
@@ -670,7 +685,7 @@ class ShotRunner(QObject):
                 (".tg", lambda: (click("tuningSearch"), QTest.keyClick(w, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier), typing("EASHL instruction"))), ("tuning-hidden", lambda: want("not match play", (tu.list.names, tu.info["sides"]), ([], 1))),
                 (".tga", lambda: click("tuningMore")), (".th", lambda: click("flip-gCFEnableEASHLInstruction")), (".tha", lambda: click("tuningMore")),
                 (".ti", lambda: (click("draft-name"), typing("My <b>new</b> preset"))), (".tj", lambda: (click("draft-author"), typing("Somebody"))), (".tk", lambda: click("draftTested")),
-                ("tuning-filled", lambda: want("draft", ([(r["to"], r["error"]) for r in tu.draft["rows"]], tu.draft["canSave"], tu.draft["tested"]), ([("0,6", ""), ("OFF", "")], True, True))),
+                ("tuning-filled", lambda: want("draft", ([(r["to"], r["error"]) for r in tu.draft["rows"]], tu.draft["canSave"], tu.draft["tested"]), ([("0.6", ""), ("OFF", "")], True, True))),
                 (".tl", lambda: click("area-*fav")), ("tuning-favourites", lambda: want("favourites", tu.list.names, [])), (".tm", lambda: tu.search("")), (".tn", lambda: click("area-*fav")), (".to", lambda: want("favourite", tu.list.names, ["gPuckCoefRest"])),
                 (".tp", lambda: click("draftSave")), ("tuning-saved", lambda: want("saved", (w.property("page"), [(r["about"], r["tested"], r["error"], [v["to"] for v in r["values"]]) for r in pr._rows() if r["key"] == "my/my-b-new-b-preset"]), ("presets", [("BY SOMEBODY  ·  V1.0", True, "", ["0.6", "OFF"])]))),
                 (".tq", lambda: pr.exportFile("my/my-b-new-b-preset", str(out))), (".tr", lambda: want("export", out.is_file(), True)), (".ts", lambda: pr.openFile(str(out))),
@@ -680,6 +695,18 @@ class ShotRunner(QObject):
                 (".ty", lambda: click("edit-my/my-b-new-b-preset")), ("tuning-edit", lambda: want("edit", (tu.draft["editing"], tu.draft["name"], tu.draft["dirty"]), (True, "My \u2039b\u203anew\u2039/b\u203a preset", False))),
                 (".tz", lambda: click("drop-gCFEnableEASHLInstruction")), (".ua", lambda: click("draftNew")), ("tuning-ask", lambda: want("asks first", tu.draft["ask"], True)), (".ub", lambda: click("askKeep")),
                 (".uc", lambda: want("kept, no longer tested", (len(tu.draft["rows"]), tu.draft["tested"]), (1, False))), (".ud", lambda: click("draftNew")), (".ue", lambda: click("askDiscard")), (".uf", lambda: want("discarded", tu.draft["rows"], [])),
+                # the slider, the way back to the game's own value, favourites, saving switched on
+                (".xa", lambda: tu.setArea("=Puck")), (".xb", lambda: drag("slide-gPuckCoefRest", .5, .75)), ("tuning-slid", lambda: want("dragged", ([(r["to"], r["by"]) for r in tu.draft["rows"]], tu.field("gPuckCoefRest", "mid")), ([("0.675", "+93 %")], .5))),
+                (".xc", lambda: drag("slide-gPuckCoefRest", .75, .5)), (".xd", lambda: want("dragged back to the middle: no change", tu.draft["rows"], [])),
+                (".xe", lambda: (click("value-gPuckCoefRest"), typing("0.35"))), (".xf", lambda: want("the game's own value is no change", (tu.draft["problem"], tu.draft["canSave"]), ("NO VALUE CHANGED YET", False))),
+                (".xg", lambda: QTest.keyClick(w, Qt.Key.Key_Return)), (".xh", lambda: want("ENTER: cleared, on to the next field", (tu.draft["rows"], w.activeFocusItem().objectName()), ([], "value-gPuckAngularDampingIce"))),
+                (".xi", lambda: QTest.keyClick(w, Qt.Key.Key_Up)), (".xj", lambda: want("arrow up", [float(r["to"]) > .1 for r in tu.draft["rows"]], [True])), (".xk", lambda: click("area-*draft")), (".xl", lambda: click("drop-gPuckAngularDampingIce")),
+                (".xm", lambda: want("out of both lists", (tu.list.names, tu.draft["rows"]), ([], []))),
+                (".xn", lambda: tu.setArea("*fav")), (".xo", lambda: want("one favourite", stars(), 1)), (".xp", lambda: click("fav-gPuckCoefRest")), (".xq", lambda: want("star off: gone at once", (stars(), tu.list.names), (0, []))),
+                (".xr", lambda: (tu.setArea("*basics"), tu.search("heavy goalie"))), (".xs", lambda: want("a search finds words of the tip", "gGoalieMassMultiplier" in tu.list.names, True)), (".xt", lambda: tu.search("")),
+                (".xu", lambda: tu.setArea("=Net and posts")), ("tuning-flip", lambda: None), (".xv", lambda: tu.slide(tu.list.names[0], .9)), (".xw", lambda: (click("draft-name"), typing("Slid"))), (".xx", lambda: click("draftSaveOn")),
+                ("presets-saved-on", lambda: want("saved and on", (w.property("page"), "my/slid" in on()), ("presets", True))), (".xy", lambda: click("copy-my/slid")), (".xz", lambda: want("a copy of one's own", (tu.draft["name"], tu.draft["editing"]), ("Slid copy", False))),
+                (".ya", lambda: (tu.new(), QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "presets")))), (".yb", lambda: click("remove-my/slid")), (".yc", lambda: want("removed", "my/slid" in mine(), False)), (".yd", lambda: QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "tuning"))),
                 (".ug", lambda: many()), ("tuning-many", lambda: None), (".uh", lambda: (tu.new(), tu.discard(True), QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "presets")))),
                 ("presets-press-play", lambda: (setattr(pr, "_state", "play"), pr.changed.emit())), (".va", lambda: click("cancelPlay")), (".vb", lambda: want("cancel waiting", (pr._state, pr.info["canStart"]), ("", True))),
                 (".vba", lambda: ask()), ("presets-offline-ask", lambda: want("asks before presets", (pr.info["ask"], pr.info["canStart"]), (True, False))),

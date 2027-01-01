@@ -6,6 +6,7 @@ Nothing is written to the game. Registered in QML as the singleton `Tuning`, its
 from __future__ import annotations
 
 import json
+import math
 import re
 import threading
 
@@ -14,7 +15,7 @@ from PySide6.QtCore import Property, QAbstractListModel, QModelIndex, QObject, Q
 from app.presets_page import _show
 from nhl27core import gamepatch as GP, store, tuningtext as TT
 
-ROLES = ("name", "label", "area", "kind", "normal", "range", "value", "error", "fav", "tip")
+ROLES = ("name", "label", "area", "kind", "normal", "range", "value", "error", "fav", "tip", "hint", "least", "most", "spot", "mid")
 BASICS, FAVS, DRAFT, ALL = "*basics", "*fav", "*draft", ""       # the lists; any other key is an area, "=Puck" a group of BASICS
 TEXTS = {"name": 60, "author": 40, "mod_version": 20, "description": 400}
 
@@ -38,6 +39,48 @@ def typed(v):
     return _show(v) if isinstance(v, bool) else f"{v:.7g}" if isinstance(v, float) else str(v)
 
 
+# The slider of a setting: the game's own value stands in the middle (at an end when there is nothing beyond it), so left is always
+# less and right more. A range is often far wider than what makes sense (0 to 100 for a normal 0.1): halfway to an end is twice the
+# normal value then, and the far end comes quickly after that.
+def middle(s):
+    return 0.0 if s.default <= s.least else 1.0 if s.default >= s.most else .5
+
+
+def _half(s, span):
+    """Which part of the way to an end lies in its first, even half; the rest is passed in growing steps."""
+    return min(.5, max(1e-9, abs(s.default) / span)) if s.default else .5
+
+
+def at(s, t):
+    """The value at place t (0 to 1) of the slider."""
+    m, t = middle(s), max(0.0, min(1.0, t))
+    if abs(t - m) < .015:
+        return s.default
+    if s.type == "float" and t in (0.0, 1.0):
+        return s.least if t == 0 else s.most
+    normal = max(s.least, min(s.most, s.default))
+    end, way = (s.most, (t - m) / (1 - m)) if t > m else (s.least, (m - t) / m)
+    span = abs(end - normal)
+    r = _half(s, span) if span else .5
+    v = normal + (end - normal) * (2 * r * way if way <= .5 or r == .5 else r ** (2 - 2 * way))
+    if s.type == "int":
+        return int(max(s.least, min(s.most, round(v))))
+    places = max(1 - math.floor(math.log10(x)) if (x := span * r) else 0, 2 - math.floor(math.log10(abs(v))) if v else 0)      # three digits, more in a narrow range
+    return max(s.least, min(s.most, round(v, places)))
+
+
+def spot(s, v):
+    """Where a value stands on the slider."""
+    m, normal = middle(s), max(s.least, min(s.most, s.default))
+    v = max(s.least, min(s.most, v))
+    end, room = (s.most, 1 - m) if v > normal else (s.least, -m)
+    span = abs(end - normal)
+    if not span or v == normal:
+        return m
+    r, part = _half(s, span), abs(v - normal) / span
+    return m + room * (part / (2 * r) if part <= r or r == .5 else 1 - math.log(part) / math.log(r) / 2)
+
+
 class SettingModel(QAbstractListModel):
     def __init__(self, board):
         super().__init__(board)
@@ -59,6 +102,14 @@ class SettingModel(QAbstractListModel):
         self.beginResetModel()
         self.names = names
         self.endResetModel()
+
+    def drop(self, name):
+        """One row out, the others stay where they are."""
+        if name in self.names:
+            i = self.names.index(name)
+            self.beginRemoveRows(QModelIndex(), i, i)
+            del self.names[i]
+            self.endRemoveRows()
 
     def touch(self, name=None):
         if self.names:
@@ -154,7 +205,7 @@ class TuningBoard(QObject):
             known = TT.basics()
             self._s = {r[0].name: r for r in rows}
             self._s = {n: self._s[n] for n in [n for n in known if n in self._s] + [n for n in self._s if n not in known]}    # BASICS first
-            self._find = {n: f"{n} {label} {raw} {g} {known[n].group if n in known else ''}".lower() for n, (_, g, label, raw) in self._s.items()}
+            self._find = {n: f"{n} {label} {raw} {g} {f'{known[n].group} {known[n].tip}' if n in known else ''}".lower() for n, (_, g, label, raw) in self._s.items()}
             self._where = {n: TT.area(r[1]) for n, r in self._s.items()}
             self._side = {n for n, r in self._s.items() if TT.side(n, r[1])}
             self._state = "ready"
@@ -168,6 +219,18 @@ class TuningBoard(QObject):
         if what == "area":
             b = TT.basics().get(name)
             return b.group if b else TT.where(group)
+        if what == "hint":                   # under the name: what it does, else where it belongs
+            b = TT.basics().get(name)
+            return TT.where(group) if b is None else TT.effect(name) if self._area[:1] == "=" else f"{b.group}  ·  {TT.effect(name)}"
+        if what in ("least", "most"):
+            v = getattr(s, what)
+            return "" if s.type == "bool" or v is None else _show(v)
+        if what == "mid":
+            return -1.0 if s.type == "bool" or s.least is None or s.most is None or s.most <= s.least or s.where is None else middle(s)
+        if what == "spot":
+            if self.field(name, "mid") < 0:
+                return 0.0
+            return spot(s, s.default if (v := self._value(name)) is None else v)
         if what == "range":
             return "" if s.type == "bool" else f"{'' if s.least is None else _show(s.least)} – {'' if s.most is None else _show(s.most)}"
         return {"name": name, "label": label, "kind": s.type, "normal": _show(s.default),
@@ -244,6 +307,11 @@ class TuningBoard(QObject):
         favs.remove(name) if name in favs else favs.append(name)
         self.b.home.save_settings(preset_favourites=favs)
         self.list.touch(name)
+        if self._areas:
+            self._areas[2]["count"] += 1 if name in favs else -1
+        if self._area == FAVS and name not in favs:
+            self.list.drop(name)
+        self.listChanged.emit()
 
     # ------------------------------------------------------------------ the draft
     def _wrong(self, name):
@@ -258,6 +326,55 @@ class TuningBoard(QObject):
         except GP.Refused as e:
             return str(e).removeprefix(name + ": ")
         return ""
+
+    def _value(self, name):
+        """What was typed, as a value; None = nothing, or nothing that can be used."""
+        text = self._d["texts"].get(name, "")
+        if text == "" or name not in self._s or self._wrong(name):
+            return None
+        return parse(self._s[name][0].type, text)
+
+    def _same(self, name):
+        """Typed, but it is the game's own value."""
+        v = self._value(name)
+        return v is not None and GP.same(self._s[name][0], v)
+
+    @Slot(str)
+    def settle(self, name):
+        """The field was left: the game's own value is no change."""
+        if self._same(name):
+            self.reset(name)
+
+    @Slot(str)
+    def reset(self, name):
+        self.setValue(name, "")
+        if self._area == DRAFT:
+            self.list.drop(name)
+            self.listChanged.emit()
+
+    @Slot(str, float, result=str)
+    def at(self, name, t):
+        """The value at a place of the slider, as text."""
+        return typed(at(self._s[name][0], t))
+
+    @Slot(str, float)
+    def slide(self, name, t):
+        v = at(s := self._s[name][0], t)
+        self.setValue(name, "" if GP.same(s, v) else typed(v))
+
+    @Slot(str, int)
+    def nudge(self, name, way):
+        """A small step up or down, also for whole numbers."""
+        s = self._s[name][0]
+        if self.field(name, "mid") < 0:
+            return
+        v = self._value(name)
+        v = s.default if v is None else v
+        if s.type == "int":
+            new = max(s.least, min(s.most, v + way))
+        else:
+            new = at(s, spot(s, v) + .025 * way)
+        self.setValue(name, "" if GP.same(s, new) else typed(new))
 
     @Slot(str, str)
     def setValue(self, name, text):
@@ -297,18 +414,25 @@ class TuningBoard(QObject):
         self._open(self._blank())
 
     @Slot(str)
-    def edit(self, key):
+    def edit(self, key, itself=True):
         """One of the presets into the editor; a built-in one as a copy."""
         p = next((x for x in self.presets._presets if x["key"] == key and x["changes"]), None)
         if p is None:
             return
-        d = self._blank()
-        d.update({k: p[k] for k in TEXTS}, key=key if p["mine"] else "", tested=p["tested"] and p["mine"],
+        d, itself = self._blank(), itself and p["mine"]
+        d.update({k: p[k] for k in TEXTS}, key=key if itself else "", tested=p["tested"] and itself,
                  texts={c["name"]: typed(c["value"]) for c in p["changes"]}, labels={c["name"]: c["label"] for c in p["changes"]})
-        if not p["mine"]:
+        if not itself:
             d["name"] = (p["name"] + " copy")[:60]
         d["made_for"] = p["version"]
         self._open(d)
+
+    @Slot(str)
+    def copy(self, key):
+        """A preset of the player's own as the start of another one."""
+        p = next((x for x in self.presets._presets if x["key"] == key and x["changes"]), None)
+        if p:
+            self.edit(key, False)
 
     def _open(self, d):
         if self._d["dirty"] and self._d["texts"]:
@@ -338,7 +462,7 @@ class TuningBoard(QObject):
         t = self._d["texts"]
         if self._state != "ready":
             return self._error if self._state == "error" else "reading the game…"
-        if not t:
+        if all(self._same(n) for n in t):
             return "no value changed yet"
         if bad := next((n for n in t if self._wrong(n)), None):
             return f"{self._label(bad)}: {self._wrong(bad)}"
@@ -352,8 +476,18 @@ class TuningBoard(QObject):
 
     @Slot()
     def save(self):
+        self._save(False)
+
+    @Slot()
+    def saveOn(self):
+        """Saved and switched on, ready for START."""
+        self._save(True)
+
+    def _save(self, on):
         if self._problem():
             return
+        for n in [n for n in self._d["texts"] if self._same(n)]:
+            del self._d["texts"][n]
         d, out = self._d, []
         for n, text in d["texts"].items():
             out.append({"name": n, "label": self._label(n), "value": parse(self._s[n][0].type, text)})
@@ -375,6 +509,8 @@ class TuningBoard(QObject):
             self.b.home.save_settings(preset_author=about["author"])
         d["key"] = "my/" + path.stem
         self._touched(False)
+        if on:
+            self.presets.switchOn(d["key"])
         self.presets.refresh()
         self.b.toast.emit(f"Preset saved: {about['name']}", "ok")
         self.saved.emit()
@@ -388,10 +524,14 @@ class TuningBoard(QObject):
         d = self._d
         rows = []
         for n, text in d["texts"].items():
-            rows.append({"name": n, "label": self._label(n).upper(), "was": _show(self._s[n][0].default) if n in self._s else "",
-                         "to": text, "error": self._wrong(n).upper(), "tip": TT.tip(n)})
-        return {**{k: d[k] for k in TEXTS}, "tested": self._tested(), "dirty": d["dirty"], "editing": bool(d["key"]), "rows": rows,
-                "problem": (self._note or self._problem()).upper(), "canSave": not self._problem() and (d["dirty"] or not d["key"]),
+            v, was = self._value(n), self._s[n][0].default if n in self._s else None
+            by = (v - was) / abs(was) * 100 if v is not None and was and not isinstance(was, bool) else 0
+            rows.append({"name": n, "label": self._label(n).upper(), "was": _show(was),
+                         "by": "" if not by else f"× {v / was:.3g}" if by >= 900 else f"{'+' if by > 0 else '−'}{max(1, round(abs(by)))} %",
+                         "to": text if v is None else typed(v), "error": self._wrong(n).upper(), "tip": TT.tip(n)})
+        on = bool(d["key"]) and d["key"] in self.presets._set("presets_on", [])
+        return {**{k: d[k] for k in TEXTS}, "on": on, "tested": self._tested(), "dirty": d["dirty"], "editing": bool(d["key"]), "rows": rows,
+                "problem": (self._note or self._problem()).upper(), "canSave": not self._problem() and (d["dirty"] or not d["key"]), "canOn": not self._problem() and (d["dirty"] or not on),
                 "ask": self._pending is not None}
 
     info = Property("QVariantMap", _list_info, notify=listChanged)
