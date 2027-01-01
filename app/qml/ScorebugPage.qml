@@ -1,18 +1,24 @@
 import QtQuick
 import QtQuick.Dialogs
 import Nhl27
-// MODS mode: finished score clocks. Left the imported ones, right the picked one and START.
+// MODS mode: score clocks. Left the imported and the own ones, right the picked one (an own one with its values) and START.
 Item {
     id: sp
     readonly property var i: Scorebug.info || ({})
     readonly property real y0: 76
     readonly property real ht: height - y0 - 10
-    Component.onCompleted: Presets.refresh()
+    readonly property var d: i.design || ({})
+    readonly property bool own: d.name !== undefined
+    readonly property bool parts: own && !d.whole      // made here from a logo, colours and texts
+    readonly property string pick: i.pick || ""
+    function fill() { nameField.text = own ? d.name : ""; leftField.text = own ? d.left : ""; rightField.text = own ? d.right : "" }
+    onPickChanged: fill()
+    Component.onCompleted: { Presets.refresh(); if (pick) Scorebug.pick(pick); fill() }
 
     Card {
         id: list
         x: 10; y: sp.y0; width: 620; height: sp.ht; title: "SCOREBUGS"
-        tip: "Score clocks made with another tool: a .swf file or an HMS mod pack (.nhl27mod).\nThe installed game is not changed. Offline only."
+        tip: "NEW: your own, from a logo, colours and two texts.\nIMPORT: a score clock of another tool (.swf or .nhl27mod), or a finished picture (.png, 600 x 136, see-through where the score is).\nThe installed game is not changed. Offline only.\nWhile one of your own is in use, the score clock of 3-on-3 looks wrong."
         ListView {
             id: lv; objectName: "scorebugList"
             readonly property var lines: sp.i.rows || []
@@ -31,13 +37,71 @@ Item {
                 Hint { anchors.fill: parent; tip: nm.truncated ? ln.modelData.name : "" }
             }
         }
-        Chip { objectName: "scorebugImport"; x: 14; y: list.bodyHeight - 58; text: "IMPORT"; primary: (sp.i.rows || []).length < 2; enabled_: !sp.i.busy; onClicked: dialog.open() }
+        Row {
+            x: 14; y: list.bodyHeight - 58; spacing: 10
+            Chip { objectName: "scorebugNew"; text: "NEW"; primary: (sp.i.rows || []).length < 2; enabled_: !sp.i.busy; onClicked: Scorebug.new() }
+            Chip { objectName: "scorebugImport"; text: "IMPORT"; enabled_: !sp.i.busy; onClicked: dialog.open() }
+        }
     }
     Card {
         id: one
         x: 640; y: sp.y0; width: 1270; height: sp.ht; title: sp.i.name || " "; note: sp.i.inUse ? "IN USE" : ""
+        Image { objectName: "scorebugPreview"; visible: sp.own; x: 23; y: 16; width: 1222; height: 312; cache: false; source: sp.d.picture || "" }
+        component Line: Row {
+            property string label: ""
+            spacing: 12; height: 42
+            Txt { width: 150; anchors.verticalCenter: parent.verticalCenter; text: parent.label; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#8D95A6" }
+        }
+        component Pick: Row {
+            id: pk
+            property string what: ""
+            property var choices: []                     // [[value, label]]
+            spacing: 4
+            Repeater {
+                model: pk.choices
+                Chip { required property var modelData; objectName: "scorebug-" + pk.what + "-" + modelData[0]; text: modelData[1]; primary: sp.d[pk.what] === modelData[0]; onClicked: Scorebug.set(pk.what, modelData[0]) }
+            }
+        }
         Column {
-            x: 20; y: 18; spacing: 14
+            visible: sp.own; x: 20; y: 342; spacing: 7
+            Line {
+                label: "NAME"
+                Field { id: nameField; objectName: "scorebugName"; width: 420; onTyped: function(t) { Scorebug.set("name", t) } }
+            }
+            Line {
+                visible: sp.parts; label: "LOGO"
+                Chip { objectName: "scorebugLogo"; text: sp.d.art ? "CHANGE" : "CHOOSE A PICTURE"; primary: !sp.d.art; onClicked: logoDialog.open() }
+                Chip { objectName: "scorebugCut"; visible: !!sp.d.art; text: "CUT OUT BACKGROUND"; primary: !!sp.d.cut; onClicked: Scorebug.set("cut", !sp.d.cut) }
+            }
+            Line {
+                visible: sp.parts; label: "STRIP"
+                Chip { objectName: "scorebugTop"; width: 74; text: sp.d.top ? "ON" : "OFF"; primary: !!sp.d.top; onClicked: Scorebug.set("top", !sp.d.top) }
+                ColourRow { objectName: "scorebugStrip"; visible: !!sp.d.top; y: 2; colours: sp.d.strips || []; value: sp.d.strip || ""; onChosen: function(c) { Scorebug.set("strip", c) } }
+            }
+            Line {
+                visible: sp.parts && !!sp.d.top; label: "STRIP TEXT"
+                Field { id: leftField; objectName: "scorebugLeft"; width: 420; hint: "LEFT"; onTyped: function(t) { Scorebug.set("left", t) } }
+                Field { id: rightField; objectName: "scorebugRight"; width: 420; hint: "RIGHT"; onTyped: function(t) { Scorebug.set("right", t) } }
+            }
+            Line {
+                label: "BOXES"
+                ColourRow { objectName: "scorebugBox"; y: 2; colours: sp.d.boxes || []; value: sp.d.box || ""; onChosen: function(c) { Scorebug.set("box", c) } }
+                Item { width: 10; height: 1 }
+                Pick { what: "solid"; choices: [[100, "SOLID"], [85, "TINTED"], [65, "GLASS"]] }
+            }
+            Line {
+                label: "CORNERS"
+                Pick { what: "corner"; choices: [[0, "SQUARE"], [5, "SMALL"], [14, "ROUND"]] }
+            }
+            Line {
+                label: "CLUB ROWS"
+                Pick { what: "team"; choices: [["full", "FULL COLOUR"], ["fade", "FADE"], ["bar", "BAR"]] }
+                Item { width: 10; height: 1 }
+                Chip { objectName: "scorebugClubs"; text: "LOGOS"; primary: !!sp.d.clubs; onClicked: Scorebug.set("clubs", !sp.d.clubs) }
+            }
+        }
+        Column {
+            visible: !sp.own; x: 20; y: 18; spacing: 14
             Repeater {
                 model: sp.i.facts || []
                 Row { required property var modelData; spacing: 12
@@ -46,14 +110,17 @@ Item {
             }
         }
         Row {
-            x: 20; y: 210; spacing: 10
-            Chip { objectName: "scorebugUse"; text: sp.i.old && sp.i.pick ? "MAKE AGAIN" : "USE"; primary: !sp.i.inUse && !sp.i.busy && !sp.i.running; enabled_: !sp.i.inUse && !sp.i.busy && !sp.i.running; onClicked: Scorebug.use() }
+            x: 20; y: sp.own ? 696 : 210; spacing: 10
+            Chip { objectName: "scorebugUse"; readonly property bool can: (!sp.i.inUse || !!sp.i.stale) && !sp.i.busy && !sp.i.running
+                   text: sp.i.stale ? "USE THE CHANGES" : sp.i.old && sp.i.pick ? "MAKE AGAIN" : "USE"; primary: can; enabled_: can; onClicked: Scorebug.use() }
             Chip { objectName: "scorebugRemove"; visible: !!sp.i.pick; text: "REMOVE"; enabled_: !sp.i.inUse && !sp.i.busy; onClicked: Scorebug.remove() }
-            Chip { visible: !!sp.i.folder; text: "FOLDER"; onClicked: App.openFolder(sp.i.folder) }
+            Chip { objectName: "scorebugPng"; visible: sp.parts; text: "SAVE AS PNG"; enabled_: !sp.i.busy; onClicked: Scorebug.saveTemplate() }
+            Chip { visible: !!sp.i.saved; text: "SHOW THE PNG"; onClicked: App.openFolder(sp.i.saved) }
+            Chip { visible: !!sp.i.folder; text: "GAME FOLDER"; onClicked: App.openFolder(sp.i.folder) }
         }
-        Txt { x: 22; y: 272; width: parent.width - 44; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold
+        Txt { x: 22; y: sp.own ? 746 : 272; width: parent.width - 44; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold
               text: sp.i.busy || sp.i.msg || (sp.i.old ? "THE GAME WAS UPDATED: MAKE IT AGAIN" : ""); color: sp.i.busy ? "#C6CCD8" : sp.i.msg && sp.i.ok ? "#3DDC5A" : "#FF8A8A" }
-        Txt { visible: !!sp.i.folder && !sp.i.told; x: 22; y: 312; width: parent.width - 44; elide: Text.ElideMiddle; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#FFB547"; text: "CHOOSE THIS GAME IN FACEOFF:  " + sp.i.folder }
+        Txt { visible: !!sp.i.folder && !sp.i.told; x: 22; y: sp.own ? 772 : 312; width: parent.width - 44; elide: Text.ElideMiddle; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#FFB547"; text: "CHOOSE THIS GAME IN FACEOFF:  " + sp.i.folder }
         Rectangle {
             id: go; objectName: "scorebugStart"
             x: 20; y: one.bodyHeight - 142; width: 520; height: 78; radius: 4; opacity: sp.i.canStart ? 1 : 0.45; activeFocusOnTab: !!sp.i.canStart
@@ -66,5 +133,6 @@ Item {
         Txt { x: 22; y: one.bodyHeight - 50; width: parent.width - 44; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold; text: sp.i.startText || ""; color: sp.i.startBad ? "#FF8A8A" : sp.i.canStart ? "#3DDC7A" : "#FFB547" }
     }
     OfflineAsk {}
-    FileDialog { id: dialog; title: "Choose a scorebug"; nameFilters: ["Scorebugs (*.swf *.nhl27mod)", "All files (*)"]; onAccepted: Scorebug.importFile(selectedFile.toString()) }
+    FileDialog { id: dialog; title: "Choose a scorebug"; nameFilters: ["Scorebugs (*.swf *.nhl27mod *.png)", "All files (*)"]; onAccepted: Scorebug.importFile(selectedFile.toString()) }
+    FileDialog { id: logoDialog; title: "Choose a logo"; nameFilters: ["Pictures (*.png *.jpg *.jpeg *.svg)", "All files (*)"]; onAccepted: Scorebug.logo(selectedFile.toString()) }
 }

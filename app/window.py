@@ -47,7 +47,7 @@ from app.viewmode import ViewMode
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
 ROSTER_SCRIPTS = ("rosters", "rosterclicks")   # the same for the Rosters pages
-MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug")   # and for the MODS pages
+MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug")   # and for the MODS pages
 MUSIC_SCRIPTS = ("music",)                     # and for MUSIC
 
 
@@ -150,6 +150,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
+    engine.addImageProvider("clock", scorebug.picture)
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
     if not engine.rootObjects():
         sys.exit("QML failed to load")

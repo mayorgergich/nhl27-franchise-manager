@@ -69,7 +69,7 @@ class Clock(unittest.TestCase):
             self.assertEqual(c.done(), c.b)
 
     def test_skin(self):
-        styles = {"Team": {"teamAbbrProps": {"x": 300, "style": "FONT_HEADER_6"}}, "Time": {"periodLabelProps": {"y": -3}}}
+        styles = {"Team": {"teamAbbrProps": {"x": 300, "style": "FONT_HEADER_6"}}, "Time": {"periodLabelProps": {"y": -3}, "bgGradientProps": {"alpha": 0}, "bgProps": {"+": {"rb": 9, "rt": 0}}}}
         new = C.skin(self.swf, front=True, back=True, logos=True, styles=styles)
         self.assertEqual(S.check(new, self.swf)["changed"], 5)
         self.assertIsNotNone(S.fit(new, len(self.swf)))                                # lies where the old one lay
@@ -83,6 +83,10 @@ class Clock(unittest.TestCase):
                 self.assertIn(end + int.from_bytes(b[at + 1:at + 4], "little", signed=True), starts)
         numbers = [s[3] for s in code["ScoreclockTeamSubwdgtStyle"].steps("") if s[2] == 0x25]
         self.assertIn(300, numbers)
+        time = code["ScoreclockTimeSubwdgtStyle"]
+        steps = time.steps("")
+        end = next(i for i, s in enumerate(steps) if s[2] == 0x68 and time.word(s[3]) == "bgProps")
+        self.assertEqual((steps[end - 1][3], [s[3] for s in steps[end - 4:end - 1] if s[2] == 0x24], time.words[steps[end - 5][3]]), (7, [9, 0], b"rb"))
 
     def test_refused(self):
         for styles in ({"Team": {"nothing": {"x": 1}}}, {"Team": {"bgGlow": {"nothing": 1}}}, {"Nobody": {}}):

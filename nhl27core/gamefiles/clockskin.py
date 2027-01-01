@@ -199,6 +199,14 @@ class Code:
         else:
             self.put.append((steps[keys[0] + 1][0], steps[more - 1][1], _push(value)))
 
+    def add(self, prop: str, more: dict[str, int]) -> None:
+        """In a style class: whole numbers the list `prop` does not have yet."""
+        steps = self.straight("")
+        end = next((steps[i - 1] for i, s in enumerate(steps) if s[2] == 0x68 and self.word(s[3]) == prop), None)
+        if end is None or end[2] != 0x55:
+            raise SB.ScorebugError("this score clock cannot take pictures")
+        self.put.append((*end[:2], b"".join(b"\x2c" + _num(self.text(k)) + _push(v) for k, v in more.items()) + b"\x55" + _num(end[3] + len(more))))
+
     def done(self) -> bytes:
         """The piece with everything in `put` and the new words and names."""
         put = list(self.put)
@@ -266,10 +274,10 @@ def _logos(code: Code) -> None:
 
 def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None) -> bytes:
     """The score clock `swf` with the layers `front` and `back` at `at` (from the clock's upper left corner), the clubs' logos in their
-    rows, and `styles`: {part such as "Team": {list: {value: number or font}}}."""
+    rows, and `styles`: {part such as "Team": {list: {value: number or font}}}; the values under "+" are new in their list."""
     version, body = SB.unpack(swf)
     todo = {f"{k}SubwdgtStyle": v for k, v in (styles or {}).items()}
-    todo = {f"Scoreclock{k}": (lambda c, v=v: [c.set(p, key, x) for p, d in v.items() for key, x in d.items()]) for k, v in todo.items()}
+    todo = {f"Scoreclock{k}": (lambda c, v=v: [c.add(p, x) if key == "+" else c.set(p, key, x) for p, d in v.items() for key, x in d.items()]) for k, v in todo.items()}
     if front or back:
         todo["ScoreclockWdgtData"] = lambda c: _layers(c, {"front": front, "back": back})
         todo["ScoreclockWdgt"] = lambda c: _places(c, *at)
