@@ -120,8 +120,8 @@ class Browser:
         if self._tables is None:
             names, out = self.files.names(), {}
             meta = {}
-            for t, f, table, field, _low in read_meta(self.files.read(self.files.find("nhl_game-meta.xml"))):
-                meta.setdefault(t, (table, {}))[1][f] = field
+            for t, f, table, field, low in read_meta(self.files.read(self.files.find("nhl_game-meta.xml"))):
+                meta.setdefault(t, (table, {}))[1][f] = field, low
             self._meta = meta
             for path in sorted((n for n in names if n.endswith(".db") and not n.startswith("loc/")), key=lambda n: (not n.endswith(MAIN), n)):
                 raw = self.files.read(path)
@@ -147,8 +147,9 @@ class Browser:
         data, names = self._dbs[t["db"]].table(t["code"]), self._meta.get(t["code"], ("", {}))[1]
         fields = sorted(data.f.values(), key=lambda f: f["bit"])
         codes = {id(f): c for c, f in data.f.items()}
-        return ([names.get(codes[id(f)], codes[id(f)]) for f in fields],
-                [[data.text(i, f) if f["type"] == 0 else data.get(i, f) for f in fields] for i in range(data.cur_records)])
+        known = [names.get(codes[id(f)], (codes[id(f)], 0)) for f in fields]                 # a stored 0 is the field's lowest value, often -1
+        return ([name for name, _ in known],
+                [[data.text(i, f) if f["type"] == 0 else data.get(i, f) + low for f, (_, low) in zip(fields, known)] for i in range(data.cur_records)])
 
 
 def to_csv(heads, rows) -> bytes:

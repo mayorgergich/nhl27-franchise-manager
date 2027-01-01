@@ -1,29 +1,25 @@
-"""An edited score clock (tin_nhl.swf) for NHL 27, without changing the installed game: a second game folder beside it that is made
-of links, with real copies of only the one or two archives the score clock needs.
+"""An edited score clock (tin_nhl.swf) for NHL 27, without changing the installed game: what to write, and where. The second game folder
+it goes into is made by `gamefolder`.
 
 Why that is enough (read in the files, 2027-01-01): the score clock and the list that says where it lies are in the updated game's
 archives, not packed, and no checksum covers them. A file of the same size is written where the old one lies. `fit` makes a smaller one
 as long as the old; a bigger one goes into the space of a picture that only the makers' test pages use, and the list points there.
-The same kind of folder was played with on 2026-12-30 with changed franchise rules. A changed score clock has NOT been seen in the game
-yet: other tools' files have crashed while a match loads, so `check` refuses every file whose code cannot be read."""
+A match was played on 2027-01-01 with the original packed anew and written back this way. A CHANGED score clock has not been seen in the
+game yet: other tools' files have crashed while a match loads, so `check` refuses every file whose code cannot be read."""
 from __future__ import annotations
 
 import io
 import json
-import os
-import shutil
 import struct
 import zipfile
 import zlib
 from pathlib import Path
 
-from . import packed
 from .archive import GameFiles, GameFilesError
 
 COLLECTOR = "globals/chunkfilecollectoruicommon_nhluidata"
 NAME = "nhl/ui/lib/external/tin_nhl.swf"
 CLASS = b"ScoreclockWdgt"                                   # in every score clock the game can use
-MARK = "nhl27-manager-folder.json"                          # only a folder with this file in it is ever replaced or removed
 BLOCK = 0x40000                                             # an archive keeps its parts in pieces of this size, each behind 8 bytes
 MOST = 8 << 20
 CODE, META, END = 82, 77, 0
@@ -359,106 +355,8 @@ def plan(g: GameFiles, swf: bytes) -> tuple[list[tuple[str, int, bytes]], bytes]
     return _pieces(g, guid, place, data) + _pieces(g, g._list, at, entry), data
 
 
-# ---------------------------------------------------------------- the second folder
-def _own(folder: Path) -> bool:
-    return folder.is_dir() and not folder.is_symlink() and (folder / MARK).is_file()
-
-
-def remove(folder) -> None:
-    """Takes a folder made here away; the installed game is only linked to and stays."""
-    folder = Path(folder)
-    if not os.path.lexists(folder):
-        return
-    if not _own(folder):
-        raise ScorebugError(f"{folder.name} was not made by this app: not touched")
-    shutil.rmtree(folder)
-
-
-def _link(src: Path, dst: Path) -> None:
-    if os.name == "nt":
-        try:
-            os.link(src, dst)                               # needs no special rights, but the same drive
-        except OSError as e:
-            raise ScorebugError("the folder must be on the same drive as the game") from e
-    else:
-        os.symlink(src, dst)
-
-
-def _copy(root: Path, name: str, dst: Path) -> None:
-    src = root / name
-    if src.is_file():
-        try:
-            import fcntl
-            with open(src, "rb") as a, open(dst, "xb") as b:
-                fcntl.ioctl(b.fileno(), 0x40049409, a.fileno())        # shares the space where the drive can do that
-            return
-        except (ImportError, OSError):
-            dst.unlink(missing_ok=True)
-    with packed.open_file(src) as a, open(dst, "xb") as b:              # also out of a packed game
-        while piece := a.read(1 << 22):
-            b.write(piece)
-
-
-def signature(root) -> list:
-    st = os.stat(Path(root) / "eboot.bin")
-    return [str(Path(root).resolve()), st.st_size, st.st_mtime_ns]
-
-
-def state(folder) -> dict | None:
-    """What `make` wrote down: {"game", "name", "changed", ...}; None when there is no such folder, "old" when the game changed since."""
-    try:
-        d = json.loads((Path(folder) / MARK).read_text(encoding="utf-8"))
-        return {**d, "old": d["game"] != signature(d["game"][0])}
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
-        return None
-
-
 def original(root) -> bytes:
     with GameFiles(root, COLLECTOR) as g:
         if NAME not in g._files:
             raise ScorebugError("the score clock was not found in this game folder")
         return g.read(NAME)
-
-
-def make(root, folder, swf: bytes, name: str = "") -> dict:
-    """The second game folder with the score clock `swf` in it, in place of one made before. The game must not be running from it."""
-    root, folder = Path(root).resolve(), Path(os.path.abspath(folder))
-    if folder == root or root in folder.parents or folder in root.parents:
-        raise ScorebugError("the folder must lie beside the game, not inside it")
-    if os.path.lexists(folder) and not _own(folder):
-        raise ScorebugError(f"{folder.name} is there already and was not made by this app")
-    with GameFiles(root, COLLECTOR) as g:
-        about = check(swf, g.read(NAME) if NAME in g._files else None)
-        writes, want = plan(g, swf)
-    new = folder.with_name(folder.name + ".new")
-    remove(new)
-    new.mkdir(parents=True)
-    info = {"game": signature(root), "name": name, **about, "files": sorted({a for a, _, _ in writes})}
-    (new / MARK).write_text(json.dumps(info), encoding="utf-8")
-    try:
-        for d, _, files in os.walk(root):
-            rel = Path(d).relative_to(root)
-            (new / rel).mkdir(exist_ok=True)
-            for f in files:
-                if (rel / f).as_posix() not in info["files"]:
-                    _link(Path(d) / f, new / rel / f)
-        for a in info["files"]:
-            (new / a).parent.mkdir(parents=True, exist_ok=True)
-            _copy(root, a, new / a)
-            os.chmod(new / a, 0o644)
-        for a, offset, data in writes:
-            target = new / a
-            if target.is_symlink() or target.stat().st_nlink != 1:
-                raise ScorebugError("the copy is still tied to the installed game: nothing was written")
-            with open(target, "r+b") as f:
-                f.seek(offset)
-                f.write(data)
-        with GameFiles(new, COLLECTOR) as g:
-            if g.read(NAME) != want or unpack(want)[1] not in (unpack(swf)[1], smaller(unpack(swf)[1])):
-                raise ScorebugError("reading the score clock back gave something else")
-        remove(folder)
-        new.rename(folder)
-    except BaseException:
-        remove(new)
-        raise
-    return info

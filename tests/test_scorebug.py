@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nhl27core.gamefiles import scorebug as S                      # noqa: E402
+from nhl27core.gamefiles import gamefolder as F, scorebug as S        # noqa: E402
 
 GAME = os.environ.get("NHL27FM_TEST_GAME")
 TEXT = b"ScoreclockWdgt"
@@ -105,13 +105,13 @@ class Files(unittest.TestCase):
             d = Path(t) / "mine"
             d.mkdir()
             (d / "keep.txt").write_text("x")
-            with self.assertRaises(S.ScorebugError):
-                S.remove(d)
+            with self.assertRaises(F.FolderError):
+                F.remove(d)
             self.assertTrue((d / "keep.txt").is_file())
-            self.assertIsNone(S.state(d))
+            self.assertIsNone(F.state(d))
             for bad in (d, d / "in", Path(t)):
-                with self.assertRaises(S.ScorebugError):
-                    S.make(d, bad, swf())
+                with self.assertRaises(F.FolderError):
+                    F.make(d, bad, swf())
 
 
 @unittest.skipUnless(GAME and (Path(GAME) / "Patch/Ps5").is_dir(), "set NHL27FM_TEST_GAME to an unpacked game folder")
@@ -122,12 +122,12 @@ class RealGame(unittest.TestCase):
         version, body = S.unpack(clock)
         end = S.parts(body)[-1][1]
         big = S.pack(version, body[:end] + tag(777, noise(4000)) + body[end:])
-        before = S.signature(GAME)
+        before = F.signature(GAME)
         with tempfile.TemporaryDirectory(dir=os.environ.get("NHL27FM_TEST_ROOM")) as t:
             out = Path(t) / "game"
             for data, archives in ((S.pack(version, body), 1), (big, 2)):
-                info = S.make(GAME, out, data, "test")
-                self.assertEqual((len(info["files"]), S.state(out)["old"]), (archives, False))
+                info = F.make(GAME, out, data, "test")
+                self.assertEqual((len(info["files"]), F.state(out)["old"]), (archives, False))
                 self.assertIn(S.unpack(S.original(out))[1], (S.unpack(data)[1], S.smaller(S.unpack(data)[1])))
                 for a in info["files"]:
                     self.assertFalse((out / a).is_symlink())
@@ -138,9 +138,9 @@ class RealGame(unittest.TestCase):
                     self.assertEqual(moved, [S.NAME] if archives == 2 else [])
                     same = [x for x in g._files if "/debug/" not in x and x != S.NAME and g._files[x][0] == g._files[S.NAME][0]]
                     self.assertFalse([x for x in same if g.read(x) != n.read(x)])
-            S.remove(out)
+            F.remove(out)
             self.assertFalse(out.exists())
-        self.assertEqual((S.original(GAME), S.signature(GAME)), (clock, before))
+        self.assertEqual((S.original(GAME), F.signature(GAME)), (clock, before))
 
 
 if __name__ == "__main__":

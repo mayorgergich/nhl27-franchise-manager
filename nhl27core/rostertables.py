@@ -2,8 +2,8 @@
 
 A roster save holds these tables whole, for every team of the game. Only values of rows that are there are changed, never the
 number of rows, and every other bit stays. Jersey menus go through `menu` and `arrange`, the other tables through `cells`.
-Jerseys added to this table work in the game (played 2026-12-31). Whether the game takes team and arena values from the roster
-save as well is not proven yet. `nhl27core.rosters.save_new` writes a NEW roster only."""
+Jerseys added to this table work in the game (played 2026-12-31). So do the colours of a team (2027-01-01);
+its names do not: the game shows those of its language files (nhl27core.gamefiles.texts). `nhl27core.rosters.save_new` writes a NEW roster only."""
 from __future__ import annotations
 
 from . import gamedata, jerseyunlock as JU
@@ -18,7 +18,7 @@ TEAM_FIELDS = [
     (TEAM, "presprimarycolor", "Broadcast 1", "color"), (TEAM, "pressecondarycolor", "Broadcast 2", "color"), (TEAM, "prestertiarycolor", "Broadcast 3", "color"),
     (TEAM, "overlayprimarycolor", "Overlay 1", "color"), (TEAM, "overlaysecondarycolor", "Overlay 2", "color"), (TEAM, "overlaytertiarycolor", "Overlay 3", "color"),
     (TEAM, "goalpostcolor", "Goal posts", "color"), (TEAM, "stanchioncolor", "Stanchions", "color"),
-    (TEAM, "rivalteam", "Rival", "team"), (TEAM, "rivalteam2", "Second rival", "team"), (TEAM, "ahlaffiliate", "Affiliate", "team+1"),
+    (TEAM, "rivalteam", "Rival", "team"), (TEAM, "rivalteam2", "Second rival", "team"), (TEAM, "ahlaffiliate", "Affiliate", "team"),
     (TEAM, "goalsongid", "Goal song", "number"), (TEAM, "powerplaysongid", "Power play song", "number"), (TEAM, "winsongid", "Win song", "number"),
     (TEAM, "arenaid", "Arena", "arena"),
     (ARENA, "arenaname", "Arena name", "text"), (ARENA, "cityname", "Arena city", "text"), (ARENA, "maxattendance", "Seats", "number"),
@@ -30,9 +30,14 @@ def codes(table: str) -> dict[str, str]:
     return {name: code for code, (name, _low) in gamedata.load("field_names.json").get(table, {}).items()}
 
 
+def lowest(table: str) -> dict[str, int]:
+    """{field name: the value a stored 0 stands for}: -1 (nothing) for many of them."""
+    return {name: low for name, low in gamedata.load("field_names.json").get(table, {}).values()}
+
+
 def read(t: T.Table, c: dict, row: int, name: str):
     f = t.f[c[name]]
-    return t.text(row, f) if f["type"] == 0 else t.get(row, f)
+    return t.text(row, f) if f["type"] == 0 else t.get(row, f) + lowest(t.name).get(name, 0)
 
 
 def rows(t: T.Table, c: dict, name: str = "index") -> dict[int, int]:
@@ -67,6 +72,8 @@ def cells(dec: bytes, changes: dict[tuple[str, int, str], object]) -> bytes:
         t = db.table(table)
         if not 0 <= row < t.cur_records:
             raise ValueError(f"{name}: no such row")
+        if isinstance(value, int) and not isinstance(value, bool):
+            value -= lowest(table).get(name, 0)
         _write(buf, t, row, t.f[c[name]], value, name)
     T.fix_crcs(buf)
     return bytes(buf)
@@ -79,6 +86,14 @@ def wrong(dec: bytes, changes: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- a team's jersey menu
+def gear(dec: bytes, team: int) -> list[dict]:
+    """The colour rows of a team's gear: [{"row", "kind", "brand", "era", "variant", "zones": [15 colours]}]; -1 = for all the others."""
+    t, c = T.TDB(bytes(dec)).table(GEAR), codes(GEAR)
+    return [{"row": i, **{k: read(t, c, i, n) for k, n in (("kind", "equipment"), ("brand", "brand"), ("era", "era"), ("variant", "variant"))},
+             "zones": [read(t, c, i, f"zone{z}") for z in range(1, 16)]}
+            for i in range(t.cur_records) if read(t, c, i, "team") == team and read(t, c, i, "equipment") >= 0]
+
+
 def menu(dec: bytes, team: int) -> list[dict]:
     """The lines of a team's menu as the game shows them: [{"key": address, "home", "away", "light"}]."""
     t, c = JU._table(dec), JU._codes()

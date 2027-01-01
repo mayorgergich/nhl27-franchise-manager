@@ -57,6 +57,15 @@ class Small(unittest.TestCase):
     def value(self, dec, row, name):
         return RT.read(tdb.TDB(dec).table("ttOk"), RT.codes("ttOk"), row, name)
 
+    def test_lowest(self):
+        """A field whose lowest value is -1 keeps 0 for it."""
+        names = {**NAMES, "ttOk": {**NAMES["ttOk"], "colr": ["feprimarycolor", -1]}}
+        with mock.patch.object(gamedata, "load", lambda name: names):
+            self.assertEqual(self.value(self.dec, 1, "feprimarycolor"), 6)
+            got = RT.cells(self.dec, {("ttOk", 1, "feprimarycolor"): -1})
+            self.assertEqual((self.value(got, 1, "feprimarycolor"), RT.wrong(got, {("ttOk", 1, "feprimarycolor"): -1})), (-1, []))
+        self.assertEqual(self.value(got, 1, "feprimarycolor"), 0)
+
     def test_cells(self):
         want = {("ttOk", 0, "cityname"): "Québec", ("ttOk", 0, "feprimarycolor"): 0xFF8000, ("ttOk", 1, "rivalteam"): -5}
         got = RT.cells(self.dec, want)

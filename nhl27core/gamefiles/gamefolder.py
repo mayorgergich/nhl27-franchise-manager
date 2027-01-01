@@ -1,0 +1,128 @@
+"""A second game folder with changed files: links to the installed game, and real copies of only the archives that change.
+
+The installed game is never written to. Only a folder made here (it holds MARK) is ever replaced or taken away."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from pathlib import Path
+
+from . import packed, scorebug, texts as words
+from .archive import GameFiles
+
+MARK = "nhl27-manager-folder.json"                          # only a folder with this file in it is ever replaced or removed
+
+
+class FolderError(ValueError):
+    """The folder can't be made; the message is for the player."""
+
+
+def _own(folder: Path) -> bool:
+    return folder.is_dir() and not folder.is_symlink() and (folder / MARK).is_file()
+
+
+def remove(folder) -> None:
+    """Takes a folder made here away; the installed game is only linked to and stays."""
+    folder = Path(folder)
+    if not os.path.lexists(folder):
+        return
+    if not _own(folder):
+        raise FolderError(f"{folder.name} was not made by this app: not touched")
+    shutil.rmtree(folder)
+
+
+def _link(src: Path, dst: Path) -> None:
+    if os.name == "nt":
+        try:
+            os.link(src, dst)                               # needs no special rights, but the same drive
+        except OSError as e:
+            raise FolderError("the folder must be on the same drive as the game") from e
+    else:
+        os.symlink(src, dst)
+
+
+def _copy(root: Path, name: str, dst: Path) -> None:
+    src = root / name
+    if src.is_file():
+        try:
+            import fcntl
+            with open(src, "rb") as a, open(dst, "xb") as b:
+                fcntl.ioctl(b.fileno(), 0x40049409, a.fileno())        # shares the space where the drive can do that
+            return
+        except (ImportError, OSError):
+            dst.unlink(missing_ok=True)
+    with packed.open_file(src) as a, open(dst, "xb") as b:              # also out of a packed game
+        while piece := a.read(1 << 22):
+            b.write(piece)
+
+
+def signature(root) -> list:
+    st = os.stat(Path(root) / "eboot.bin")
+    return [str(Path(root).resolve()), st.st_size, st.st_mtime_ns]
+
+
+def state(folder) -> dict | None:
+    """What `make` wrote down: {"game", "name", "changed", ...}; None when there is no such folder, "old" when the game changed since."""
+    try:
+        d = json.loads((Path(folder) / MARK).read_text(encoding="utf-8"))
+        return {**d, "old": d["game"] != signature(d["game"][0])}
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str, str] | None = None, language: str = "eng_us") -> dict:
+    """The second game folder with the score clock `swf` and the texts {id: text} in it, in place of one made before. The game must not
+    be running from it."""
+    root, folder = Path(root).resolve(), Path(os.path.abspath(folder))
+    if folder == root or root in folder.parents or folder in root.parents:
+        raise FolderError("the folder must lie beside the game, not inside it")
+    if os.path.lexists(folder) and not _own(folder):
+        raise FolderError(f"{folder.name} is there already and was not made by this app")
+    if swf is None and not texts:
+        raise FolderError("nothing to change")
+    about, writes, want = {}, [], []                                         # want: [(list of files, file, what it must hold)]
+    if swf is not None:
+        with GameFiles(root, scorebug.COLLECTOR) as g:
+            about = scorebug.check(swf, g.read(scorebug.NAME) if scorebug.NAME in g._files else None)
+            put, data = scorebug.plan(g, swf)
+            writes += put
+            want.append((scorebug.COLLECTOR, scorebug.NAME, data))
+    if texts:
+        with GameFiles(root) as g:
+            put, file, data = words.plan(g, texts, language)
+            writes += put
+            want.append((None, file, data))
+    new = folder.with_name(folder.name + ".new")
+    remove(new)
+    new.mkdir(parents=True)
+    info = {"game": signature(root), "name": name, "texts": texts or {}, **about, "files": sorted({a for a, _, _ in writes})}
+    (new / MARK).write_text(json.dumps(info), encoding="utf-8")
+    try:
+        for d, _, files in os.walk(root):
+            rel = Path(d).relative_to(root)
+            (new / rel).mkdir(exist_ok=True)
+            for f in files:
+                if (rel / f).as_posix() not in info["files"]:
+                    _link(Path(d) / f, new / rel / f)
+        for a in info["files"]:
+            (new / a).parent.mkdir(parents=True, exist_ok=True)
+            _copy(root, a, new / a)
+            os.chmod(new / a, 0o644)
+        for a, offset, data in writes:
+            target = new / a
+            if target.is_symlink() or target.stat().st_nlink != 1:
+                raise FolderError("the copy is still tied to the installed game: nothing was written")
+            with open(target, "r+b") as f:
+                f.seek(offset)
+                f.write(data)
+        for files, name, data in want:
+            with GameFiles(new, *([files] if files else [])) as g:
+                if g.read(name) != data:
+                    raise FolderError("reading the new files back gave something else")
+        remove(folder)
+        new.rename(folder)
+    except BaseException:
+        remove(new)
+        raise
+    return info
