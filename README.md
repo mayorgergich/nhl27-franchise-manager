@@ -221,6 +221,7 @@ Good to know:
 - A moment that you set plays before the line above it, also before a team's own line, unless that team has the same moment set. The goal song of a player comes first.
 - Played with so far, on Linux, with Cider as the music player: songs in the menus, before the game, at whistles and penalties, and a goal horn of
   one team. Music at the intermission was heard with the separate Music Manager.
+- Online, on Linux: signed in, with music from a player in the menus. Not yet in an online match.
 - Checked in two full matches of the computer against itself, on Linux, with test sounds from files: goal songs, go-ahead and short-handed goals, goals
   against, power play, penalty kill and goalie pulled, the intro under the horn, and the fades. Not in a match yet: overtime, shootout, fights,
   goals that tie the game, a music player on the new moments, and goal songs of single players.
@@ -254,6 +255,7 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
   only while it is closed.
 - The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu, or **INSTALL FFMPEG** in the Music mode (then winget
   downloads FFmpeg). For updates it asks GitHub for the newest version; nothing about you is sent.
+- With **ONLINE PLAY** on (Linux), **START NHL 27** has Faceoff's own script sign in to Faceoff's online server. This app does not read your online ID.
 - **Updating:** when there is a newer version, **UPDATE TO** in the same menu downloads it, checks it and starts the app again. Your old version is
   replaced only after the new one has started once on your computer, and comes back if it ends at once. Settings, saves and your own files stay.
   With NHL 27 running or unsaved edits it waits: press **RESTART TO UPDATE** later. **WHAT'S NEW** opens the download page.
