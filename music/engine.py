@@ -10,7 +10,7 @@ import argparse, json, os, random, secrets, shutil, socket, socketserver, sys, t
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ffmpeg, game_patch, game_songs, music_manager, player
-from events import ARENA, GO_ON, GROUPS, LABELS, TRIGGERS, label, team_name
+from events import ARENA, GO_ON, GROUPS, HINTS, LABELS, LINE_OF, TRIGGERS, label, team_name
 from sources import AUDIO, FRAME, RATE, Deck, GameDeck, find_tracks, title_and_artist
 from speakers import Speakers
 
@@ -19,7 +19,7 @@ SOURCES, FILES = ("player", "song", "list", "silent", "game"), ("song", "list", 
 LISTS = (".m3u", ".m3u8", ".pls")
 ALONE = 20                                      # seconds without the Manager and without a game: the end
 STARTED = 300                                   # seconds a game may take after START (on Windows PLAY is pressed in Faceoff first)
-FIELDS = ("source", "path", "start", "shuffle", "go_on", "share", "volume")
+FIELDS = ("source", "path", "start", "shuffle", "go_on", "share", "volume", "fade_in", "fade_out", "under_horn")
 
 
 class Refused(Exception):
@@ -208,7 +208,7 @@ class Engine:
         if self.work.is_set():
             self.work.clear()
             with self.lock:
-                self.events = {k: c for k, c in self.events.items() if c.get("source", "game") != "game" or ":" in k}
+                self.events = {k: c for k, c in self.events.items() if c.get("source", "game") != "game" or ":" in k or k in LINE_OF}
                 events, off = dict(self.events), sorted(self.off)
             self.m.apply(None, events, off)
 
@@ -239,13 +239,16 @@ class Engine:
     def line(self, key):
         m, (moment, _, team) = self.m, key.partition(":")
         c = self.events.get(key)
-        kind = c.get("source", "game") if c else "same" if team else "game"
+        kind = c.get("source", "game") if c else "same" if team or moment in LINE_OF else "game"
         c, songs, off = c or {}, *self.count(key)
         out = dict(key=key, moment=moment, team=team, name=team if moment == "player-goal" else LABELS[moment], source=kind, path=c.get("path", ""), file=os.path.basename(c.get("path", "").rstrip("/\\")),
                    start=float(c.get("start", 0)), shuffle=bool(c.get("shuffle")), fresh=not c.get("go_on", moment in GO_ON), share=float(c.get("share", 1)), volume=round(100 * float(c.get("volume", 1))),
                    songs=songs, off=off, thing="horn" if moment == "goal-horn" else "sound" if moment in ("organ", "x-factor", "hut") else "song", sources=list(FILES if moment in TRIGGERS else SOURCES),
                    teams=sorted((k.split(":")[1] for k in self.events if k.startswith(key + ":")), key=team_name) if not team else [], problem=m.problems.get(key, ""), own_songs=0, own_off=0)
         out["changed"] = m.changed.get(key, 0)
+        line = LINE_OF.get(moment, (moment,))[0]
+        out.update(fade_in=float(c.get("fade_in", 0)), fade_out=float(c.get("fade_out", music_manager.usual_fade(moment))), under_horn=float(c.get("under_horn", music_manager.DIP)),
+                   can_fade=music_manager.usual_fade(moment) > 0, can_dip=line in music_manager.OPENING, part=moment in LINE_OF, part_of=[LABELS[x] for x in LINE_OF.get(moment, ())], hint=HINTS.get(moment, ""))
         out["team_keys"], out["teams"] = out["teams"], [team_name(t) for t in out["teams"]]
         if kind == "list":
             found = m.found.get(out["path"]) or []
@@ -370,6 +373,10 @@ class Engine:
                 out["share"] = share
             if kind in OWN and (volume := max(.1, min(1.5, round(float(new.get("volume", 1)), 2)))) != 1:
                 out["volume"] = volume
+            if kind in OWN:
+                for name, usual, most in (("fade_in", 0, 5), ("fade_out", music_manager.usual_fade(moment), 5), ("under_horn", music_manager.DIP, 1)):
+                    if name in new and (x := max(0.0, min(most, round(float(new[name]), 2)))) != usual:
+                        out[name] = x
             self.before = None
             if kind == "same" and key.startswith("player-goal:"):
                 self.before = dict(self.events)         # a player is taken off the list: can be undone
@@ -387,7 +394,7 @@ class Engine:
             for key in (f"{e}:{team}" if team else e for events in GROUPS.values() for e in events if not team or e in ARENA):
                 if not mine:
                     self.events.pop(key, None)
-                elif key.partition(":")[0] not in TRIGGERS and self.events.get(key, {}).get("source") != "player":
+                elif key.partition(":")[0] not in (*TRIGGERS, *LINE_OF) and self.events.get(key, {}).get("source") != "player":
                     self.events[key] = dict(source="player")
             if self.events != before:
                 self.before = before; self.change()

@@ -13,32 +13,18 @@ Item {
     Panel {
         x: 96; y: 200; width: 1180; height: 760 + win.extra
         Hdr { x: 24; y: 22; text: "WHAT PLAYS WHEN" }
+        MusicTabs { id: tabs; x: 20; y: 64; groups: Music.groups }
         Row { anchors.right: parent.right; anchors.rightMargin: 20; y: 12; spacing: 10
               Chip { objectName: "musicUndo"; visible: !!mp.i.undo; height: 36; fontSize: 16; text: "UNDO"; onClicked: Music.undo() }
               Chip { objectName: "musicMine"; height: 36; fontSize: 16; text: "MY PLAYER EVERYWHERE"; enabled_: mp.can; onClicked: Music.everywhere(true) }
               Chip { objectName: "musicGame"; height: 36; fontSize: 16; text: "ALL GAME MUSIC"; enabled_: mp.can; onClicked: Music.everywhere(false) } }
         Txt { visible: !mp.i.ready; anchors.centerIn: parent; text: "STARTING…"; color: "#8D95A6" }
-        Repeater {
-            model: [Music.groups.slice(0, 2), Music.groups.slice(2)]
-            Column {
-                id: col
-                required property var modelData
-                required property int index
-                x: 14 + index * 580; y: 60; width: 570; spacing: 4
-                Repeater {
-                    model: col.modelData
-                    Column {
-                        id: g
-                        required property var modelData
-                        width: 570
-                        Hdr { x: 18; height: 30; verticalAlignment: Text.AlignVCenter; text: g.modelData.name }
-                        Repeater {
-                            model: g.modelData.keys
-                            MusicLine { required property string modelData; key: modelData; width: 570
-                                        note: (v.teams || []).length ? "+ " + v.teams.length + (v.teams.length > 1 ? " TEAMS" : " TEAM") : "" }
-                        }
-                    }
-                }
+        Column {
+            x: 20; y: 122; width: 1140; spacing: 4
+            Repeater {
+                model: tabs.open.keys
+                MusicLine { required property string modelData; key: modelData; width: 1140; height: 50; split: 330; sourceW: 430; soft: true; quiet: v.source === "same"
+                            note: (v.teams || []).length ? "+ " + v.teams.length + (v.teams.length > 1 ? " TEAMS" : " TEAM") : "" }
             }
         }
     }

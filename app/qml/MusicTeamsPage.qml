@@ -56,21 +56,13 @@ Item {
               Chip { objectName: "musicMine"; height: 36; fontSize: 15; text: "MY PLAYER EVERYWHERE"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(true) }
               Chip { objectName: "musicGame"; height: 36; fontSize: 15; text: "DEFAULT"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(false)
                      HoverHandler { id: dh } Tip { visible: dh.hovered; text: "All lines of this team as set in SOUNDTRACK" } } }
+        MusicTabs { id: tabs; x: 20; y: 88; groups: Music.teamGroups; team: true; fontSize: 16 }
         Column {
-            x: 14; y: 84; width: 802; spacing: 1
+            x: 20; y: 144; width: 790; spacing: 4
             Repeater {
-                model: Music.teamGroups
-                Column {
-                    id: g
-                    required property var modelData
-                    width: 802
-                    Hdr { x: 18; height: 25; verticalAlignment: Text.AlignVCenter; text: g.modelData.name }
-                    Repeater {
-                        model: g.modelData.keys
-                        MusicLine { required property string modelData; key: modelData; width: 802; height: 38; split: 258; sourceW: 360; quiet: v.source === "same"
-                                    note: quiet ? "DEFAULT" : "ITS OWN"; noteColor: quiet ? "#6C7486" : "#6FB7FF" }
-                    }
-                }
+                model: tabs.open.keys
+                MusicLine { required property string modelData; key: modelData; width: 790; height: 46; split: 258; sourceW: 300; soft: true; quiet: v.source === "same"
+                            note: quiet ? "DEFAULT" : "ITS OWN"; noteColor: quiet ? "#6C7486" : "#6FB7FF" }
             }
         }
     }

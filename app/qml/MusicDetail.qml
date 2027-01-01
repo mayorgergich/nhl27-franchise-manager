@@ -16,14 +16,14 @@ Panel {
     readonly property bool ofTeam: !!d.l.team && d.l.moment !== "player-goal"
     readonly property bool own: kind === "player" || kind === "song" || kind === "list"
     x: 1296; y: under + 14; width: 600; height: 960 + win.extra - y
-    component Line: Item { property string label; x: 24; width: 552; height: 38; Txt { anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: "#A9B0BF" } }
+    component Line: Item { property string label; x: 24; width: 552; height: 35; Txt { anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: "#A9B0BF" } }
     visible: !!d.l.key
     Hdr { x: 24; y: 18; text: "SELECTED LINE" }
     Txt { objectName: "musicSelected"; x: 24; y: 38; width: 552; elide: Text.ElideRight; text: (d.l.moment === "player-goal" ? d.l.name + "'S GOAL" : d.l.name || "") + (d.ofTeam ? "  ·  " + Music.teamInfo.name : ""); font.pixelSize: 30 }
     Row {
         x: 24; y: 82; spacing: 5
         Repeater {
-            model: [["player", "MY PLAYER"], ["song", "FILE"], ["list", "FOLDER"], ["silent", "SILENCE"], ["game", "GAME"]].concat(d.ofTeam ? [["same", "DEFAULT"]] : [])
+            model: [["player", "MY PLAYER"], ["song", "FILE"], ["list", "FOLDER"], ["silent", "SILENCE"], ["game", "GAME"]].concat(d.ofTeam || d.l.part ? [["same", d.l.part && !d.ofTeam ? "AS " + (d.l.part_of || [""])[0].toUpperCase() : "DEFAULT"]] : [])
             Chip { required property var modelData; objectName: "source-" + modelData[0]; text: modelData[1]; height: 38; fontSize: 16; primary: d.kind === modelData[0]
                    enabled_: d.can && (modelData[0] === "same" || (d.l.sources || []).indexOf(modelData[0]) >= 0); onClicked: d.pick(modelData[0]) }
         }
@@ -55,19 +55,13 @@ Panel {
         Line { visible: d.kind === "player"; label: "NEW SONG EACH TIME"; Toggle { objectName: "musicFresh"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.fresh; can: d.can; onClicked: Music.toggleFresh() } }
         Line { visible: d.own; label: "PLAYS"; Drop { objectName: "musicPlays"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; label: ""; value: d.l.plays || ""; options: d.i.plays || []; enabled: d.can; onPicked: function(v) { Music.plays(v) } } }
         Line { visible: d.own; label: "VOLUME"
-               Item { id: vol; objectName: "musicVolume"; anchors.right: parent.right; width: 300; height: parent.height; activeFocusOnTab: d.can; enabled: d.can
-                      property int moved: -1                      // while it is dragged
-                      readonly property int value: moved >= 0 ? moved : d.l.volume || 100
-                      function at(x) { return Math.round((10 + 140 * Math.max(0, Math.min(1, (x - 8) / 222))) / 5) * 5 }
-                      Connections { target: Music; function onLinesChanged() { if (!vma.pressed) vol.moved = -1 } function onSelectedChanged() { vol.moved = -1 } }
-                      Keys.onLeftPressed: Music.volume(d.l.volume - 5)
-                      Keys.onRightPressed: Music.volume(d.l.volume + 5)
-                      Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 222; height: 4; radius: 2; color: "#2B3240" }
-                      Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: knob.x; height: 4; radius: 2; color: "#EDEDED" }
-                      Rectangle { id: knob; x: 222 * (vol.value - 10) / 140; anchors.verticalCenter: parent.verticalCenter; width: 16; height: 16; radius: 8; color: "white"; border.color: App.header.accent; border.width: vol.activeFocus ? 3 : 0 }
-                      MouseArea { id: vma; width: 240; height: parent.height; cursorShape: Qt.PointingHandCursor; preventStealing: true
-                                  onPressed: function(e) { vol.moved = vol.at(e.x) } onPositionChanged: function(e) { if (pressed) vol.moved = vol.at(e.x) } onReleased: Music.volume(vol.moved) }
-                      Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: vol.value + " %"; font.pixelSize: 17; color: "#C6CBD6" } } }
+               Slide { objectName: "musicVolume"; anchors.right: parent.right; enabled: d.can; from: 10; to: 150; step: 5; now: d.l.volume || 100; say: v => v + " %"; onPicked: function(v) { Music.volume(v) } } }
+        Line { visible: d.own && !!d.l.can_fade; label: "FADE IN"; Info { x: 84; anchors.verticalCenter: parent.verticalCenter; tip: "The song begins quietly and is at its volume after this time" }
+               Slide { objectName: "musicFadeIn"; anchors.right: parent.right; enabled: d.can; from: 0; to: 5; step: .5; now: d.l.fade_in || 0; say: v => v > 0 ? v.toFixed(1) + " S" : "OFF"; onPicked: function(v) { Music.fine("fade_in", v) } } }
+        Line { visible: d.own && !!d.l.can_fade; label: "FADE OUT"; Info { x: 96; anchors.verticalCenter: parent.verticalCenter; tip: "The song is silent when the puck is dropped, and gets quieter for this long before. Also when the game's own song is over" }
+               Slide { objectName: "musicFadeOut"; anchors.right: parent.right; enabled: d.can; from: 0; to: 5; step: .5; now: d.l.fade_out || 0; say: v => v > 0 ? v.toFixed(1) + " S" : "OFF"; onPicked: function(v) { Music.fine("fade_out", v) } } }
+        Line { visible: d.own && !!d.l.can_dip; label: "UNDER THE HORN"; Info { x: 156; anchors.verticalCenter: parent.verticalCenter; tip: "How loud the music stays while the arena's horn sounds" }
+               Slide { objectName: "musicUnderHorn"; anchors.right: parent.right; enabled: d.can; from: 0; to: 100; step: 5; now: Math.round(100 * (d.l.under_horn === undefined ? .7 : d.l.under_horn)); say: v => v + " %"; onPicked: function(v) { Music.fine("under_horn", v / 100) } } }
         Line { visible: d.kind === "list"; label: "SONGS"
                Chip { objectName: "toMine"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; fontSize: 15; text: (d.l.mine || "0") + "  ›"; onClicked: { Music.showSongs(d.l.key, true); win.go("msongs") } } }
         Line { visible: !(d.ofTeam && d.l.changed) && (!!d.l.songs); label: d.l.shows === "game" ? "GAME SONGS" : "IN PLACE OF"

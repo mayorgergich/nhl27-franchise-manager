@@ -57,8 +57,10 @@ def _path(url: str) -> str:
 def what(x: dict, everyone: dict | None = None) -> str:
     """One line in a few words: where its sound comes from."""
     kind, n = x["source"], x["songs"]
-    if kind == "same" and everyone and everyone["source"] != "game":
+    if kind == "same" and everyone and everyone["source"] not in ("game", "same"):
         return what(everyone)
+    if kind == "same" and x.get("part"):
+        return "As " + x["part_of"][0].lower()
     if kind == "song":
         return x["file"]
     if kind == "list":
@@ -95,6 +97,7 @@ class MusicBoard(QObject):
         self._view, self._lines, self._groups = {}, {}, []
         self._error, self._problem = "", ""
         self._section, self._chosen = "soundtrack", {"soundtrack": "menu", "teams": "goal-home:", "players": "my-goal"}       # the page, and its line
+        self._last = {}                                # (page, tab) -> the line that was selected there
         self._copied = False                           # the command that installs FFmpeg
         self._new_man = ""                             # a player who was just added
         self._where: dict[str, str] = {}
@@ -199,7 +202,9 @@ class MusicBoard(QObject):
 
     @staticmethod
     def _line(x, everyone=None):
-        return {**x, "name": x["name"].upper(), "what": what(x, everyone).upper(), "shows": (everyone or x)["source"] if x["source"] == "same" else x["source"], "file": x["file"], "at": clock(x["start"]), "problem": x["problem"].upper(),
+        shows = (everyone or x)["source"] if x["source"] == "same" else x["source"]
+        soft = [f"{n} {x[k]:g} S" for n, k in (("IN", "fade_in"), ("OUT", "fade_out")) if x.get(k)] if x["source"] in ("player", "song", "list") and x.get("can_fade") else []
+        return {**x, "name": x["name"].upper(), "what": what(x, everyone).upper(), "shows": "game" if shows == "same" else shows, "soft": "  ".join(soft), "file": x["file"], "at": clock(x["start"]), "problem": x["problem"].upper(),
                 "plays": min(PLAYS, key=lambda p: abs(p[1] - x["share"]))[0],
                 "place": f"{x['songs'] - x['off']} OF {x['songs']}" if x["off"] else str(x["songs"]),
                 "mine": f"{x['own_songs'] - x['own_off']} OF {x['own_songs']}" if x["own_off"] else str(x["own_songs"]), "owns": " AND ".join([", ".join(t[:-1]), t[-1]] if len(t := x["teams"]) > 1 else t).upper() if len(x["teams"]) < 4 else f"{len(x['teams'])} TEAMS"}
@@ -299,6 +304,14 @@ class MusicBoard(QObject):
 
     teamRows = Property("QVariantList", _team_rows, notify=teamsChanged)
     teamInfo = Property("QVariantMap", _team_info, notify=teamChanged)
+    @Slot(str, bool)
+    def openTab(self, name, team):
+        """A part of the evening: the line that was selected in it last, or its first one."""
+        keys = next((g["keys"] for g in (self._team_groups if team else self._groups) if g["name"] == name), [])
+        if keys and self._key() not in keys:
+            last = self._last.get((self._section, name), "") + (":" + self._team if team else "")
+            self.select(last if last in keys else keys[0])
+
     teamGroups = Property("QVariantList", lambda self: self._team_groups, notify=linesChanged)
 
     @Slot(str)
@@ -463,6 +476,9 @@ class MusicBoard(QObject):
     def select(self, key):
         if key in self._lines and key != self._key():
             self._chosen[self._section] = key.partition(":")[0] + ":" if self._section == "teams" else key
+            for g in self._team_groups if self._section == "teams" else self._groups:
+                if key in g["keys"]:
+                    self._last[self._section, g["name"]] = key.partition(":")[0]
             self.selectedChanged.emit()
 
     def _set(self, **more):
@@ -500,6 +516,12 @@ class MusicBoard(QObject):
     @Slot(int)
     def volume(self, percent):
         self._set(volume=max(10, min(150, percent)) / 100)
+
+    @Slot(str, float)
+    def fine(self, name, value):
+        """fade_in, fade_out (seconds) or under_horn (1 = as loud as always)"""
+        if name in ("fade_in", "fade_out", "under_horn"):
+            self._set(**{name: round(value, 2)})
 
     @Slot(str)
     def plays(self, text):

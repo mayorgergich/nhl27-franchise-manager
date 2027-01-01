@@ -124,8 +124,8 @@ class Engine(unittest.TestCase):
 
     def test_lines_are_set_and_saved(self):
         v = self.link.ask("view")
-        self.assertEqual([g["name"] for g in v["groups"]], ["Before the game", "During play", "Goals", "After", "More"])
-        self.assertEqual((v["connected"], v["used"], v["error"], v["took_over"], sum(len(g["lines"]) for g in v["groups"])), (False, False, "", False, 25))
+        self.assertEqual([g["name"] for g in v["groups"]], ["Introductions", "Play", "Penalties", "Goals", "Breaks and end", "Menus and more"])
+        self.assertEqual((v["connected"], v["used"], v["error"], v["took_over"], sum(len(g["lines"]) for g in v["groups"])), (False, False, "", False, 37))
         self.assertEqual(self.link.ask("patch", root=str(self.d))["path"], "")                     # nothing of one's own: the game stays as it is
         self.link.ask("set", key="organ", source="silent")
         self.link.ask("set", key="stoppage", source="player", share=.5, volume=1.2)
@@ -172,6 +172,26 @@ class Engine(unittest.TestCase):
         until(lambda: self.saved() == {"win": {"source": "silent"}})
         self.assertEqual({p: p.read_bytes() for p in old.rglob("*") if p.is_file()}, before)       # the old ones are as they were
 
+    def test_fades_and_moments(self):
+        song = str(self.d / "horn.wav")
+        self.link.ask("set", key="goal-home", source="song", path=song, fade_in=1, fade_out=3)
+        self.link.ask("set", key="team-intro", source="song", path=song, under_horn=.5, fade_out=1.5)
+        x = self.line("power-play")
+        self.assertEqual((x["source"], x["part"], x["part_of"][0], x["sources"][0]), ("same", True, "Whistles", "player"))
+        self.assertEqual(self.line("goal-tying")["sources"][0], "song")                            # a goal: a file, never the player
+        self.link.ask("set", key="goal-tying", source="game")                                      # the game's own, though the goal song is set
+        self.link.ask("set", key="power-play:vancouver", source="silent")
+        want = {"goal-home": {"source": "song", "path": song, "fade_in": 1.0, "fade_out": 3.0}, "team-intro": {"source": "song", "path": song, "under_horn": .5}, "goal-tying": {"source": "game"}, "power-play:vancouver": {"source": "silent"}}
+        until(lambda: (self.folder / "config.json").exists() and self.saved() == want)
+        self.assertEqual(self.saved(), want)
+        self.assertEqual([self.line("goal-horn")[k] for k in ("can_fade", "can_dip", "fade_out")], [False, False, 0])
+        for key in ("goal-tying", "power-play:vancouver"):
+            self.link.ask("set", key=key, source="same")
+        self.link.ask("set", key="goal-home", fade_in=99, fade_out=-4)
+        x = self.line("goal-home")
+        self.assertEqual((x["fade_in"], x["fade_out"]), (5, 0))
+        self.assertEqual(self.line("goal-tying")["source"], "same")
+
     def test_teams_players_and_single_songs(self):
         self.songs()
         ask, me = self.link.ask, "player-goal:Alex Example"
@@ -179,7 +199,7 @@ class Engine(unittest.TestCase):
         ask("set", key=me, source="song", path=str(self.d / "horn.wav"), start=3)
         ask("set", key="win:vancouver", source="silent")
         p = ask("page", team="vancouver")
-        self.assertEqual(([(m["name"], m["source"], m["start"]) for m in p["men"]], p["own"], sum(len(g["lines"]) for g in p["team"]), len(p["groups"])), ([("Alex Example", "song", 3)], {"vancouver": 1}, 14, 5))
+        self.assertEqual(([(m["name"], m["source"], m["start"]) for m in p["men"]], p["own"], sum(len(g["lines"]) for g in p["team"]), len(p["groups"])), ([("Alex Example", "song", 3)], {"vancouver": 1}, 26, 6))
         for bad in ("player-goal", "player-goal:Alex", "player-goal:Alex: Example"):
             with self.assertRaises(ML.Problem):
                 ask("set", key=bad, source="silent")
