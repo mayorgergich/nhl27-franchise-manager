@@ -190,8 +190,9 @@ class _Names:
 class GameFiles:
     """`GameFiles(folder).read("gamemodes/...")`: the files of the updated game (Patch wins over Data)."""
 
-    def __init__(self, root):
-        self.root = Path(root)
+    def __init__(self, root, collector=COLLECTOR):
+        """collector: the list of data files to open; the game keeps one for its tables and others for its menus."""
+        self.root, wanted = Path(root), collector
         self._handles, self._cache, self._zstd = {}, {}, zstd()
         self._folders, supers = {}, []
         for layer, name in LAYERS:
@@ -222,20 +223,22 @@ class GameFiles:
                 for i in range(h[2]):
                     locs = _bundle_locations(b, struct.unpack_from(">IIQ", b, h[1] + 16 * i)[2])
                     for ei, ebx in _ebx_names(self._range(locs[0])):
-                        if ebx == COLLECTOR and (collector is None or layer >= collector[0]):
+                        if ebx == wanted and (collector is None or layer >= collector[0]):
                             collector = (layer, locs[ei])
         if collector is None:
             raise GameFilesError("the list of data files was not found in this game folder")
         self._chunks = chunks
         ebx = decompress(self._range(collector[1]), self._zstd)
-        d = self._chunk(ebx[0x60:0x70])
+        self._list = ebx[0x60:0x70]
+        d = self._chunk(self._list)
         n = struct.unpack_from("<I", d, 0x0C)[0]
         files = struct.unpack_from("<Q", d, 0x10)[0]
         guids, strings, names = struct.unpack_from("<QQQ", d, 0x30)
-        self._files = {}
+        self._files, self._entry = {}, {}
         for i, o in enumerate(struct.unpack_from(f"<{n}I", d, names)):
             e = struct.unpack_from("<7I", d, files + 28 * i)
             name = d[strings + o:d.index(b"\x00", strings + o)].decode("utf-8", "replace")
+            self._entry[name] = files + 28 * i
             self._files[name] = (d[guids + 16 * e[6]:guids + 16 * e[6] + 16], e[4], e[5])
 
     def _bundle_list(self, superbundle, start):

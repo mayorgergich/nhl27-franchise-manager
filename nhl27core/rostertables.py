@@ -1,0 +1,118 @@
+"""Team, arena, gear and jersey-menu values of a custom roster: read them, and put changes into a copy of its database.
+
+A roster save holds these tables whole, for every team of the game. Only values of rows that are there are changed, never the
+number of rows, and every other bit stays. Jersey menus go through `menu` and `arrange`, the other tables through `cells`.
+Jerseys added to this table work in the game (played 2026-12-31). Whether the game takes team and arena values from the roster
+save as well is not proven yet. `nhl27core.rosters.save_new` writes a NEW roster only."""
+from __future__ import annotations
+
+from . import gamedata, jerseyunlock as JU
+from . import tdb as T
+
+TEAM, ARENA, GEAR, JERSEY = "ttOk", "OEtS", "vbHh", JU.TABLE         # exhibitionteams, exhibitionarena, stockteamequipmenttable, stockteamjerseys
+HOME, AWAY, ALTERNATE = 0, 1, JU.KIND                                # what a menu line is called in the game
+# (table, field, what the player reads, kind) in the order of the page; an arena belongs to the team through arenaid
+TEAM_FIELDS = [
+    (TEAM, "cityname", "City", "text"), (TEAM, "teamname", "Team name", "text"), (TEAM, "nickname", "Nickname", "text"), (TEAM, "abbrname", "Abbreviation", "text"),
+    (TEAM, "feprimarycolor", "Menus 1", "color"), (TEAM, "fesecondarycolor", "Menus 2", "color"), (TEAM, "fetertiarycolor", "Menus 3", "color"),
+    (TEAM, "presprimarycolor", "Broadcast 1", "color"), (TEAM, "pressecondarycolor", "Broadcast 2", "color"), (TEAM, "prestertiarycolor", "Broadcast 3", "color"),
+    (TEAM, "overlayprimarycolor", "Overlay 1", "color"), (TEAM, "overlaysecondarycolor", "Overlay 2", "color"), (TEAM, "overlaytertiarycolor", "Overlay 3", "color"),
+    (TEAM, "goalpostcolor", "Goal posts", "color"), (TEAM, "stanchioncolor", "Stanchions", "color"),
+    (TEAM, "rivalteam", "Rival", "team"), (TEAM, "rivalteam2", "Second rival", "team"), (TEAM, "ahlaffiliate", "Affiliate", "team+1"),
+    (TEAM, "goalsongid", "Goal song", "number"), (TEAM, "powerplaysongid", "Power play song", "number"), (TEAM, "winsongid", "Win song", "number"),
+    (TEAM, "arenaid", "Arena", "arena"),
+    (ARENA, "arenaname", "Arena name", "text"), (ARENA, "cityname", "Arena city", "text"), (ARENA, "maxattendance", "Seats", "number"),
+    (ARENA, "yearopened", "Opened", "number"), (ARENA, "goalhorn", "Goal horn", "number"), (ARENA, "crowdlightcolor", "Crowd lights", "color")]
+
+
+def codes(table: str) -> dict[str, str]:
+    """{field name: stored code} of a table."""
+    return {name: code for code, (name, _low) in gamedata.load("field_names.json").get(table, {}).items()}
+
+
+def read(t: T.Table, c: dict, row: int, name: str):
+    f = t.f[c[name]]
+    return t.text(row, f) if f["type"] == 0 else t.get(row, f)
+
+
+def rows(t: T.Table, c: dict, name: str = "index") -> dict[int, int]:
+    """{number: row}. The number of a team or arena is a field of its own, not the place of the row."""
+    return {t.get(i, c[name]): i for i in range(t.cur_records)}
+
+
+def _write(buf: bytearray, t: T.Table, row: int, f: dict, value, name: str) -> None:
+    start = t.records_start + row * t.rec_bytes
+    if f["type"] == 0:
+        raw, size = str(value).encode("utf-8"), f["bits"] // 8
+        if not raw.strip() or b"\0" in raw or any(x < 32 for x in raw):
+            raise ValueError(f"{name}: not a text the game can show")
+        if len(raw) >= size:                                         # the last byte ends the text
+            raise ValueError(f"{name}: too long ({len(raw)} of {size - 1} bytes)")
+        at = start + f["bit"] // 8
+        buf[at:at + size] = raw.ljust(size, b"\0")
+        return
+    low, high = (-(1 << f["bits"] - 1), (1 << f["bits"] - 1) - 1) if f["type"] == 2 else (0, (1 << f["bits"]) - 1)
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise ValueError(f"{name}: {value} is outside {low} to {high}")
+    T.set_bits(buf, start, t.rec_bytes, f["bit"], f["bits"], value & (1 << f["bits"]) - 1)
+
+
+def cells(dec: bytes, changes: dict[tuple[str, int, str], object]) -> bytes:
+    """The database with {(table, row, field name): value} set. Only the tables of this module, and no row's own number."""
+    buf, db = bytearray(dec), T.TDB(bytes(dec))
+    for (table, row, name), value in changes.items():
+        c = codes(table)
+        if table not in (TEAM, ARENA, GEAR) or name not in c or name == "index":
+            raise ValueError(f"{name} can't be changed here")
+        t = db.table(table)
+        if not 0 <= row < t.cur_records:
+            raise ValueError(f"{name}: no such row")
+        _write(buf, t, row, t.f[c[name]], value, name)
+    T.fix_crcs(buf)
+    return bytes(buf)
+
+
+def wrong(dec: bytes, changes: dict) -> list[str]:
+    """The fields of `changes` that do not read back as chosen."""
+    db = T.TDB(bytes(dec))
+    return [name for (table, row, name), value in changes.items() if read(db.table(table), codes(table), row, name) != value]
+
+
+# ---------------------------------------------------------------- a team's jersey menu
+def menu(dec: bytes, team: int) -> list[dict]:
+    """The lines of a team's menu as the game shows them: [{"key": address, "home", "away", "light"}]."""
+    t, c = JU._table(dec), JU._codes()
+    mine = [i for i, (row, _) in enumerate(JU._keys(t, c)) if row == team]
+    keys = JU._keys(t, c)
+    return [{"key": keys[i][1], "home": bool(t.get(i, c["isdefault"])) and t.get(i, c["locstring"]) == HOME,
+             "away": bool(t.get(i, c["isdefault"])) and t.get(i, c["locstring"]) == AWAY, "light": bool(t.get(i, c["islightcolor"]))}
+            for i in sorted(mine, key=lambda i: t.get(i, c["orderid"]))]
+
+
+def arrange(dec: bytes, team: int, order: list[str]) -> bytes:
+    """A team's menu in the order of `order` (every address of it, each once). The first two become the home and the away jersey, as in
+    every NHL menu of the game; a jersey that was one of them before is called ALTERNATE."""
+    t, c = JU._table(dec), JU._codes()
+    now = {}
+    for i, (row, key) in enumerate(JU._keys(t, c)):
+        if row == team:
+            if key in now:
+                raise ValueError("this menu shows one jersey twice: it can't be sorted")
+            now[key] = i
+    if len(now) < 2 or sorted(order) != sorted(now):
+        raise ValueError("the list is not this team's jersey menu")
+    was = {i for i in now.values() if t.get(i, c["isdefault"])}
+    if len(was) != 2 or {t.get(i, c["locstring"]) for i in was} != {HOME, AWAY}:
+        raise ValueError("this team has no normal home and away jersey: its menu can't be sorted")
+    buf = bytearray(dec)
+    for place, key in enumerate(order):
+        i, kind = now[key], {0: HOME, 1: AWAY}.get(place)
+        values = {"orderid": place, "isdefault": int(kind is not None)}
+        if kind is not None:
+            values["locstring"] = kind
+        elif i in was:
+            values["locstring"] = ALTERNATE
+        for name, v in values.items():
+            _write(buf, t, i, t.f[c[name]], v, name)
+    T.fix_crcs(buf)
+    return bytes(buf)
