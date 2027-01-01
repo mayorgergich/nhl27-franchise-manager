@@ -619,7 +619,9 @@ class ShotRunner(QObject):
                     ("guide-start", lambda: None), (".gd", lambda: sb.logo(os.environ["NHL27FM_TEST_LOGO"])), ("guide-rows", lambda: None),
                     (".ge", lambda: sets(strip="#F2B705", box="#0E1E3C", solid=85, corner=14, team="fade")), ("guide-look", lambda: None),
                     (".gf", lambda: sb.new()), *idle, (".gg", lambda: (sets(name="ONE LINE", layout="line", strip="#B9BEC6", box="#0E0F12", solid=100, corner=5, team="full", score="gold", frame=False), page("presets"))), (".gg2", lambda: page("scorebug")),
-                    ("guide-line", lambda: None), (".gh", lambda: sb.use()), *idle, *idle, ("guide-used", lambda: None)]
+                    ("guide-line", lambda: None), (".gh", lambda: sb.use()), *idle, *idle, ("guide-used", lambda: None),
+                    (".gi", lambda: sb.new()), *idle, (".gj", lambda: (sets(name="FULL BAR", clubs=False, strip="#14305C", place="full", shots=True, light=True, joined=True, left="FRIDAY NIGHT HOCKEY", right="GAME 1"), sb.logo(os.environ["NHL27FM_TEST_LOGO"]), page("presets"))), (".gj2", lambda: page("scorebug")),
+                    *idle, *idle, *idle, *idle, ("guide-bar", lambda: None)]
         return [(".ga", lambda: (rm.refresh(), rm.openRoster("base"), nav("rplayers"))), *idle,
                 (".gb", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Sam"), rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))), (".gc", lambda: rm.addNew()),
                 (".gd", lambda: rm.setName("My players")), (".gd2", lambda: rm.save()), *idle, *idle, (".ge", lambda: (rm.setTab("ratings"), rm.setSearch("skaterson"), rm.selectName("Sam Skaterson"))), ("guide-card", lambda: None),

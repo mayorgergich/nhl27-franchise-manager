@@ -45,6 +45,10 @@ The clubs, their colours, the score, the shots and the time come from the match.
 |---|---|
 | ![A scorebug with a yellow strip and round corners](scorebug-look.jpg) | ![A scorebug on one silver bar, in use](scorebug-line.jpg) |
 
+The **FULL BAR**, with its texts at both sides and the clock in the middle:
+
+![A scorebug along the whole lower edge of the screen](scorebug-bar.jpg)
+
 ## Draw it in another program
 
 1. Make a scorebug in the app and click **SAVE AS PNG**. You get a picture of 1200 x 272 pixels. **SHOW THE FILE** opens its folder.
@@ -84,7 +88,7 @@ On Linux the app does this by itself.
 - Overtime with three against three uses the same pictures, so the scorebug there can look different.
 - With the **FULL BAR**, goals, penalties and the panel of a faceoff come above it, and it does not fade when players skate behind it. The search bar of the online menus and a bar in a THREES menu show parts of it.
 - **BOTTOM LEFT** stands to the right of the panel with the players of the line, which the game shows in that corner. It can still lie over other things the game shows at the bottom.
-- Played with on Linux: two rows and one line, with goals and the last minute of a period, and penalties on two rows. A penalty on one line has not been seen in a match yet, and the page has not been tried on a Windows PC.
+- Played with on Linux: two rows, one line and the full bar, with goals and the last minute of a period, and penalties on two rows. **BOTTOM LEFT** has not been seen in a match where it stands now. A penalty on one line has not been seen in a match yet, and the page has not been tried on a Windows PC.
 - Only use logos you have the right to use when you share pictures of your scorebug.
 
 The logo in the pictures is made up.
