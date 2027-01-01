@@ -1,4 +1,4 @@
-"""Custom rosters (Roster Manager; WRITES new RosterCustom slots, never overwrites one).
+"""Custom rosters (Roster Manager; WRITES RosterCustom slots: new ones, or over the one that is open after a backup).
 
 A custom roster slot (RosterCustom<n>) holds one TDB "DB" database (59 tables) as its main file, not the franchise
 chunk store. Proven in-game: the main file must be
@@ -20,7 +20,7 @@ overall and the six categories itself (nhl27core.ratings, exact like the game).
   a game-made save of it) and opened read-only like a custom one.
 - Downloaded rosters (Faceoff's online roster = RosterDownload0) hold an encrypted block instead of a database: listed,
   never opened. A downloaded roster that is not encrypted opens like the default roster.
-- `save_new` is the only way into the save folder."""
+- `save_new`, `save_over` and `undo_over` are the only ways into the save folder."""
 from __future__ import annotations
 
 import copy
@@ -657,10 +657,23 @@ def manager_names(home_root: Path) -> dict:
         return {}
 
 
-def remember_name(home_root: Path, slot: str, name: str, h: str) -> None:
+def _name_entry(home_root: Path, slot: str, h: str) -> dict | None:
+    """What manager_names knows of `slot`, while it holds the database `h`."""
+    e = manager_names(home_root).get(slot)
+    return e if e and e.get("hash") == h else None
+
+
+def remember_name(home_root: Path, slot: str, name: str, h: str, before: dict | None = None) -> None:
+    """before: {"path": the backup of the roster this one replaced, "entry": what was known of that one} (save_over)."""
+    _set_entry(home_root, slot, {"name": name, "hash": h, **({"before": before} if before else {})})
+
+
+def _set_entry(home_root: Path, slot: str, entry: dict | None) -> None:
     from .store import atomic_write_json
     d = manager_names(home_root)
-    d[slot] = {"name": name, "hash": h}
+    d.pop(slot, None)
+    if entry:
+        d[slot] = entry
     names_file(home_root).parent.mkdir(parents=True, exist_ok=True)
     atomic_write_json(names_file(home_root), d)
 
@@ -704,35 +717,19 @@ def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: 
     jerseys: (lines to add to jersey menus, lines to take out), see nhl27core.jerseyunlock. cells: {(table, row, field): value} of teams
     and arenas, menus: {team: its jerseys in their new order, after `jerseys`}, see nhl27core.rostertables.
     folder / home: store.SaveFolder, store.Home. Returns {"slot", "title", "players"}."""
-    from . import jerseyunlock, rostertables, store
-    if not changes and not ops and not any(jerseys) and not cells and not menus:
-        raise ValueError("nothing to save")
-
-    def closed(what):
-        st = folder.lock()
-        if st.blocked:
-            raise store.SafetyError(f"{st.text}. {what}")
-    closed("Quit the game first")
+    from . import store
+    _can_save(folder, changes, ops, jerseys, cells, menus)
+    ops = [dict(o) for o in ops]                                       # writing notes the new players' ids in them
     free = next_free(folder.dir)
     if free is None:
         raise ValueError("no free custom roster slot (RosterCustom0-10 are all used)")
     slot, default_name = free
-    title = (name or default_name).encode()[:127].decode(errors="ignore")          # the room param.bin has for it
-    ops = [dict(o) for o in ops]
+    title = _title(name or default_name)
     stage = folder.staging("roster")
     try:
-        new = stage / slot
-        r.write_new(new, title, changes, ops, jerseys=jerseys, cells=cells, menus=menus)
-        written = Roster(new)
-        _verify(written, changes, ops)
-        if any(jerseys) and set(jerseyunlock.lines(written.sd.dec)) != set(jerseyunlock.lines(r.sd.dec)) - set(jerseys[1]) | set(jerseys[0]):
-            raise ValueError("verification failed: the jersey menus are not as chosen")
-        if cells and (bad := rostertables.wrong(written.sd.dec, cells)):
-            raise ValueError(f"verification failed: {', '.join(bad[:3])}")
-        if any([x["key"] for x in rostertables.menu(written.sd.dec, team)] != list(order) for team, order in (menus or {}).items()):
-            raise ValueError("verification failed: a jersey menu is not in the chosen order")
+        new = _prepared(stage, slot, r, title, changes, ops, jerseys, cells, menus)
         content = db_hash(new)
-        closed("Nothing was written into the save folder")
+        _closed(folder, "Nothing was written into the save folder")
         live = folder.dir / slot
         if live.exists():
             raise store.SafetyError(f"{slot} appeared meanwhile; nothing written")
@@ -742,8 +739,124 @@ def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: 
     if db_hash(live) != content:
         raise store.SafetyError(f"{slot} was written, but reading it back gave something else: delete it in the game")
     remember_name(home.root, slot, title, content)
+    return _saved(home, "roster-written", r, slot, title, changes, ops, jerseys, cells, menus)
+
+
+def save_over(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: list[dict] = (), jerseys=((), ()),
+              cells=None, menus=None) -> dict:
+    """Write custom roster `r` with its edits over itself. Like save_new, and: the roster in the save folder must still be the one
+    that was opened; it is copied to the app's backups first and the copy checked; the two change places with a journal
+    (store.SaveFolder.recover finishes or takes back a swap that was cut off). name "": it keeps its name. undo_over puts it back."""
+    from . import store
+    _can_save(folder, changes, ops, jerseys, cells, menus)
+    ops = [dict(o) for o in ops]                                       # writing notes the new players' ids in them
+    slot = r.slot.name
+    live = folder.dir / slot
+    if not re.fullmatch(store.CUSTOM_ROSTER, slot) or r.slot.resolve() != live.resolve():
+        raise ValueError("only a custom roster of this save folder can be saved over")
+    if not live.is_dir():
+        raise store.SafetyError(f"{game_label(slot)} is gone from the save folder")
+    content = store.read_tree(live)
+    was = store.tree_hash(content)[0]
+    if db_hash(live) != _hash(r.sd.dec):
+        raise store.SaveChanged(f"{game_label(slot)} changed since it was opened; open it again")
+    entry = _name_entry(home.root, slot, _hash(r.sd.dec))
+    title = _title(name or (entry or {}).get("name") or read_param(live)["title"] or game_label(slot))
+    stage = folder.staging("roster-over")
+    try:
+        new = _prepared(stage / "new", slot, r, title, changes, ops, jerseys, cells, menus)
+        now = db_hash(new)
+        _closed(folder, "Nothing was written into the save folder")
+        backup = home.make_copy("backups", live, "before-save-over", content=content)
+        folder.swap_roster(stage, slot, new, was, {"op": "roster-over", "slot": slot, "backup": backup["path"]})
+    finally:
+        folder.drop_stage(stage)
+    remember_name(home.root, slot, title, now, before={"path": backup["path"], "entry": entry})
+    return _saved(home, "roster-written-over", r, slot, title, changes, ops, jerseys, cells, menus)
+
+
+def before_over(home_root: Path, slot: str) -> str:
+    """The backup undo_over would put back into `slot`, "" when there is none. Only right while the slot still holds what
+    save_over wrote (the caller compares the hash)."""
+    path = (manager_names(home_root).get(slot, {}).get("before") or {}).get("path", "")
+    return path if path and (Path(path) / "manifest.json").is_file() else ""
+
+
+def undo_over(folder, home, slot: str) -> dict:
+    """Put back the roster that the last save_over replaced, from its checked backup. The roster it takes the place of is backed
+    up as well. Refused when the slot no longer holds what save_over wrote. Returns {"slot", "title"}."""
+    from . import store
+    _closed(folder, "Quit the game first")
+    path, live = before_over(home.root, slot), folder.dir / slot
+    if not path:
+        raise ValueError("there is no roster to put back")
+    mine = manager_names(home.root)[slot]
+    man = {**json.loads((Path(path) / "manifest.json").read_text(encoding="utf-8")), "path": path}
+    if man["slot"] != slot or man["save_dir"] != str(folder.dir.resolve()):
+        raise store.SafetyError("that backup belongs to another roster")
+    content = store.read_tree(live)
+    if db_hash(live) != mine["hash"]:
+        raise store.SaveChanged(f"{game_label(slot)} changed since it was saved over; nothing was put back")
+    home.verify_copy(man)
+    stage = folder.staging("roster-undo")
+    try:
+        (stage / "new").mkdir()
+        new = stage / "new" / slot
+        store.write_tree(store.read_tree(Path(path) / slot), new)
+        store.verify_tree(new, man["files"])
+        now = _hash(Roster(new).sd.dec)                                 # opens: not damaged
+        backup = home.make_copy("backups", live, "before-undo", content=content)
+        folder.swap_roster(stage, slot, new, store.tree_hash(content)[0], {"op": "roster-undo", "slot": slot, "backup": backup["path"]})
+    finally:
+        folder.drop_stage(stage)
+    entry = mine["before"].get("entry")
+    _set_entry(home.root, slot, entry if entry and entry.get("hash") == now else None)
+    title = entry["name"] if entry else man.get("title") or game_label(slot)
+    home.log({"event": "roster-put-back", "slot": slot, "title": title, "from": path, "backup": backup["path"]})
+    return {"slot": slot, "title": title}
+
+
+def _hash(dec: bytes) -> str:
+    return hashlib.sha256(dec).hexdigest()[:16]
+
+
+def _title(name: str) -> str:
+    return name.encode()[:127].decode(errors="ignore")                 # the room param.bin has for it
+
+
+def _closed(folder, what: str) -> None:
+    from . import store
+    st = folder.lock()
+    if st.blocked:
+        raise store.SafetyError(f"{st.text}. {what}")
+
+
+def _can_save(folder, changes, ops, jerseys, cells, menus) -> None:
+    if not changes and not ops and not any(jerseys) and not cells and not menus:
+        raise ValueError("nothing to save")
+    _closed(folder, "Quit the game first")
+
+
+def _prepared(where: Path, slot: str, r: Roster, title: str, changes, ops, jerseys, cells, menus) -> Path:
+    """The edited roster as a slot folder `where`/`slot`, read back and checked edit by edit."""
+    from . import jerseyunlock, rostertables
+    where.mkdir(exist_ok=True)
+    new = where / slot
+    r.write_new(new, title, changes, ops, jerseys=jerseys, cells=cells, menus=menus)
+    written = Roster(new)
+    _verify(written, changes, ops)
+    if any(jerseys) and set(jerseyunlock.lines(written.sd.dec)) != set(jerseyunlock.lines(r.sd.dec)) - set(jerseys[1]) | set(jerseys[0]):
+        raise ValueError("verification failed: the jersey menus are not as chosen")
+    if cells and (bad := rostertables.wrong(written.sd.dec, cells)):
+        raise ValueError(f"verification failed: {', '.join(bad[:3])}")
+    if any([x["key"] for x in rostertables.menu(written.sd.dec, team)] != list(order) for team, order in (menus or {}).items()):
+        raise ValueError("verification failed: a jersey menu is not in the chosen order")
+    return new
+
+
+def _saved(home, event: str, r: Roster, slot: str, title: str, changes, ops, jerseys, cells, menus) -> dict:
     players = len(set(changes) | {o.get("newPid", o.get("pid")) for o in ops})
-    home.log({"event": "roster-written", "slot": slot, "title": title, "from": r.slot.name, "players": len(changes),
+    home.log({"event": event, "slot": slot, "title": title, "from": r.slot.name, "players": len(changes),
               "fields": sum(len(v) for v in changes.values()), "moves": sum(o["op"] == "move" for o in ops),
               "created": sum(o["op"] == "create" for o in ops), "jerseys": len(jerseys[0]), "jerseysOut": len(jerseys[1]),
               "cells": len(cells or ()), "menus": len(menus or ())})

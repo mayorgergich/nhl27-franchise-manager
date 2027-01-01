@@ -50,7 +50,7 @@ A new roster is not used by itself: choose it in the game under **Customize > Ac
 
 1. Close the game. Open **Mods**, then **Jerseys**, and click **HIDDEN** to see the jerseys the game leaves out of its menus.
 2. Pick one, choose the team that gets it, and click **UNLOCK**. Add as many as you like.
-3. Click **SAVE NEW ROSTER**. In the game choose that roster under **Customize > Active Roster**.
+3. Click **SAVE NEW ROSTER**, or **SAVE OVER** to replace the roster you started from. In the game choose that roster under **Customize > Active Roster**.
 
 The jerseys are at the end of the team's list and are called **ALTERNATE**. For offline play only.
 
@@ -70,7 +70,7 @@ Every setting is explained in the [scorebug guide](SCOREBUG.md). Photos for your
 
 ## Your saves
 
-Nothing is written until you press **APPLY** or **SAVE**. Before every change to a franchise or a pro the app makes a full backup, and rosters are
-always saved as new ones. The music never touches your saves.
+Nothing is written until you press **APPLY** or **SAVE**. Before every change to a franchise or a pro, and before a
+roster is saved over, the app makes a full backup. The music never touches your saves.
 
 Something wrong? [Tell us](https://github.com/mayorgergich/nhl27-franchise-manager/issues).

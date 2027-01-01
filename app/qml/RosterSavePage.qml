@@ -1,8 +1,8 @@
 import QtQuick
 import Nhl27
 
-// Roster Manager save: the pending edits of the open roster, and "save as a new custom roster"
-// under a name (the next free RosterCustom<n>; never overwrites; refused while the game runs).
+// Roster Manager save: the pending edits of the open roster, and saving them under a name: as a new custom roster (the next
+// free RosterCustom<n>) or over the open one (asked, backed up, can be put back). Refused while the game runs.
 Item {
     id: rs
     readonly property var i: Rosters.info || ({})
@@ -41,13 +41,13 @@ Item {
     Panel {
         id: svP
         x: 1216; y: 200; width: 680; height: 760 + rs.ex
-        Hdr { x: 24; y: 22; text: "SAVE AS A NEW CUSTOM ROSTER" }
+        Hdr { x: 24; y: 22; text: "SAVE THE ROSTER" }
         Column {
             x: 24; y: 56; width: parent.width - 48; spacing: 14
             Row { spacing: 8
-                  Small { anchors.verticalCenter: parent.verticalCenter; text: "NAME" + (rs.i.targetGame ? "  ·  IN THE GAME: " + rs.i.targetGame : ""); color: "#8D95A6"; font.pixelSize: 13 }
+                  Small { anchors.verticalCenter: parent.verticalCenter; text: "NAME" + (rs.i.targetGame ? "  ·  A NEW ONE IS: " + rs.i.targetGame : ""); color: "#8D95A6"; font.pixelSize: 13 }
                   Info { anchors.verticalCenter: parent.verticalCenter
-                         tip: "Saved as a new roster" + (rs.i.target ? " (" + rs.i.target + ")" : "") + ": the one you opened and every other save stay as they are. The game shows only \"Custom Roster N\"; your name shows here. To play with it, load it in the game." } }
+                         tip: "SAVE NEW ROSTER" + (rs.i.target ? " (" + rs.i.target + ")" : "") + ": the one you opened and every other save stay as they are.\nSAVE OVER: the one you opened is backed up, then replaced; you can put it back here.\nThe game shows only \"Custom Roster N\"; your name shows here. To play with it, load it in the game." } }
             Rectangle {
                 width: parent.width; height: 44; radius: 3
                 color: nameIn.activeFocus ? "#33FFFFFF" : "#1AFFFFFF"
@@ -63,9 +63,12 @@ Item {
                     onTextEdited: Rosters.setName(text)
                 }
             }
-            Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !rs.i.target; text: "ALL 11 CUSTOM ROSTERS ARE USED: DELETE ONE IN THE GAME"; color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 16 }
+            Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !rs.i.target; text: "ALL 11 CUSTOM ROSTERS ARE USED" + (rs.i.over ? "" : ": DELETE ONE IN THE GAME"); color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 16 }
             Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.locked; text: "QUIT THE GAME TO SAVE"; color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 16 }
-            Chip { text: "SAVE NEW ROSTER  ⟶"; primary: !!rs.i.canSave; enabled_: !!rs.i.canSave; width: 260; height: 46; onClicked: Rosters.save() }
+            Row { spacing: 12
+                  Chip { objectName: "saveNew"; text: "SAVE NEW ROSTER  ⟶"; primary: !!rs.i.canSave; enabled_: !!rs.i.canSave; width: 230; height: 46; onClicked: Rosters.save() }
+                  Chip { objectName: "saveOver"; visible: !!rs.i.over; text: "SAVE OVER " + rs.i.over; enabled_: !!rs.i.canOver; height: 46; onClicked: win.askOver(rs.i, function() { Rosters.saveOver() }) } }
+            Chip { objectName: "undoOver"; visible: !!rs.i.canUndo; text: "PUT BACK THE ROSTER FROM BEFORE"; height: 38; fontSize: 16; onClicked: Rosters.undoOver() }
             Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rs.i.msg; text: rs.i.msg || ""; color: rs.i.msgOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
         }
         Column {                                 // the headshots: into the game after saving

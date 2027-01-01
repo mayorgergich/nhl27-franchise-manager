@@ -322,29 +322,32 @@ Window {
         ApplyDialog { anchors.fill: parent; visible: App.applyInfo.state !== undefined && App.applyInfo.state !== "idle" }
         TxDialog { anchors.fill: parent; visible: App.txInfo.state !== undefined && App.txInfo.state !== "idle" }
 
-        // -------------------------------------------------------- confirm (restore)
+        // -------------------------------------------------------- confirm (restore, save over)
         Rectangle {
             id: confirm
             objectName: "overlay"
-            property string slot
-            property string path
+            property string title
             property string text
+            property string yes
+            property var then                                 // what the button does
             anchors.fill: parent; color: "#B8000000"; visible: false
             MouseArea { anchors.fill: parent }
             Panel {
                 x: 460; y: (win.stageH - 380) / 2; width: 1000; height: 380; color: "#F2141216"; border.color: "#40FFFFFF"
-                Big { x: 40; y: 34; text: "RESTORE THIS BACKUP?"; font.pixelSize: 34 }
+                Big { x: 40; y: 34; text: confirm.title; font.pixelSize: 34 }
                 Txt { x: 40; y: 100; width: 920; wrapMode: Text.Wrap; text: confirm.text; font.pixelSize: 21; font.weight: Font.DemiBold; color: "#D6D6DC" }
                 Row {
                     anchors.right: parent.right; anchors.rightMargin: 40; y: 300; spacing: 12
                     Chip { text: "CANCEL"; onClicked: confirm.visible = false }
-                    Chip { text: "RESTORE  ⟶"; primary: true; onClicked: { confirm.visible = false; App.restoreCopy(confirm.slot, confirm.path) } }
+                    Chip { objectName: "confirmYes"; text: confirm.yes + "  ⟶"; primary: true; onClicked: { confirm.visible = false; confirm.then() } }
                 }
             }
         }
     }
 
-    function askRestore(slot, path, text) { confirm.slot = slot; confirm.path = path; confirm.text = text; confirm.visible = true }
+    function ask(title, text, yes, then) { confirm.title = title; confirm.text = text; confirm.yes = yes; confirm.then = then; confirm.visible = true }
+    function askRestore(slot, path, text) { ask("RESTORE THIS BACKUP?", text, "RESTORE", function() { App.restoreCopy(slot, path) }) }
+    function askOver(i, then) { ask("SAVE OVER " + i.over + "?", (i.overName && i.overName !== i.over ? i.overName + "\n" : "") + "A BACKUP IS MADE FIRST  ·  ROSTERS > SAVE PUTS IT BACK", "SAVE OVER", then) }
 
     FileDialog {
         id: csvDialog

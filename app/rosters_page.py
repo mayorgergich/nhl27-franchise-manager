@@ -125,6 +125,7 @@ class RosterManagerBoard(QObject):
             lib.append({"key": s["slot"], "slot": s["slot"], "title": title.upper(), "path": str(self._dir() / s["slot"]),
                         "game": RS.game_label(s["slot"]).upper() if custom else "", "base": False, "locked": not opens,
                         "online": not custom, "stamp": (s["mtime"], s["size"]),
+                        "before": RS.before_over(self._home().root, s["slot"]) if same else "",      # what SAVE OVER replaced
                         "when": time.strftime("SAVED %b %d %H:%M", time.localtime(s["mtime"])).upper()})
         return lib
 
@@ -349,6 +350,10 @@ class RosterManagerBoard(QObject):
             "target": nxt[0] if nxt else "", "targetGame": nxt[1].upper() if nxt else "",
             "defaultName": nxt[1] if nxt else "", "name": self._name, "game": cur["game"] if cur else "",
             "canSave": bool(r and self.pending() and nxt and not lock.blocked and not self._saving),
+            # over itself: a custom roster of this folder, as the game calls it ("" for the default and for downloads)
+            "over": cur["game"] if cur else "", "overName": self._name.strip().upper() or (cur["title"] if cur else ""),
+            "canOver": bool(r and self.pending() and cur and cur["game"] and not lock.blocked and not self._saving),
+            "canUndo": bool(r and not self.pending() and cur and cur.get("before") and not lock.blocked and not self._saving),
             "msg": self._msg, "msgOk": self._msg_ok, "saveDir": str(self._dir()),
         }
 
@@ -1054,21 +1059,53 @@ class RosterManagerBoard(QObject):
     @Slot()
     def save(self):
         """Write the open roster + edits as a NEW custom roster (next free RosterCustom<n>) under the chosen name."""
-        if not self._r or self._saving:
-            return
-        self._saving, self._msg, self._msg_ok = True, "SAVING…", True
-        self.changed.emit()
-        QTimer.singleShot(50, self._save)                     # a few seconds of work: show that first
+        if self._r:
+            self._soon("SAVING…", self._save)
 
-    def _save(self):
+    @Slot()
+    def saveOver(self):
+        """Write the edits over the open custom roster, which is backed up first (the page has asked)."""
+        if self._get_info()["canOver"]:
+            self._soon("SAVING…", lambda: self._save(over=True))
+
+    @Slot()
+    def undoOver(self):
+        """Put back the roster that SAVE OVER replaced."""
+        if self._get_info()["canUndo"]:
+            self._soon("PUTTING IT BACK…", self._undo_over)
+
+    def _soon(self, text, work):
+        if self._saving:
+            return
+        self._saving, self._msg, self._msg_ok = True, text, True
+        self.changed.emit()
+        QTimer.singleShot(50, work)                           # a few seconds of work: show that first
+
+    def _undo_over(self):
         self._saving = False
         try:
-            out = RS.save_new(self._r, self.b.folder, self._home(), self._name.strip(), self._edits, self._ops, cells=dict(self._cells))
+            out = RS.undo_over(self.b.folder, self._home(), self._key)
+        except (store.SafetyError, OSError, ValueError, KeyError) as e:
+            self._msg, self._msg_ok = f"NOT PUT BACK: {e}".upper(), False
+            self.refresh()
+            return
+        self._r = None
+        self._seen.pop(out["slot"], None)
+        self.refresh()
+        self._msg, self._msg_ok = f"PUT BACK: {out['title']} · {RS.game_label(out['slot'])}".upper(), True
+        self.changed.emit()
+        self.saved.emit()
+
+    def _save(self, over=False):
+        self._saving = False
+        try:
+            out = (RS.save_over if over else RS.save_new)(self._r, self.b.folder, self._home(), self._name.strip(), self._edits, self._ops, cells=dict(self._cells))
         except (store.SafetyError, OSError, ValueError, KeyError) as e:
             self._msg, self._msg_ok = f"NOT SAVED: {e}".upper(), False
             self.refresh()
             return
         self._edits, self._ops, self._cells, self._r, self._key = {}, [], {}, None, out["slot"]
+        self._seen.pop(out["slot"], None)
         self.refresh()                                        # opens what was just saved: keep editing on top of it
         n = out["players"]
         self._msg, self._msg_ok = (f"SAVED: {out['title']} · {n} PLAYER{'S' if n != 1 else ''} · IN THE GAME IT IS "

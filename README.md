@@ -105,7 +105,7 @@ Start from the default roster of your own copy of the game or from a custom rost
     a whole row and empty its ID.
   - A player who joins an NHL or AHL club without a contract gets one year at $850,000, unless you fill in another.
   - Keep the ID column. Age, League and the columns marked "(calc)" are for reading.
-- **Save:** check the list of your edits, take single ones out, and save them as a new custom roster.
+- **Save:** check the list of your edits, take single ones out, and save them as a new custom roster or over the one you opened.
 
 <!-- pictures -->
 ![Players: the default roster with a changed player, ratings, potential and next season](docs/roster-players.jpg)
@@ -117,8 +117,9 @@ Start from the default roster of your own copy of the game or from a custom rost
 
 <!-- /pictures -->
 
-- It always saves a **new** custom roster (the game has room for 11) and never changes one that is there. The game shows only
-  the number, such as "Custom Roster 2"; the app tells you which one is yours.
+- **SAVE NEW ROSTER** makes a new custom roster (the game has room for 11) and leaves the others alone. **SAVE OVER** replaces the one
+  you opened: the app asks first and makes a full backup, and **PUT BACK THE ROSTER FROM BEFORE** brings the old one back.
+- The game shows only the number, such as "Custom Roster 2"; the app tells you which one is yours.
 - To use it, load it in the game. A new franchise can then start with it (choose Custom).
 - A roster made this way on Linux, with changed ratings, moves and new players, has been loaded in the game, played with, and
   used to start a new franchise.
@@ -146,7 +147,7 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 - **Share:** **EXPORT** saves a preset as one small `.nhl27preset` file with names and numbers, nothing of the game. **IMPORT PRESET**
   shows what a file changes before you add it, and adds it switched off.
 - **Jerseys:** every jersey in the game by league and team, also the ones that are in no menu. **UNLOCK** puts those into a team's jersey menu,
-  one by one or all of a team at once, and **SAVE NEW ROSTER** saves that as a new custom roster. In the game choose
+  one by one or all of a team at once, and **SAVE NEW ROSTER** saves that as a new custom roster (**SAVE OVER** replaces the one it came from, after a backup). In the game choose
   **Customize > Active Roster** and that roster: the jerseys can then be picked in Play Now and in new and existing franchises.
   - Your other rosters and your franchises are not changed. To undo it, take the jerseys out on the same page, or choose another roster.
   - The game calls an unlocked jersey **ALTERNATE**. Helmet and gloves keep the team's own colours.
@@ -249,9 +250,9 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 
 ## Your saves
 
-- Nothing is written until you press **APPLY** (for a roster **SAVE NEW ROSTER**, for your pro **SAVE** on the Edit page).
+- Nothing is written until you press **APPLY** (for a roster **SAVE NEW ROSTER** or **SAVE OVER**, for your pro **SAVE** on the Edit page).
 - Before every change the app makes a full backup, builds the new save next to it, checks it, and only then swaps the two.
-  **SAVES & BACKUPS** puts any franchise backup back.
+  **SAVES & BACKUPS** puts any franchise backup back; for a roster the button is on its **SAVE** page.
 - **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster or a pro is saved
   only while it is closed.
 - The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu, or **INSTALL FFMPEG** in the Music mode (then winget

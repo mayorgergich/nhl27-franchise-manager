@@ -1,12 +1,12 @@
 import QtQuick
 import Nhl27
-// UNLOCK: the picked hidden jersey into a team's jersey menu, what is unlocked so far, and SAVE as a new custom roster
+// UNLOCK: the picked hidden jersey into a team's jersey menu, what is unlocked so far, and SAVE as a new custom roster or over the chosen one
 Card {
     id: ju
     readonly property var i: Unlock.info || ({})
     readonly property bool sorting: i.view === "order"
     title: "ROSTER"; tabs: i.tabs || []; onPicked: function(k) { Unlock.setView(k) }
-    tip: "UNLOCK puts hidden jerseys into a team's jersey menu, in Play Now and in franchises.\nSaved as a new roster; your other rosters and your franchises stay as they are.\nThe game calls an added jersey ALTERNATE; helmet and gloves keep the team's colours.\nMENU ORDER: the first jersey is the home jersey, the second the away jersey.\nOffline only."
+    tip: "UNLOCK puts hidden jerseys into a team's jersey menu, in Play Now and in franchises.\nSAVE NEW ROSTER leaves every other roster as it is; SAVE OVER replaces this one after a backup. Your franchises stay as they are.\nThe game calls an added jersey ALTERNATE; helmet and gloves keep the team's colours.\nMENU ORDER: the first jersey is the home jersey, the second the away jersey.\nOffline only."
     note: i.ready ? i.count + " UNLOCKED  ·  ROOM FOR " + i.room : ""
     Drop { id: ro; x: 14; y: 8; width: parent.width - 28; label: "ROSTER"; value: ju.i.roster || ""; options: ju.i.rosters || []; onPicked: function(v) { Unlock.setRoster(v) } }
     Drop { x: 14; y: 54; width: parent.width - 28 - 124; visible: !!ju.i.can && !ju.sorting; label: "TEAM"; value: ju.i.team || "CHOOSE"; options: ju.i.teams || []; onPicked: function(v) { Unlock.setTeam(v) } }
@@ -61,7 +61,8 @@ Card {
     }
     Txt { id: st; objectName: "unlockStep"; visible: text !== ""; x: 16; y: ju.bodyHeight - 80; width: parent.width - 30; elide: Text.ElideRight; text: ju.i.step || ""; font.pixelSize: 16; color: "#3DDC5A" }
     Chip { id: sv; objectName: "unlockSave"; x: 14; y: ju.bodyHeight - 54; height: 42; text: "SAVE NEW ROSTER  ⟶"; primary: !!ju.i.canSave; enabled_: !!ju.i.canSave; onClicked: Unlock.save() }
-    Txt { x: sv.x + sv.width + 14; width: parent.width - x - 12; y: sv.y; height: 42; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 15; font.weight: Font.DemiBold
+    Chip { id: so; objectName: "unlockOver"; visible: !!ju.i.over; x: sv.x + sv.width + 10; y: sv.y; height: 42; text: "SAVE OVER"; enabled_: !!ju.i.canOver; onClicked: win.askOver(ju.i, function() { Unlock.saveOver() }) }
+    Txt { id: sm; x: (so.visible ? so.x + so.width : sv.x + sv.width) + 12; width: parent.width - x - 12; y: sv.y; height: 42; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 15; font.weight: Font.DemiBold
           readonly property bool warn: !ju.i.msg && ju.i.pending > 0
           text: ju.i.msg || (!warn ? "" : ju.i.locked ? "QUIT THE GAME TO SAVE" : ju.i.target ? ju.i.target : "ALL 11 CUSTOM ROSTERS ARE USED")
           color: ju.i.msg ? (ju.i.ok ? "#3DDC5A" : "#FF8A8A") : ju.i.locked || !ju.i.target ? "#FFB547" : "#8D95A6" }

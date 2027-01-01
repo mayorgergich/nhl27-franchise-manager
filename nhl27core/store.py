@@ -2,7 +2,7 @@
 And every write into the game's save folder: verified backup -> staged slot read back and verified -> journal ->
 two renames -> verified again. Rules that never bend:
   - no write while the emulator that owns the save folder runs (emulator.lock_state);
-  - never write BeAGM12-14 (the game's backup pool); only BeAGM0-11 are created or updated;
+  - never write BeAGM12-14 (the game's backup pool); only BeAGM0-11 are created or updated, and custom rosters (nhl27core.rosters);
   - never overwrite or delete a backup or snapshot; every write is read back and verified.
 Slot names are reused by the game, so every copy's manifest names the franchise it holds ("franchise": id, team, GM,
 in-game date) and franchises/<slot>.json keeps which franchise the slot holds now (identity.decide).
@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -30,6 +31,7 @@ from .franchise import (ACC_KEY, CEILING, PLAYER_CHUNK, TARGET_KEY, TIER_KEY, Fr
 APP_VERSION = "0.15.0"
 STAGING_NAME = "_FranchiseManager"
 FINAL_STATES = {"done", "aborted", "rolled-back"}
+CUSTOM_ROSTER = r"RosterCustom(\d|10)"
 _LINEAGE_LOCK = threading.RLock()
 
 
@@ -495,9 +497,10 @@ class SaveFolder:
 
     def guard(self, target: str | None = None):
         st = self.lock()
-        if st.blocked and not self.menu_open(st):
+        roster = target is not None and re.fullmatch(CUSTOM_ROSTER, target) is not None
+        if st.blocked and (roster or not self.menu_open(st)):          # a roster: only with the game closed, never at its main menu
             raise SafetyError(f"not writing: {st.text}. Quit the game first.")
-        if target is not None:
+        if target is not None and not roster:
             if is_backup_pool(target):
                 raise SafetyError(f"{target} is the game's own backup pool; the manager never writes it")
             if not is_writable_slot(target):
@@ -583,6 +586,22 @@ class SaveFolder:
             self._journal(stage, state="rolled-back", note="hash after swap differed")
             raise SafetyError(f"{slot}: verification after the swap failed; the previous save was put back")
         self._journal(stage, state="done")
+
+    def swap_roster(self, stage: Path, slot: str, new_dir: Path, orig_hash: str, op: dict) -> None:
+        """Put the prepared custom roster `new_dir` (in `stage`) in the place of `slot`, which still has to hold `orig_hash`."""
+        if not re.fullmatch(CUSTOM_ROSTER, slot):
+            raise SafetyError(f"{slot} is not a custom roster")
+        self._swap(stage, slot, new_dir, orig_hash, slot_hash(new_dir), op)
+
+    def drop_stage(self, stage: Path) -> None:
+        """Remove a working folder, unless a swap in it stopped half-way: then it is what recover() needs."""
+        j = stage / "journal.json"
+        try:
+            over = not j.exists() or json.loads(j.read_text(encoding="utf-8")).get("state") in FINAL_STATES | {"prepared"}      # prepared: not begun
+        except (OSError, ValueError):
+            over = False
+        if over:
+            shutil.rmtree(stage, ignore_errors=True)
 
     # operations ----------------------------------------------------
     def update_in_place(self, slot: str, changes: dict, change_list: list, base_hash: str,
