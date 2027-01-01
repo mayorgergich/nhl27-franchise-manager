@@ -447,18 +447,18 @@ class TeamBoard(QObject):
     def _make_jerseys(self):
         """The jerseys of the club or its farm club: in the game's menu, in no menu, or both."""
         if self._t is None:
-            return {"rows": [], "clubs": [], "tabs": []}
+            return {"rows": [], "clubs": [], "tabs": [], "club": ""}
         a = self._aff()
         teams = [("NHL", self._t)] + ([("AHL", self._save.teams[a])] if a is not None else [])
         lists = {k: JE.club(t.full_name) for k, t in teams}
         on = self._jclub if lists.get(self._jclub) else "NHL"
         every = lists[on]
         groups = {"all": every, "menu": [j for j in every if not j["hidden"]], "hidden": [j for j in every if j["hidden"]]}
-        rows = [{**j, "pic": MD.jersey_url(j["key"])} for j in groups[self._jshow]]
+        rows = [{**j, "id": j["key"], "pic": MD.jersey_url(j["key"])} for j in groups[self._jshow]]
         return {"clubs": [{"key": k, "label": t.full_name.upper(), "on": k == on} for k, t in teams if lists[k]],
                 "tabs": [{"key": k, "label": f"{n}  ·  {len(groups[k])}", "on": k == self._jshow}
                          for k, n in (("all", "ALL"), ("menu", "IN THE GAME'S MENU"), ("hidden", "HIDDEN"))],
-                "rows": rows}
+                "rows": rows, "club": dict(teams)[on].full_name}
 
     jerseys = Property("QVariantMap", lambda self: self._keep("jerseys", self._make_jerseys) or {}, notify=jerseysChanged)
 

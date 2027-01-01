@@ -19,6 +19,7 @@ CUTS = {"nineties": 0, "rbk": 1, "adidas": 2}
 VARIANTS = {w: i for i, w in enumerate(
     "home away two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
     "nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive".split())}
+PARTS = ("custom", "shared")                                        # pieces for teams the player creates, no jerseys of a club
 PART = re.compile(r"_player_(team|vanity)_brt$")
 NAMED = re.compile(r"vintage_(\d+_\d+_\d+)$")
 # the fields of stockteamjerseys by their names in the game's field list
@@ -42,17 +43,18 @@ def folder_names(ebx: bytes) -> dict[int, str]:
     return out
 
 
-def folders(files) -> dict[str, set]:
-    """{club folder: {(cut, variant)}} of every jersey in the archives: a folder counts when it holds the jersey itself."""
+def folders(files) -> dict[str, dict]:
+    """{league folder: {club folder: {(cut, variant)}}} of every jersey in the archives: a folder counts when it holds the jersey itself."""
     out = {}
-    for name in files.names_of("contentsb", FOLDER):
-        p = name[len(FOLDER):].split("/")
-        if len(p) != 5:
-            continue
-        _league, club, cut, variant, part = p
-        jersey = f"jersey_{cut}_{club}_{variant}"
-        if cut in CUTS and PART.sub("", part) in (jersey, jersey + "_base"):
-            out.setdefault(club, set()).add((cut, variant))
+    for archive in ("contentsb", "vanitysb"):                       # the second one has the mascots and special teams
+        for name in files.names_of(archive, FOLDER):
+            p = name[len(FOLDER):].split("/")
+            if len(p) != 5 or p[0] in PARTS:
+                continue
+            league, club, cut, variant, part = p
+            jersey = f"jersey_{cut}_{club}_{variant}"
+            if cut in CUTS and PART.sub("", part) in (jersey, jersey + "_base"):
+                out.setdefault(league, {}).setdefault(club, set()).add((cut, variant))
     return out
 
 
@@ -73,26 +75,49 @@ def menus(files, meta, tdb) -> dict[int, list]:
 
 
 def catalog(files, meta, loc, tdb, norm) -> dict:
-    """{"clubs": {name: {"menu": [[address, type]], "hidden": [address]}}, "names": {address: the game's name}}"""
+    """{"clubs": {name: {"menu": [[address, type]], "hidden": [address]}}, the clubs by name, as their menu lists them;
+    "leagues": {folder: {club folder: {"name": "" when the game has no such club, "jerseys": [[address, type, cut, variant]]}}},
+    every jersey once; "names": {address: the game's name}}. Type None = in no menu, address "" = no menu can point to it."""
     art, found, menu = folder_names(files.ebx("globalsfull", "/team_name_mapping")), folders(files), menus(files, meta, tdb)
     if not found or not menu:
         raise GameFilesError("the jerseys were not found in this game folder")
-    offered = {key for rows in menu.values() for key, _kind in rows}
-    same = {}                                                       # a club folder can have several numbers
+    numbers = {}                                                    # a club folder can have several numbers
     for number, folder in art.items():
-        same.setdefault(folder, []).append(number)
-    teams, clubs = tdb.table("ttOk"), {}
-    for i in range(teams.cur_records):
-        name, number = norm(teams.text(i, "nHXc")), teams.get(i, "rnOl")
-        team = teams.get(i, "qEfv")
-        hidden = []
-        for cut, variant in found.get(art.get(number), ()):
-            n = VARIANTS.get(variant)
-            if not any(f"{CUTS[cut]}_{a}_{n}" in offered for a in same[art[number]]):
-                hidden.append((-CUTS[cut], n if n is not None else 999, variant, f"{CUTS[cut]}_{number}_{variant if n is None else n}"))
-        rows = menu.get(team, [])
-        if name and (rows or hidden):
-            clubs.setdefault(name, {"menu": [list(r) for r in rows], "hidden": [h[3] for h in sorted(hidden)]})
-    shown = offered | {k for c in clubs.values() for k in c["hidden"]}
+        numbers.setdefault(folder, []).append(number)
+    table, teams = tdb.table("ttOk"), []                            # (row, name, picture number)
+    for i in range(table.cur_records):
+        teams.append((table.get(i, "qEfv"), table.text(i, "nHXc").strip(), table.get(i, "rnOl")))
+    teams.sort()
+    offered = {}                                                    # address -> (place in the menu, type), the first team's
+    for row, _name, _number in teams:
+        for at, (key, kind) in enumerate(menu.get(row, ())):
+            offered.setdefault(key, (at, kind))
+    for rows in menu.values():                                      # lines of teams that are not in the team table
+        for at, (key, kind) in enumerate(rows):
+            offered.setdefault(key, (at, kind))
+
+    leagues, hidden = {}, {}
+    for league, in_league in sorted(found.items()):
+        for folder, jerseys in sorted(in_league.items()):
+            own, shown, rest = numbers.get(folder, []), [], []
+            for cut, variant in jerseys:
+                n = VARIANTS.get(variant)
+                keys = [f"{CUTS[cut]}_{a}_{n}" for a in own] if n is not None else []
+                key = next((k for k in keys if k in offered), None)
+                if key:
+                    shown.append((*offered[key], key, cut, variant))
+                else:
+                    rest.append((-CUTS[cut], n if n is not None else 999, variant, keys[0] if keys else "", cut))
+            rest.sort()
+            name = next((name for _row, name, number in teams if number in own and name), "")
+            leagues.setdefault(league, {})[folder] = {"name": name, "jerseys": [[key, kind, cut, v] for _at, kind, key, cut, v in sorted(shown)]
+                                                      + [[key, None, cut, v] for _cut, _n, v, key, cut in rest]}
+            hidden.setdefault(folder, []).extend(key or f"{CUTS[cut]}_{own[0] if own else ''}_{v}" for _cut, _n, v, key, cut in rest)
+    clubs = {}
+    for row, name, number in teams:
+        rows, rest = menu.get(row, []), hidden.get(art.get(number), [])
+        if name and (rows or rest):
+            clubs.setdefault(norm(name), {"menu": [list(r) for r in rows], "hidden": rest})
+    shown = set(offered) | {k for keys in hidden.values() for k in keys}
     names = {m[1]: text for k, text in loc.items() if (m := NAMED.match(k.lower())) and m[1] in shown}
-    return {"clubs": clubs, "names": names}
+    return {"clubs": clubs, "leagues": leagues, "names": names}

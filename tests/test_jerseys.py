@@ -43,6 +43,8 @@ class Game:
         for club, cut, variant in (("owls", "adidas", "home"), ("owls", "adidas", "five"), ("owls", "rbk", "special"), ("foxes", "rbk", "away")):
             for part in ("jersey_{}_{}_{}_player_team_brt", "pant_{}_{}_{}_player_team_brt"):
                 yield f"{start}cup/{club}/{cut}/{variant}/" + part.format(cut, club, variant)
+        yield f"{start}cup/larks/adidas/home/jersey_adidas_larks_home_player_team_brt"   # a club without a number
+        yield f"{start}shared/owls/adidas/home/jersey_adidas_owls_home_player_team_brt"  # pieces, no club's jersey
         yield f"{start}cup/owls/adidas/six/pant_adidas_owls_six_player_team_brt"         # no jersey in it
 
 
@@ -66,6 +68,10 @@ class JerseyTests(unittest.TestCase):
         got = self.catalog()
         self.assertEqual(got["clubs"]["alba owls"], {"menu": [["2_0_0", 0], ["2_0_1", 6]], "hidden": ["2_0_5", "1_0_special"]})
         self.assertEqual(got["clubs"]["bree foxes"], {"menu": [["1_3_1", 1]], "hidden": []})     # offered under the club's other number
+        self.assertEqual(got["leagues"], {"cup": {
+            "foxes": {"name": "Bree Foxes", "jerseys": [["1_3_1", 1, "rbk", "away"]]},
+            "larks": {"name": "", "jerseys": [["", None, "adidas", "home"]]},
+            "owls": {"name": "Alba Owls", "jerseys": [["2_0_0", 0, "adidas", "home"], ["2_0_5", None, "adidas", "five"], ["", None, "rbk", "special"]]}}})
         self.assertEqual(got["names"], {"2_0_1": "1999-00 Away", "2_0_5": "Winter Game"})
 
     def test_unknown_layouts(self):
@@ -80,6 +86,17 @@ class JerseyTests(unittest.TestCase):
                              [("HOME", "NEWEST CUT", False), ("1999-00 AWAY", "NEWEST CUT", False), ("WINTER GAME", "NEWEST CUT", True),
                               ("SPECIAL", "REEBOK CUT", True)])
             self.assertEqual(jerseys.club("Unknown"), [])
+
+    def test_every_league(self):
+        jerseys.every.cache_clear()
+        self.addCleanup(jerseys.every.cache_clear)
+        with mock.patch.object(jerseys, "_data", self.catalog):
+            cup, = jerseys.every()
+        self.assertEqual((cup["name"], [c["name"] for c in cup["clubs"]]), ("CUP", ["ALBA OWLS", "BREE FOXES", "LARKS"]))
+        every = [j for c in cup["clubs"] for j in c["jerseys"]]
+        self.assertEqual(len({j["id"] for j in every}), 5)
+        self.assertEqual([j["id"] for j in every if j["hidden"]], ["cup/owls/adidas/five", "cup/owls/rbk/special", "cup/larks/adidas/home"])
+        self.assertEqual([jerseys._plain(f) for f in ("special_polarbear", "spengler_2", "wc_usa", "hc_kosice")], ["POLAR BEAR", "TEAM 2", "USA", "HC KOSICE"])
 
     def test_picture_numbers(self):
         for kind, rest, want in (("jersey", "2_27_0_5_ui_textures_common_brt", "2_27_5"), ("jersey", "2_27_1_5_ui_textures_common_brt", ""),
@@ -98,6 +115,9 @@ class GameTests(unittest.TestCase):
         self.assertIn("2_27_5", toronto["hidden"])
         self.assertNotIn("2_27_5", [k for k, _ in toronto["menu"]])
         self.assertEqual(toronto["menu"][0], ["2_27_10", 0])
+        every = [(lg, *j) for lg, clubs in got["leagues"].items() for c in clubs.values() for j in c["jerseys"]]
+        self.assertEqual((len(every), sum(kind is None for _lg, _key, kind, _cut, _v in every)), (1972, 531))       # as in the jersey study
+        self.assertEqual(sum(lg == "nhl" and kind is None for lg, _key, kind, _cut, _v in every), 39)
         cat = pictures.catalog(g.files)
         for kind, size in (("jersey", (320, 380)), ("jerseyxl", (512, 512))):
             w, h, px = pictures.read(GAME, cat, kind, "2_27_5")

@@ -353,6 +353,10 @@ class ShotRunner(QObject):
             (".zl1", lambda: click("JERSEYS", ymin=316, ymax=370)), (".zl2", lambda: want("team tab JERSEYS", tb.info["tab"], "jerseys")),
             (".zl3", lambda: click("AWAY", ymin=560)), ("clicks-team-jersey", lambda: want("a jersey", tb.jersey.get("name"), "AWAY")),
             (".zl4", lambda: click(f"HIDDEN  ·  {sum(j['hidden'] for j in tb.jerseys['rows'])}", ymin=470, ymax=520)),
+            (".zl6", lambda: click("ALL TEAMS  ›", ymin=440)),
+            ("clicks-all-jerseys", lambda: want("the same jersey among all teams", (w.property("mode"), w.property("page"), self.jerseys.info["title"], self.jerseys.jersey["key"]),
+                                                ("mods", "jerseys", tb.jerseys["club"].upper(), tb.jersey["key"]))),
+            (".zl7", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".zl8", lambda: want("Esc: back at the team", (w.property("mode"), w.property("page"), tb.info["tab"]), ("franchise", "team", "jerseys"))),
             (".zl5", lambda: want("only the hidden jerseys", all(j["hidden"] for j in tb.jerseys["rows"]), True)),
             (".zm", lambda: click("STAFF  ›", ymin=316, ymax=370)), (".zn", lambda: want("STAFF from the team page", page(), "staff")),
             (".zo", lambda: (self.league.setTab("standings"), nav("league"))), (".zp", lambda: None),
@@ -401,6 +405,82 @@ class ShotRunner(QObject):
 
     def k(self):
         return self.win.width() / 1920
+
+    def _jersey_steps(self, nav):
+        """The JERSEYS page with a real mouse and keyboard, with no franchise open: the lists, the filter, the search, long and empty ones."""
+        from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtTest import QTest
+        w, je = self.win, self.jerseys
+
+        def items():
+            todo = [w.contentItem()]
+            while todo:
+                x = todo.pop()
+                if x.isVisible():
+                    yield x
+                    todo += x.childItems()
+
+        def click(text, xmin=0, xmax=1920, name=False):
+            k = w.property("k")
+            for it in items():
+                if (it.objectName() if name else it.property("text")) != text:
+                    continue
+                at = it.mapToScene(QPointF(it.width() / 2, it.height() / 2))
+                if xmin * k <= at.x() <= xmax * k and 64 * k < at.y() < w.height() or (text == "JERSEYS" and not xmin and at.y() < 64 * k):
+                    # through the event queue, as a real mouse: QTest.mouseClick keeps Python locked meanwhile, and the first
+                    # picture's thread needs Python too (the page would never open)
+                    for what, down in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton), (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
+                        QCoreApplication.postEvent(w, QMouseEvent(what, at, at, at, Qt.MouseButton.LeftButton, down, Qt.KeyboardModifier.NoModifier))
+                    return
+            print(f"JERSEYS FAIL nothing to click: {text}", flush=True)
+
+        def keys(text):
+            for c in text:
+                QTest.keyClick(w, c)
+
+        def want(what, got, expected):
+            print(f"JERSEYS {'ok  ' if got == expected else 'FAIL'} {what}" + ("" if got == expected else f": {got!r}, expected {expected!r}"), flush=True)
+
+        def line(name):
+            return next(t for t in je.tree if t["name"] == name)
+
+        def scroll(part):
+            g = next(it for it in items() if it.objectName() == "jerseyGrid")
+            g.setProperty("contentY", part * (g.property("contentHeight") - g.height()))
+        left = {"xmax": 440}
+        return [
+            (".ja", lambda: click("JERSEYS")),
+            ("jerseys-nhl", lambda: want("the page without a franchise", (w.property("page"), self.b.header["ready"], je.info["title"]), ("jerseys", False, "NHL"))),
+            (".jb", lambda: want("the line's numbers are the lists'", [t for t in je.tree if t["kind"] == "all"][0]["count"], sum(t["count"] for t in je.tree if t["kind"] == "league"))),
+            (".jc", lambda: click("TORONTO MAPLE LEAFS", **left)),
+            ("jerseys-toronto", lambda: want("one team", (je.info["title"], len(je.rows), {j["club"] for j in je.rows}), ("TORONTO MAPLE LEAFS", line("TORONTO MAPLE LEAFS")["count"], {"TORONTO MAPLE LEAFS"}))),
+            (".jd", lambda: click("AWAY", xmin=450, xmax=1430)), (".je", lambda: want("a picked jersey", je.jersey["name"], "AWAY")),
+            (".jf", lambda: click(je.info["tabs"][2]["label"])),
+            ("jerseys-toronto-hidden", lambda: want("only hidden ones", (all(j["hidden"] for j in je.rows), len(je.rows)), (True, line("TORONTO MAPLE LEAFS")["hidden"]))),
+            (".jg", lambda: click("ALL LEAGUES", **left)),
+            ("jerseys-all-hidden", lambda: want("every hidden one", len(je.rows), line("ALL LEAGUES")["hidden"])),
+            (".jh", lambda: click(je.info["tabs"][0]["label"])), ("jerseys-all", lambda: want("every jersey", len(je.rows), line("ALL LEAGUES")["count"])),
+            ("jerseys-all-middle", lambda: scroll(0.5)), ("jerseys-all-end", lambda: scroll(1)),
+            (".ji", lambda: click("NHL", **left)), (".jj", lambda: want("a league opens", (je.info["title"], any(t["kind"] == "team" for t in je.tree)), ("NHL", True))),
+            (".jk", lambda: click("NHL", **left)), ("jerseys-closed", lambda: want("and closes", any(t["kind"] == "team" for t in je.tree), False)),
+            (".jl", lambda: click("MASCOTS & SPECIALS", **left)), ("jerseys-mascots", lambda: want("mascots", {j["league"] for j in je.rows}, {"MASCOTS & SPECIALS"})),
+            (".jm", lambda: je.choose("champions")), ("jerseys-champions", lambda: None),
+            (".jn", lambda: je.choose("ahl")), ("jerseys-ahl", lambda: None),
+            (".jo", lambda: (keys("/"), keys("malmo"))),
+            ("jerseys-search", lambda: want("a search without accents, in every league", (je.info["query"], len(je.rows) > 0, all("MALM" in j["club"] for j in je.rows), len({j["league"] for j in je.rows}) > 1), ("malmo", True, True, True))),
+            (".jp", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".jq", lambda: want("Esc clears the search", (je.info["query"], w.property("page")), ("", "jerseys"))),
+            (".jr", lambda: keys("toronto away")), ("jerseys-search-two", lambda: want("team and jersey", len(je.rows) > 0 and all("TORONTO" in j["club"] and "AWAY" in j["name"] for j in je.rows), True)),
+            (".js", lambda: click("×", **left)), (".jt", lambda: keys("zzz")), ("jerseys-none", lambda: want("nothing found", (len(je.rows), je.jersey), (0, {}))),
+            (".ju", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
+            (".jv", lambda: je.choose(max((c["key"] for lg in self._every_league() for c in lg["clubs"]), key=lambda k: len(next(c["name"] for lg in self._every_league() for c in lg["clubs"] if c["key"] == k))))),
+            ("jerseys-longest", lambda: None),
+        ]
+
+    @staticmethod
+    def _every_league():
+        from nhl27core import jerseys
+        return jerseys.every()
 
     def _preset_steps(self, nav):
         """The MODS mode with a real mouse: into it from the mode menu, every switch, a conflict, a preset that does not fit."""
@@ -901,7 +981,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -925,6 +1005,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
+            (lambda: self._jersey_steps(nav)) if script == "jerseys" else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -1777,7 +1858,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters") or \
-            (self.script == "presets" and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return

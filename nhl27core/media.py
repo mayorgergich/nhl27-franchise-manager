@@ -29,6 +29,11 @@ def norm(s) -> str:
     return unicodedata.normalize("NFC", (s or "").strip().lower())
 
 
+def plain(s) -> str:
+    """For sorting and searching: lower case, without accents."""
+    return "".join(c for c in unicodedata.normalize("NFD", norm(s)) if not unicodedata.combining(c))
+
+
 def open_game(folder) -> None:
     """The game folder the pictures come from; None = only the ones that are in the cache already."""
     _STATE.clear()
