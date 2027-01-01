@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import game_patch, game_songs, music_manager, player
 from events import ARENA, GO_ON, GROUPS, LABELS, TRIGGERS, label, team_name
-from sources import AUDIO, FRAME, RATE, Deck, find_tracks
+from sources import AUDIO, FRAME, RATE, Deck, GameDeck, find_tracks, title_and_artist
 from speakers import Speakers
 
 OWN = ("player", "song", "list")                # sources with settings of their own
@@ -74,22 +74,24 @@ class Listen:
 
     def __init__(self):
         self.key, self.stopped, self.lock = "", threading.Event(), threading.Lock()
+        self.song, self.at = {}, 0.0            # what is heard, and how many seconds of it
 
-    def play(self, key, process):
+    def play(self, key, process, song):
         self.stop()
         with self.lock:
-            self.key, self.stopped = key, threading.Event()
+            self.key, self.stopped, self.song, self.at = key, threading.Event(), song, 0.0
         threading.Thread(target=self.run, args=(process, self.stopped), daemon=True).start()
 
     def run(self, process, stopped):
-        sink = None
+        sink, sent = None, 0
         try:
             sink = Speakers().start()
             while not stopped.is_set() and (data := process.stdout.read(RATE // 10 * FRAME)):
                 while sink.bytesFree() < len(data) and not stopped.wait(.02):
                     pass
                 if not stopped.is_set():
-                    sink.write(data)
+                    sink.write(data); sent += len(data)
+                    self.at = max(0, sent - sink.bufferSize() + sink.bytesFree()) / FRAME / RATE
             while not stopped.wait(.05) and sink.bytesFree() < sink.bufferSize():
                 pass
         except (OSError, ValueError):           # no speakers
@@ -237,21 +239,73 @@ class Engine:
         c = self.events.get(key)
         kind = c.get("source", "game") if c else "same" if team else "game"
         c, songs, off = c or {}, *self.count(key)
-        out = dict(key=key, moment=moment, team=team, name=LABELS[moment], source=kind, path=c.get("path", ""), file=os.path.basename(c.get("path", "").rstrip("/\\")),
+        out = dict(key=key, moment=moment, team=team, name=team if moment == "player-goal" else LABELS[moment], source=kind, path=c.get("path", ""), file=os.path.basename(c.get("path", "").rstrip("/\\")),
                    start=float(c.get("start", 0)), shuffle=bool(c.get("shuffle")), fresh=not c.get("go_on", moment in GO_ON), share=float(c.get("share", 1)), volume=round(100 * float(c.get("volume", 1))),
                    songs=songs, off=off, thing="horn" if moment == "goal-horn" else "sound" if moment in ("organ", "x-factor", "hut") else "song", sources=list(FILES if moment in TRIGGERS else SOURCES),
-                   teams=sorted((k.split(":")[1] for k in self.events if k.startswith(key + ":")), key=team_name) if not team else [], problem=m.problems.get(key, ""), own_songs=0)
-        out["teams"] = [team_name(t) for t in out["teams"]]
+                   teams=sorted((k.split(":")[1] for k in self.events if k.startswith(key + ":")), key=team_name) if not team else [], problem=m.problems.get(key, ""), own_songs=0, own_off=0)
+        out["team_keys"], out["teams"] = out["teams"], [team_name(t) for t in out["teams"]]
         if kind == "list":
             found = m.found.get(out["path"]) or []
             lost = len(m.left_out.get(out["path"], []))
-            out["own_songs"] = len(found)
+            out["own_songs"], out["own_off"] = len(found), sum(t in self.off for t in found)
             if lost and not out["problem"]:
                 out["problem"] = f"{lost} song{'s' * (lost > 1)} of the playlist not found"
         return out
 
+    def lines(self, team=""):
+        groups = [dict(name=g, lines=[self.line(f"{e}:{team}" if team else e) for e in events if not team or e in ARENA]) for g, events in GROUPS.items()]
+        return [g for g in groups if g["lines"]]
+
+    def do_page(self, team=""):
+        """What the pages of the Manager show: do_view, the lines of one team, and those of single players."""
+        with self.lock:
+            out, own = self.do_view(), {}
+            for k in self.events:
+                moment, _, t = k.partition(":")
+                if t and moment != "player-goal":
+                    own[t] = own.get(t, 0) + 1
+            return dict(out, team=self.lines(team) if team else [], men=[self.line(k) for k in self.events if k.startswith("player-goal:")], own=own, all=sum(bool(self.m.keys[s["id"]]) for s in self.m.songs), off=sum(s["places"][0] in self.off for s in self.m.songs if self.m.keys[s["id"]]))
+
+    def do_teams(self):
+        """Every team of the game by league, and the names of its players. Long, so it is asked for only when "list" in do_page is new."""
+        m, leagues, own = self.m, {}, {}
+        for t in m.teams:
+            leagues.setdefault(t["league"], []).append(t["key"])
+        if not leagues:                         # a list without teams: the clubs with a goal song and an intro
+            for keys in m.keys.values():
+                for k in keys[:-1]:
+                    own.setdefault(k.split(":")[1], set()).add(k.split(":")[0])
+            leagues["NHL"] = sorted((t for t, e in own.items() if len(e) > 1), key=team_name)
+        return dict(leagues=[dict(name=n, teams=[[t, team_name(t)] for t in teams]) for n, teams in leagues.items() if teams], men=[x for x in m.men if not x[0].startswith("SDB_")])
+
+    def do_songs(self, key="", mine=False):
+        """The songs of a line: [place or path, title, artist, seconds, is on]. mine: of the folder or playlist that plays there. No key: all of the game."""
+        m = self.m
+        if key:
+            self.check(key)
+        if mine:
+            self.flush()
+            path, out = self.events.get(key, {}).get("path", ""), []
+            for t in find_tracks(m.at(path)) if path else []:
+                if info := m.library.info(t):
+                    out.append([t, *title_and_artist(info), info.get("seconds", 0), t not in self.off])
+            return dict(list=out)
+        out = []
+        for s in m.in_game(key) if key else [s for s in m.songs if m.keys[s["id"]]]:
+            title, _, artist = m.title(s).partition(" - ")
+            out.append([s["places"][0], title, artist, s.get("seconds", 0), s["places"][0] not in self.off])
+        return dict(list=out)
+
+    def do_switch(self, places, on):
+        """Single songs on or off, of the game or the player's own."""
+        self.free()
+        if not isinstance(places, list) or not all(isinstance(p, str) for p in places):
+            raise Refused("There is no such song")
+        with self.lock:
+            (self.off.difference_update if on else self.off.update)(places); self.change()
+
     def do_view(self, team=""):
-        """Everything one page shows."""
+        """What plays when, for all teams or for one."""
         m, playing = self.m, self.m.playing
         now = None
         if playing:
@@ -260,8 +314,7 @@ class Engine:
         p = m.player
         state = (p.state if p else None) or next((x for x in self.players if m.conf["player"] in ("auto", x["id"]) and x["status"] == "Playing"), None) or {}
         with self.lock:
-            groups = [dict(name=g, lines=[self.line(f"{e}:{team}" if team else e) for e in events if not team or e in ARENA]) for g, events in GROUPS.items()]
-            return dict(groups=[g for g in groups if g["lines"]], error=m.error, connected=bool(m.conn), playing=now, reading=m.reading, songs=len(m.songs), root=m.root,
+            return dict(groups=self.lines(team), list=id(m.songs), home_key=m.home or "", heard_song=dict(self.listen.song, at=round(self.listen.at, 1)) if self.listen.key else {}, error=m.error, connected=bool(m.conn), playing=now, reading=m.reading, songs=len(m.songs), root=m.root,
                         list_problem=m.list_problem, missing=list(m.missing), home=team_name(m.home) if m.home else "", players=[dict(id=x["id"], name=x["name"]) for x in self.players],
                         player=m.conf["player"], heard=state.get("title", ""), undo=self.before is not None, listening=self.listen.key, used=self.used(), took_over=self.old)
 
@@ -277,7 +330,10 @@ class Engine:
 
     def check(self, key):
         moment, colon, team = key.partition(":")
-        if moment not in LABELS or colon and (not team or moment not in (*ARENA, "player-goal")):
+        if moment == "player-goal":             # first and last name, as the game has them
+            if " " not in team.strip() or ":" in team:
+                raise Refused("First and last name")
+        elif moment not in LABELS or colon and (not team or moment not in ARENA):
             raise Refused("There is no such line")
         return moment
 
@@ -310,6 +366,8 @@ class Engine:
             if kind in OWN and (volume := max(.1, min(1.5, round(float(new.get("volume", 1)), 2)))) != 1:
                 out["volume"] = volume
             self.before = None
+            if kind == "same" and key.startswith("player-goal:"):
+                self.before = dict(self.events)         # a player is taken off the list: can be undone
             if kind == "same":
                 self.events.pop(key, None)
             else:
@@ -339,6 +397,24 @@ class Engine:
         self.free()
         self.m.apply(str(id))
 
+    def do_hear(self, place, title="", artist="", seconds=0):
+        """One song of a song list. The same once more: stop."""
+        again = self.listen.key == place
+        self.listen.stop()
+        if again:
+            return
+        mine = os.path.isabs(place)
+        self.hear(place, Deck(self.m.library, [place]) if mine else GameDeck(self.m.root, {place: s for s in self.m.songs if s["places"][0] == place}), place, title, artist, seconds)
+
+    def hear(self, key, deck, track, title, artist, seconds):
+        try:
+            got = deck.begin(track)
+        except OSError:
+            got = None
+        if not got:
+            raise Refused("FFmpeg is missing" if not music_manager.has_ffmpeg() else "This song cannot be played")
+        self.listen.play(key, got[0], dict(title=title, artist=artist, seconds=seconds))
+
     def do_listen(self, key=""):
         """The file of a line, or a song of its folder. Without a line, or the same once more: stop."""
         again = not key or self.listen.key == key
@@ -351,13 +427,8 @@ class Engine:
             raise Refused("No playable file")
         track = random.choice(tracks) if c.get("shuffle") else tracks[0]
         self.flush(); self.m.library.wait(5)    # just chosen: how loud is it?
-        try:
-            got = Deck(self.m.library, [track], start=c.get("start", 0)).begin(track)
-        except OSError:
-            got = None
-        if not got:
-            raise Refused("FFmpeg is missing" if not music_manager.has_ffmpeg() else "This song cannot be played")
-        self.listen.play(key, got[0])
+        info = self.m.library.info(track) or dict(name=os.path.basename(track))
+        self.hear(key, Deck(self.m.library, [track], start=c.get("start", 0)), track, *title_and_artist(info), max(0, info.get("seconds", 0) - c.get("start", 0)))
 
     def do_game(self, root, again=False):
         """The player's copy of the game. Its songs are listed when that was not done yet, or for another game."""

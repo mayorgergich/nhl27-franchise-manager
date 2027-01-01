@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -109,7 +110,7 @@ class Engine(unittest.TestCase):
         """A song list as the engine makes it from the game, with a few songs."""
         self.folder.mkdir(exist_ok=True)
         places = ["sound/sfx_fb/arena/goalhorn/nhl_audio_goalhorn_wave#1", "sound/music_fb/be/gameendwin/a", "sound/music_fb/be/gameendwin/b", "sound/music_fb/be/offplayorgan/c"]
-        (self.folder / "songs.json").write_text(json.dumps(dict(root=str(self.d), version=4, game="", players=[], teams=[dict(id=1, key="vancouver", name="Vancouver", league="NHL")],
+        (self.folder / "songs.json").write_text(json.dumps(dict(root=str(self.d), version=4, game="", players=[["Alex Example", "Vancouver"], ["SDB_CLASS 1", ""]], teams=[dict(id=1, key="vancouver", name="Vancouver", league="NHL")],
             songs=[dict(id=i, places=[p], title="", artist="", keys=[["%016x" % (i + 1), 1, 0]], blocks=3) for i, p in enumerate(places)])))
 
     def line(self, key):
@@ -169,6 +170,39 @@ class Engine(unittest.TestCase):
         until(lambda: self.saved() == {"win": {"source": "silent"}})
         self.assertEqual({p: p.read_bytes() for p in old.rglob("*") if p.is_file()}, before)       # the old ones are as they were
 
+    def test_teams_players_and_single_songs(self):
+        self.songs()
+        ask, me = self.link.ask, "player-goal:Alex Example"
+        self.assertEqual(ask("teams"), dict(ok=True, leagues=[dict(name="NHL", teams=[["vancouver", "Vancouver"]])], men=[["Alex Example", "Vancouver"]]))
+        ask("set", key=me, source="song", path=str(self.d / "horn.wav"), start=3)
+        ask("set", key="win:vancouver", source="silent")
+        p = ask("page", team="vancouver")
+        self.assertEqual(([(m["name"], m["source"], m["start"]) for m in p["men"]], p["own"], sum(len(g["lines"]) for g in p["team"]), len(p["groups"])), ([("Alex Example", "song", 3)], {"vancouver": 1}, 14, 5))
+        for bad in ("player-goal", "player-goal:Alex", "player-goal:Alex: Example"):
+            with self.assertRaises(ML.Problem):
+                ask("set", key=bad, source="silent")
+        with self.assertRaises(ML.Problem):
+            ask("set", key=me, source="player")
+        ask("set", key=me, source="same")                                                          # off the list, and back
+        self.assertEqual(ask("page")["men"], [])
+        ask("undo")
+        self.assertEqual(ask("page")["men"][0]["file"], "horn.wav")
+        rows = ask("songs", key="win")["list"]
+        self.assertEqual([(r[1], r[4]) for r in rows], [("Win 1", True), ("Win 2", True)])
+        ask("switch", places=[rows[0][0]], on=False)
+        self.assertEqual(([r[4] for r in ask("songs", key="win:vancouver")["list"]], self.line("win")["off"], ask("page")["off"], len(ask("songs")["list"])), ([False, True], 1, 1, 4))
+        until(lambda: json.loads((self.folder / "config.json").read_text(encoding="utf-8")).get("off") == [rows[0][0]])
+        (self.d / "mine").mkdir()
+        shutil.copy(self.d / "horn.wav", self.d / "mine/one.wav")
+        shutil.copy(self.d / "horn.wav", self.d / "mine/two.wav")
+        ask("set", key="loss", source="list", path=str(self.d / "mine"))
+        mine = ask("songs", key="loss", mine=True)["list"]
+        self.assertEqual([r[1] for r in mine], ["one", "two"])
+        ask("switch", places=[mine[1][0]], on=False)
+        until(lambda: (self.line("loss")["own_songs"], self.line("loss")["own_off"]) == (2, 1))
+        ask("switch", places=[mine[1][0], rows[0][0]], on=True)
+        self.assertEqual(ask("page")["off"], 0)
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "no FFmpeg")
     def test_a_change_reaches_the_game_that_runs(self):
         self.songs()
@@ -224,6 +258,57 @@ class Engine(unittest.TestCase):
         p = Path(self.link.ask("patch", root=GAME)["path"])
         self.assertEqual(p.name, "nhl27-music.json")
         self.assertTrue(json.loads(p.read_text())["mods"][0]["memory"])
+
+
+class Listening(unittest.TestCase):
+    """The engine inside the test: songs are heard with speakers that make no sound."""
+
+    @unittest.skipUnless(GAME and shutil.which("ffmpeg"), "no game or FFmpeg")
+    def test_a_song_of_the_game_and_a_file(self):
+        sys.path.insert(0, str(ROOT / "music"))
+        import engine
+        heard = []
+
+        class Silent:
+            def start(self):
+                self.end = time.monotonic()
+                return self
+
+            def bufferSize(self):
+                return 96000
+
+            def bytesFree(self):
+                return max(0, 96000 - int(max(0, self.end - time.monotonic()) * 192000)) // 4 * 4
+
+            def write(self, data):
+                heard.append(data)
+                self.end = max(self.end, time.monotonic()) + len(data) / 192000
+
+            def stop(self):
+                pass
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, XDG_CONFIG_HOME=d, APPDATA=d), mock.patch.object(engine, "Speakers", Silent):
+            e = engine.Engine(os.path.join(d, "music"), free_port())
+            e.tried.set()
+            e.m.read_game(GAME)
+            place, title, artist, sec, on = e.do_songs("win")["list"][0]
+            e.do_hear(place, title, artist, sec)
+            at = until(lambda: e.do_page()["heard_song"].get("at"))
+            self.assertEqual((e.do_page()["listening"], e.do_page()["heard_song"]["title"], on, sec > 5), (place, title, True, True))
+            time.sleep(1)
+            self.assertTrue(.6 < e.do_page()["heard_song"]["at"] - at < 1.6)
+            self.assertTrue(any(any(x) for x in heard))                                        # a sound, not only silence
+            e.do_hear(place)                                                                   # once more: stop
+            self.assertEqual((e.do_page()["listening"], e.do_page()["heard_song"]), ("", {}))
+            wav = os.path.join(d, "Somebody - Short.wav")
+            pcm = bytes(b for i in range(12000) for b in struct.pack("<hh", 9000, -9000))
+            Path(wav).write_bytes(b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 48000, 96000, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm)
+            e.do_set("win", source="song", path=wav)
+            e.do_listen("win")
+            song = e.do_page()["heard_song"]
+            self.assertEqual((song["title"], song["artist"]), ("Short", "Somebody"))
+            until(lambda: not e.do_page()["listening"])                                        # ends with the song
+            with self.assertRaises(engine.Refused):
+                e.do_hear(os.path.join(d, "gone.wav"))
 
 
 if __name__ == "__main__":

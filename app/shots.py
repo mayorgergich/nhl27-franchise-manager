@@ -564,6 +564,13 @@ class ShotRunner(QObject):
             for c in "1:05":
                 QTest.keyClick(w, c)
             QTest.keyClick(w, Qt.Key.Key_Return)
+
+        def keys(text):
+            for c in text:
+                QTest.keyClick(w, c)
+
+        def page(name):
+            QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", name))
         file, folder = str(songs / "My goal song.wav"), str(songs)
         wait = [(f".w{n}", lambda: None) for n in range(12)]
         return [("soundtrack-begin", lambda: want("page", (w.property("mode"), w.property("page")), ("music", "soundtrack"))), *wait,
@@ -583,6 +590,32 @@ class ShotRunner(QObject):
                 (".u", lambda: click("musicMine")), (".u2", lambda: None), ("everywhere", lambda: want("my player everywhere", (line("menu", "source"), line("loss", "source"), line("goal-home", "source"), mu.info["undo"]), (("player",), ("player",), ("list",), True))),
                 (".v", lambda: click("musicUndo")), (".v2", lambda: None), (".w", lambda: want("undo", (line("menu", "source"), mu.info["undo"]), (("game",), False))), (".w0", lambda: None),
                 (".x", lambda: want("saved", saved(), {"organ": {"source": "silent"}, "stoppage": {"source": "player", "go_on": True, "volume": .25}, "win": {"source": "song", "path": file, "start": 65.0}, "goal-home": {"source": "list", "path": folder, "shuffle": True, "share": .5}})),
+                # TEAMS
+                (".ta", lambda: page("mteams")), *[(f".tb{n}", lambda: None) for n in range(4)], ("teams", lambda: want("first team", (mu.teamInfo["name"], len(mu.teamRows) > 50, line("goal-horn:anaheim", "source", "shows")), ("ANAHEIM", True, ("same", "game")))),
+                (".tc", lambda: click("findTeam")), (".td", lambda: keys("vancou")), ("teams-found", lambda: want("search", next(r["key"] for r in mu.teamRows if r["key"]), "vancouver")),
+                (".te", lambda: QTest.keyClick(w, Qt.Key.Key_Return)), (".te2", lambda: None), (".te3", lambda: want("ENTER takes it", mu.teamInfo["name"], "VANCOUVER")), (".te4", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
+                (".tf", lambda: click("music-goal-home:vancouver")), (".tf2", lambda: want("as all teams", (mu._key(), line("goal-home:vancouver", "source", "shows", "what")), ("goal-home:vancouver", ("same", "list", "SONGS · 2 SONGS")))),
+                (".tg", lambda: mu.choose("song", file)), (".tg2", lambda: None), (".th", lambda: click("music-loss:vancouver")), (".th2", lambda: click("source-silent")), (".th3", lambda: None),
+                ("team-own", lambda: want("its own", (line("goal-home:vancouver", "source", "file"), line("loss:vancouver", "source"), line("goal-home", "source", "owns"), mu.teamInfo["sub"]), (("song", "My goal song.wav"), ("silent",), ("list", "VANCOUVER"), "NHL  ·  HOME ARENA  ·  2 OF 14 ARE ITS OWN"))),
+                (".ti", lambda: click("source-same")), (".ti2", lambda: None), (".ti3", lambda: want("back to all teams", line("loss:vancouver", "source"), ("same",))),
+                (".tj", lambda: click("musicMine")), (".tj2", lambda: None), (".tj3", lambda: want("my player in this arena", (line("loss:vancouver", "source"), line("loss", "source"), line("goal-home:vancouver", "source")), (("player",), ("game",), ("song",)))), (".tk", lambda: click("musicUndo")), (".tk2", lambda: None),
+                (".tl", lambda: click("league-NHL")), ("teams-closed", lambda: want("league closed", [r["own"] for r in mu.teamRows if r["league"] == "NHL"], [1])), (".tm", lambda: click("league-PWHL")), (".tm2", lambda: click("league-NHL")), ("teams-two-open", lambda: None),
+                # PLAYERS
+                (".pa", lambda: page("mplayers")), ("players", lambda: want("my pro is there", (mu._key(), mu.menKeys), ("my-goal", []))),
+                (".pb", lambda: click("findMan")), (".pc", lambda: keys("petterss")), ("players-found", lambda: want("found without accents", any("Pettersson" in m["name"] for m in mu.menFound), True)),
+                (".pd", lambda: (QTest.keyClick(w, Qt.Key.Key_Escape), keys("zed nobody"))), (".pe", lambda: want("a name of one's own", mu.menFound, [{"name": "zed nobody", "team": ""}])), (".pf", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)),
+                (".pg", lambda: (mu.addMan("Elias Pettersson", file), mu.addMan("Auston Matthews", str(songs / "Another one with a name that is far too long for the line it stands in, really.wav")))), (".pg2", lambda: None), (".pg3", lambda: None),
+                (".ph", lambda: click("man-player-goal:Elias Pettersson", .2)), ("players-two", lambda: want("added", (mu.menKeys, mu._key(), line("player-goal:Elias Pettersson", "source", "sources"), bool(mu.menTeams["player-goal:Auston Matthews"])), (["player-goal:Auston Matthews", "player-goal:Elias Pettersson"], "player-goal:Elias Pettersson", ("song", ["song", "list", "silent", "game"]), True))),
+                (".pi", lambda: click("remove-player-goal:Elias Pettersson")), (".pi2", lambda: None), (".pi3", lambda: want("removed", (mu.menKeys, mu._key()), (["player-goal:Auston Matthews"], "my-goal"))), (".pj", lambda: click("musicUndo")), (".pj2", lambda: None), (".pj3", lambda: want("and back", len(mu.menKeys), 2)),
+                # GAME SONGS
+                (".sa", lambda: page("soundtrack")), (".sb", lambda: click("music-stoppage")), (".sc", lambda: click("toSongs")), (".sd", lambda: None), (".sd2", lambda: None),
+                ("songs", lambda: want("songs of the line", (w.property("page"), mu.songInfo["title"], mu.songCount, len(mu.songRows)), ("msongs", "WHISTLES", "209 OF 209 ON", 209))),
+                (".se", lambda: click("switch-1")), (".se2", lambda: click("switch-3")), (".se3", lambda: None), ("songs-off", lambda: want("two off", (mu.songCount, line("stoppage", "off", "place"), mu.info["off"]), ("207 OF 209 ON", (2, "207 OF 209"), 2))),
+                (".sf", lambda: click("songs-")), (".sf2", lambda: None), (".sf3", lambda: None), ("songs-all", lambda: want("all songs", (mu.songInfo["title"], len(mu.songRows) > 1000, len(mu.songRows) == mu.songLines[0]["songs"]), ("ALL SONGS", True, True))),
+                (".sg", lambda: click("findSong")), (".sh", lambda: keys("horn 1")), (".sh2", lambda: click("songsOff")), (".sh3", lambda: None), (".sh4", lambda: want("only those that are shown", mu.info["off"], 2 + len(mu.songRows))), ("songs-found", lambda: click("songsOn")), (".sh5", lambda: None), (".sh6", lambda: want("on again", mu.info["off"], 2)),
+                (".si", lambda: mu.showSongs("goal-home", False)), (".si2", lambda: None), (".sj", lambda: click("songsMine")), (".sj2", lambda: None), ("songs-mine", lambda: want("my files", (mu.songInfo["title"], [r["title"][:12] for r in mu.songRows]), ("GOAL SONG", ["ANOTHER ONE ", "MY GOAL SONG"]))),
+                (".sk", lambda: click("switch-0")), (".sk2", lambda: None), (".sk3", lambda: want("one of mine is off", line("goal-home", "mine"), ("1 OF 2",))), (".sl0", lambda: setattr(mu, "_active", False)), *[(f".sl{n}", lambda: None) for n in (1, 2, 3)], (".sl", lambda: (setattr(mu, "_view", {**mu._view, "heard_song": {"title": "A song", "artist": "Somebody", "at": 21.4, "seconds": 76}, "listening": folder}), mu.changed.emit())), ("songs-listening", lambda: want("what is heard", (item("heardTitle").property("text"), mu.info["heard"]["at"], mu.info["heard"]["long"]), ("A SONG", "0:21", "1:16"))), (".slx", lambda: setattr(mu, "_active", True)),
+                (".sm", lambda: (mu._do("set", key="goal-home:vancouver", source="same"), mu._do("set", key="player-goal:Elias Pettersson", source="same"), mu._do("set", key="player-goal:Auston Matthews", source="same"))), (".sn", lambda: page("soundtrack")), (".sn2", lambda: None),
                 (".y", lambda: want("START takes the music", [m["name"] for m in json.loads(pr.build([], True).read_text())["mods"]] != [], True)),
                 (".z", lambda: click("toPresets")), ("to-presets", lambda: want("to the presets", w.property("page"), "presets")), (".za", lambda: self._menu("mode")), ("menu", lambda: None),
                 (".zb", lambda: QMetaObject.invokeMethod(w, "setMode", Q_ARG("QVariant", "music"))), (".zc", lambda: want("and back", w.property("page"), "soundtrack")),
