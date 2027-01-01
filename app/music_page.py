@@ -80,6 +80,11 @@ def what(x: dict, everyone: dict | None = None) -> str:
     return f"{n} game {x['thing']}{'s' * (n != 1)}" if n else "Game sound" if x["thing"] == "sound" else "Game music"
 
 
+def leagues(got):
+    """Each team as [key, name, full name]. The engine of an older version, still at work for a running game, sends no full name."""
+    return [{**g, "teams": [[*t, ""][:3] for t in g["teams"]]} for g in got]
+
+
 class MusicBoard(QObject):
     changed = Signal()
     linesChanged = Signal()
@@ -187,7 +192,7 @@ class MusicBoard(QObject):
                 self.teamChanged.emit()
                 self.teamsChanged.emit()
         if answer and answer[0] == "teams":
-            self._leagues, self._men = answer[2]["leagues"], [(n, t, plain(n)) for n, t in answer[2]["men"]]
+            self._leagues, self._men = leagues(answer[2]["leagues"]), [(n, t, plain(n)) for n, t in answer[2]["men"]]
             self._where = {}
             for n, t, p in self._men:
                 self._where.setdefault(p, t)

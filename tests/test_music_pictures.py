@@ -24,6 +24,11 @@ class Pictures(unittest.TestCase):
         self.assertEqual(media.portrait_url(known, "Aapeli Räsänen"), "image://game/face/12")
         self.assertEqual([media.portrait_url(known, x) for x in ("Two Men", "None", "Nobody")], ["", "", ""])     # two share a name: no face
 
+    def test_engine_of_an_older_version(self):
+        from app.music_page import leagues
+        self.assertEqual(leagues([{"name": "NHL", "teams": [["utah", "Utah"], ["boston", "Boston", "Boston Bruins"]]}]),
+                         [{"name": "NHL", "teams": [["utah", "Utah", ""], ["boston", "Boston", "Boston Bruins"]]}])
+
     def test_no_roster(self):
         with mock.patch.object(media.gamedata, "default_roster", return_value=Path("/nonexistent")):
             self.assertEqual(media.portraits(), {})
