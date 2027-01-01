@@ -313,6 +313,77 @@ class BoardTests(unittest.TestCase):
                     self.assertEqual(len(went), 1)
         self.assertEqual((self.fo / FO.ONLINE_ID).read_text(), "not read")
 
+    def armed(self, b):
+        """Presets on, START pressed on Windows, Faceoff open and waiting for PLAY."""
+        b.start()
+        if b._state == "ask":
+            b.answer("offline")
+        self.wait(lambda: b._state != "starting")
+
+    def windows(self, started):
+        b, FO = self.board, self.P.FO
+        patch = self.fo / FO.PATCH
+        for p in (mock.patch.object(FO, "WINDOWS", True), mock.patch.object(FO, "start", lambda *a: started.append(a[2])),
+                  mock.patch.object(self.P.emulator, "find_emulators", lambda: []), mock.patch.object(self.P.GP, "Game", lambda root: SimpleNamespace(title="PPSA34063")),
+                  mock.patch.object(b, "build", lambda on, music: (patch.write_text("{}"), patch)[1] if on else None)):
+            p.start()
+            self.addCleanup(p.stop)
+        b._presets, b._found, b.game_dir = [{**preset("Mine"), "key": "k", "error": ""}], self.fo, self.dir
+        b.b.home.save_settings(presets_on=["k"])
+        return self.fo / "builds/rc9/cfgPPSA34063.json", self.fo / FO.ONLINE_ID
+
+    def test_an_online_id_that_comes_after_start(self):
+        started = []
+        b = self.board
+        cfg, online = self.windows(started)
+        self.armed(b)
+        b.poll()
+        self.assertEqual((b._state, cfg.is_file()), ("play", True))
+        online.write_text("new")
+        b.poll()
+        self.assertEqual((b._state, cfg.is_file(), b.info["error"]), ("", False, "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"))
+        b.start()
+        self.assertEqual((b._state, cfg.is_file(), len(started)), ("ask", False, 1))
+        b.answer("offline")
+        self.wait(lambda: b._state == "play")
+        b.poll()                                                                     # said offline: no second question
+        self.assertEqual((b._state, cfg.is_file()), ("play", True))
+
+    def test_nothing_of_an_earlier_start_is_left(self):
+        started = []
+        b = self.board
+        cfg, online = self.windows(started)
+        again = lambda: self.P.PresetsBoard(SimpleNamespace(home=b.b.home), self.fo / "_SaveData/PPSA34063", self.dir)
+        for note in (True, False):                                                   # a crash: the next start of the program clears it, also without its note
+            self.armed(b)
+            self.assertTrue(cfg.is_file())
+            if not note:
+                b._note.unlink()
+            again()
+            self.assertNotIn("--game-patch", cfg.read_text() if cfg.is_file() else "", note)
+            b._state = ""
+        for what in ("online", "presets off"):                                       # Faceoff is opened without presets: really without
+            self.armed(b)
+            b._note.unlink()
+            b._state = "ask" if what == "online" else ""
+            b.b.home.save_settings(presets_on=["k"] if what == "online" else [])
+            b.answer("online") if what == "online" else b.start()
+            self.wait(lambda: b._state != "starting")
+            self.assertEqual((started[-1], "--game-patch" in cfg.read_text()), (None, False), what)
+            b._state = ""
+            b.b.home.save_settings(presets_on=["k"])
+        n = len(started)
+        with mock.patch.object(self.P.FO, "disarm", mock.Mock(side_effect=self.P.FO.Problem("no"))):
+            b._state = "ask"
+            b.answer("online")                                                       # cannot be cleared: not opened
+        self.assertEqual(len(started), n)
+        self.assertIn("CANNOT BE CHANGED", b.info["error"])
+        real = b.build
+        b.build = lambda *a: (b.close(), real(*a))[1]                                # the window closes while START works
+        b._state = "starting"
+        b._start_worker(b._on(), False)
+        self.assertEqual((len(started), "--game-patch" in cfg.read_text()), (n, False))
+
     @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
     def test_presets_hold_the_places_of_online_play(self):
         b, FO, g = self.board, self.P.FO, GP.Game(GAME)

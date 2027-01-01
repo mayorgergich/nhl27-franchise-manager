@@ -445,6 +445,25 @@ class ShotRunner(QObject):
 
         def mine():
             return sorted(r["key"] for r in pr._rows() if r["mine"])
+        went, real = [], FO.start
+
+        def ask():
+            """The question before an offline start; on Windows by pressing START with an online ID in the folder. Nothing is started."""
+            pr._go, FO.start = lambda: went.append("presets"), lambda *a: went.append(a[2])
+            if not FO.WINDOWS:
+                pr._state = "ask"
+                pr.changed.emit()
+                return
+            (fo / FO.ONLINE_ID).write_text("x", encoding="utf-8")
+            pr.b.home.save_settings(presets_on=["bouncy-puck"])
+            pr.allow_start = True
+            pr.start()
+
+        def answered():
+            pr.__dict__.pop("_go", None)
+            FO.start, pr.allow_start = real, False
+            (fo / FO.ONLINE_ID).unlink(missing_ok=True)
+
         return [("presets-menu", lambda: self._menu("mode")), (".a", lambda: self._menu("")),
                 ("presets", lambda: want("page", (w.property("mode"), w.property("page"), on()), ("mods", "presets", []))),
                 (".b", lambda: click("switch-bouncy-puck")), ("presets-one-on", lambda: want("switch on", (on(), pr.info["canStart"]), (["bouncy-puck"], True))),
@@ -483,9 +502,12 @@ class ShotRunner(QObject):
                 (".uc", lambda: want("kept, no longer tested", (len(tu.draft["rows"]), tu.draft["tested"]), (1, False))), (".ud", lambda: click("draftNew")), (".ue", lambda: click("askDiscard")), (".uf", lambda: want("discarded", tu.draft["rows"], [])),
                 (".ug", lambda: many()), ("tuning-many", lambda: None), (".uh", lambda: (tu.new(), tu.discard(True), QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "presets")))),
                 ("presets-press-play", lambda: (setattr(pr, "_state", "play"), pr.changed.emit())), (".va", lambda: click("cancelPlay")), (".vb", lambda: want("cancel waiting", (pr._state, pr.info["canStart"]), ("", True))),
-                (".vba", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())), ("presets-offline-ask", lambda: want("asks before presets", (pr.info["ask"], pr.info["canStart"]), (True, False))),
-                (".vbz", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".vby", lambda: want("Esc closes the question", (pr._state, w.property("page")), ("", "presets"))), (".vbx", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())),
-                (".vbb", lambda: click("askCancel")), (".vbc", lambda: want("cancel the question", (pr._state, pr.info["canStart"]), ("", True))),
+                (".vba", lambda: ask()), ("presets-offline-ask", lambda: want("asks before presets", (pr.info["ask"], pr.info["canStart"]), (True, False))),
+                (".vbz", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".vby", lambda: want("Esc closes the question", (pr._state, w.property("page")), ("", "presets"))), (".vbx", lambda: ask()),
+                (".vbb", lambda: click("askCancel")), (".vbc", lambda: want("cancel the question", (pr._state, pr.info["canStart"], went), ("", True, []))),
+                (".vbd", lambda: ask()), (".vbe", lambda: click("askOffline")), (".vbf", lambda: want("play offline", (pr._state, went), ("", ["presets"]))),
+                (".vbg", lambda: ask()), (".vbh", lambda: click("askOnline")), (".vbi", lambda: want("Faceoff without presets", (pr._state, went), ("", ["presets", None]))),
+                (".vbj", lambda: answered()), ("presets-online-now", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())), (".vbk", lambda: (setattr(pr, "_start_error", ""), pr.changed.emit())),
                 (".vc", lambda: pr.chooseFaceoff(str(self.out))), ("presets-no-faceoff", lambda: want("wrong folder", (pr.info["error"], pr.info["canStart"]), ("NO FACEOFF IN THIS FOLDER", True))), (".vd", lambda: pr.chooseFaceoff(str(fo))),
                 ("presets-running", lambda: running(True, ["Presets: Bouncy puck", "Music Manager"])),
                 ("presets-nothing-loaded", lambda: running(False, []))]

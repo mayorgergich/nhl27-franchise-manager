@@ -131,6 +131,9 @@ def arm(faceoff: Path, title: str, patch: Path, note: Path) -> None:
     path = build / f"cfg{title}.json"
     d = _settings(path)
     before = _options(d)
+    old = named_patch(before)
+    if old and old.name == PATCH:                           # left over, and its note is gone: not something to put back
+        before = OPTION.sub("", " " + before).strip()
     atomic_write_json(note, {"path": str(path), "there": d is not None, "before": before})
     if d is None:
         d = {"emu": {"env": {}}}
@@ -167,6 +170,25 @@ def disarm(note: Path) -> None:
         else:
             _write(path, d)
     note.unlink(missing_ok=True)
+
+
+def sweep(faceoff: Path) -> None:
+    """Our option out of every build of this Faceoff, for when the note is gone or Faceoff took the settings to another build."""
+    for path in faceoff.glob("builds/*/cfg*.json"):
+        try:
+            if PATCH not in path.read_text(encoding="utf-8", errors="replace"):
+                continue
+        except OSError:
+            continue
+        d = _settings(path)
+        now = _options(d)
+        p = named_patch(now)
+        if d is None or not p or p.name != PATCH:
+            continue
+        d["emu"]["extra_args"] = OPTION.sub("", " " + now).strip()
+        if not d["emu"]["extra_args"]:
+            del d["emu"]["extra_args"]
+        _write(path, d)
 
 
 # ---------------------------------------------------------------------- Linux

@@ -61,6 +61,9 @@ class PresetsBoard(QObject):
         self._start_error = ""
         self._seen = False                   # a game started here with a patch file: its result is shown
         self._patched = False
+        self._offline = False                # the player said "play offline" for this start
+        self._locked = False                 # this start has presets
+        self._closed = False
         self._checked.connect(self._on_checked)
         self._started.connect(self._on_started)
         self._import = {"state": ""}         # "" | reading | found | file | error
@@ -85,16 +88,28 @@ class PresetsBoard(QObject):
     def _music(self):
         return bool(self._set("presets_music", True))
 
-    def _disarm(self):
+    def _disarm(self) -> bool:
+        """Faceoff's settings without our patch file. False = they could not be changed."""
         try:
             FO.disarm(self._note)
+            fo = self.faceoff() if FO.WINDOWS else None
+            if fo:
+                FO.sweep(fo)
+            return True
         except (FO.Problem, OSError) as e:
             self.b.home.log({"event": "faceoff-options", "error": str(e)})
+            return False
+
+    def _without(self):
+        """Before Faceoff opens without a patch file: nothing of an earlier start may be left in its settings."""
+        if not self._disarm():
+            raise FO.Problem("Faceoff's settings still hold the presets and cannot be changed")
 
     @Slot()
     def close(self):
         """The window closes: Faceoff's settings as they were."""
-        if self._state == "play":
+        self._closed = True
+        if self._state in ("starting", "play"):
             self._disarm()
 
     @Slot(str)
@@ -379,6 +394,7 @@ class PresetsBoard(QObject):
         self.poll()
         if not self._info()["canStart"] or not self.allow_start:
             return
+        self._offline = False
         if FO.WINDOWS and self._on() and FO.online_id(self._found):
             self._state = "ask"
             self.changed.emit()
@@ -392,11 +408,12 @@ class PresetsBoard(QObject):
             return
         self._state = ""
         if what == "offline":
+            self._offline = True
             self._go()
             return
         if what == "online":
             try:
-                self._disarm()
+                self._without()
                 FO.start(self._found, self.root(), None)
                 self._start_error = ""
             except FO.Problem as e:
@@ -405,6 +422,7 @@ class PresetsBoard(QObject):
 
     def _go(self):
         self._state, self._start_error, self._active, self._seen = "starting", "", None, False
+        self._locked, self._closed = bool(self._on()), False
         self.changed.emit()
         threading.Thread(target=self._start_worker, args=(self._on(), self._music()), daemon=True).start()
 
@@ -443,6 +461,11 @@ class PresetsBoard(QObject):
                 if other and other.name != FO.MUSIC:
                     raise GP.Refused(f"Faceoff loads another patch file: {other.name}")
                 FO.arm(fo, GP.Game(self.root()).title, patch, self._note)
+            elif FO.WINDOWS:
+                self._without()
+            if self._closed:                 # the window closed meanwhile
+                self._disarm()
+                return
             self._began = time.time()
             FO.start(fo, self.root(), patch)
             self._started.emit("")
@@ -479,6 +502,9 @@ class PresetsBoard(QObject):
         if self._running and (self._state == "play" or self._state == "starting" and self._wait_until):
             self._state, self._wait_until, self._seen = "", 0.0, self._patched
             self._disarm()                   # the game has its options: Faceoff's settings as they were, also for online play
+        elif self._state == "play" and self._locked and not self._offline and self._found and FO.online_id(self._found):
+            self._disarm()                   # Faceoff got its online ID after START: presets out, the next START asks
+            self._state, self._began, self._start_error = "", 0.0, "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"
         elif self._wait_until and time.time() > self._wait_until:
             self._state, self._wait_until, self._start_error, self._began = "", 0.0, "NHL 27 DID NOT START", 0.0
         if self._running and self._began and self._patched and not self._active:

@@ -99,6 +99,28 @@ class Windows(Tmp):
         self.assertEqual(FO.named_patch(self.args()), Path(other))
         self.assertIn("--z", self.args())
 
+    def test_leftovers_without_a_note(self):
+        mine = {"emu": {"env": {}, "extra_args": "--fast 1"}}
+        for again in (False, True):                                          # the note is gone; then a new start on top of it
+            self.cfg.write_text(json.dumps(mine))
+            FO.arm(self.fo, TITLE, self.patch, self.note)
+            self.make("F/" + FO.PATCH)
+            self.note.unlink()
+            if again:
+                FO.arm(self.fo, TITLE, self.patch, self.note)
+                self.assertEqual(self.args().count("--game-patch"), 1)
+                FO.disarm(self.note)
+            else:
+                old = self.fo / f"builds/rc9/cfg{TITLE}.json"                # and a copy in another build
+                old.write_bytes(self.cfg.read_bytes())
+                self.make("F/builds/rc9/cfgGlobal.json", text="{broken")
+                other = self.fo / "builds/rc9/cfgOTHER.json"
+                other.write_text('{"emu": {"extra_args": "--game-patch C:/x.json"}}')
+                FO.sweep(self.fo)
+                self.assertEqual(json.loads(old.read_text()), mine)
+                self.assertIn("C:/x.json", other.read_text())
+            self.assertEqual(json.loads(self.cfg.read_text()), mine)
+
     def test_somebody_changed_it_meanwhile(self):
         FO.arm(self.fo, TITLE, self.patch, self.note)
         theirs = {"emu": {"env": {}, "extra_args": "--game-patch C:/x.json"}}
