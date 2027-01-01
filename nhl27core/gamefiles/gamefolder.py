@@ -8,7 +8,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import packed, scorebug, texts as words
+from . import packed, pictures as pics, scorebug, texts as words
 from .archive import GameFiles
 
 MARK = "nhl27-manager-folder.json"                          # only a folder with this file in it is ever replaced or removed
@@ -71,15 +71,16 @@ def state(folder) -> dict | None:
         return None
 
 
-def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str, str] | None = None, language: str = "eng_us") -> dict:
-    """The second game folder with the score clock `swf` and the texts {id: text} in it, in place of one made before. The game must not
+def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str, str] | None = None, language: str = "eng_us",
+         pictures: dict[str, bytes] | None = None) -> dict:
+    """The second game folder with the score clock `swf`, the texts {id: text} and the pictures {name: RGBA pixels} in it, in place of one made before. The game must not
     be running from it."""
     root, folder = Path(root).resolve(), Path(os.path.abspath(folder))
     if folder == root or root in folder.parents or folder in root.parents:
         raise FolderError("the folder must lie beside the game, not inside it")
     if os.path.lexists(folder) and not _own(folder):
         raise FolderError(f"{folder.name} is there already and was not made by this app")
-    if swf is None and not texts:
+    if swf is None and not texts and not pictures:
         raise FolderError("nothing to change")
     about, writes, want = {}, [], []                                         # want: [(list of files, file, what it must hold)]
     if swf is not None:
@@ -93,10 +94,17 @@ def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str
             put, file, data = words.plan(g, texts, language)
             writes += put
             want.append((None, file, data))
+    spots = []                                                               # [(location in the archives, what it must hold)]
+    if pictures:
+        with GameFiles(root) as g:
+            for picture, rgba in pictures.items():
+                put, there = pics.plan(g, picture, rgba)
+                writes += put
+                spots += there
     new = folder.with_name(folder.name + ".new")
     remove(new)
     new.mkdir(parents=True)
-    info = {"game": signature(root), "name": name, "texts": texts or {}, **about, "files": sorted({a for a, _, _ in writes})}
+    info = {"game": signature(root), "name": name, "texts": texts or {}, "pictures": sorted(pictures or {}), **about, "files": sorted({a for a, _, _ in writes})}
     (new / MARK).write_text(json.dumps(info), encoding="utf-8")
     try:
         for d, _, files in os.walk(root):
@@ -120,6 +128,10 @@ def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str
             with GameFiles(new, *([files] if files else [])) as g:
                 if g.read(name) != data:
                     raise FolderError("reading the new files back gave something else")
+        if spots:
+            with GameFiles(new) as g:
+                if any(g._range(loc) != data for loc, data in spots):
+                    raise FolderError("reading the new pictures back gave something else")
         remove(folder)
         new.rename(folder)
     except BaseException:

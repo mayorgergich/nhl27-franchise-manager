@@ -5,6 +5,7 @@ returns one of them as RGBA pixels. A picture is a small texture description plu
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import struct
 import zlib
@@ -22,6 +23,7 @@ JERSEY = re.compile(r"(\d+)_(\d+)_0_(\d+)_ui_textures_common_brt$")             
 PARTS = 6                                   # a picture's own bundle: list, three descriptions, the texture, its pixels
 BC1, BC3 = 0x36, (0x3C, 0x3D)
 CLEAR = bytes(16)
+LIST = re.compile(r"_(ui_textures_common|arena_graphics_textures)_brt")             # the game lists most pictures twice, for its menus and for matches
 
 
 def _number(kind, rest) -> str:
@@ -155,3 +157,93 @@ def _decode1(data, bw, bh, across) -> bytes:
         for line in lines:
             out += line
     return b"".join(out)
+
+
+# ---------------------------------------------------------------- the other way: pixels into the game's blocks
+def _line(pixels) -> bytes:
+    """Sixteen RGBA pixels as one block."""
+    a = [p[3] for p in pixels]
+    hi, lo = max(a), min(a)
+    bits = 0
+    if hi != lo:
+        steps = _alphas(hi, lo)
+        for i, v in enumerate(a):
+            bits |= min(range(8), key=lambda k: abs(steps[k] - v)) << 3 * i
+    seen = [p for p in pixels if p[3]] or [(0, 0, 0, 0)]    # the colour of what can't be seen does not count
+    mean = [sum(p[c] for p in seen) / len(seen) for c in range(3)]
+    far = max(seen, key=lambda p: sum((p[c] - mean[c]) ** 2 for c in range(3)))
+    way = [far[c] - mean[c] for c in range(3)]
+    for _ in range(3):                                      # the direction in which the colours spread most
+        new = [0.0, 0.0, 0.0]
+        for p in seen:
+            d = sum((p[c] - mean[c]) * way[c] for c in range(3))
+            for c in range(3):
+                new[c] += d * (p[c] - mean[c])
+        size = max(map(abs, new))
+        if not size:
+            break
+        way = [v / size for v in new]
+    along = sorted(seen, key=lambda p: sum(p[c] * way[c] for c in range(3)))
+    two = 0
+    for p, shift in ((along[-1], 0), (along[0], 16)):
+        two |= (round(p[0] * 31 / 255) << 11 | round(p[1] * 63 / 255) << 5 | round(p[2] * 31 / 255)) << shift
+    pal = _palette(two)
+    for i, p in enumerate(pixels):
+        if p[3]:
+            two |= min(range(4), key=lambda k: sum((pal[4 * k + c] - p[c]) ** 2 for c in range(3))) << 32 + 2 * i
+    return struct.pack("<QQ", hi | lo << 8 | bits << 16, two)
+
+
+def encode(w: int, h: int, rgba: bytes) -> bytes:
+    """RGBA pixels (w x h, no gaps) as the game stores a picture with soft edges: what `image` reads back."""
+    bw, bh, across = (w + 3) // 4, (h + 3) // 4, (w + 63) // 64
+    if len(rgba) != 4 * w * h:
+        raise ValueError("the picture has another size")
+    out, known = bytearray(across * ((h + 63) // 64) * 4096), {}
+    at = lambda x, y: tuple(rgba[4 * (y * w + x):4 * (y * w + x) + 4])                                                     # noqa: E731
+    for y in range(bh):
+        base = (y >> 4) * across * 256 + _ROW[y & 15]
+        for x in range(bw):
+            pixels = tuple(at(min(4 * x + i, w - 1), min(4 * y + j, h - 1)) for j in range(4) for i in range(4))
+            if pixels not in known:
+                known[pixels] = _line(pixels)
+            i = 16 * (base + (x >> 4) * 256 + _COL[x & 15])
+            out[i:i + 16] = known[pixels]
+    return bytes(out)
+
+
+def size(info: bytes) -> tuple[int, int]:
+    return struct.unpack_from("<HH", info, 0x16)
+
+
+def plan(g, name: str, rgba: bytes) -> tuple[list[tuple[str, int, bytes]], list[tuple]]:
+    """What to write so that the picture `name` ("common/scoreclock/...") shows `rgba`, which must have its size: the pixels, and in every
+    list that names them their new checksum. -> ([(archive, offset, bytes)], [(location, what it must hold then)])"""
+    full, writes, want = "ui/textures/" + name, {}, []
+    for superbundle in ("contentlaunchsb", "ui"):
+        for bundle, locs in g.bundles(superbundle, full + "_"):
+            if len(locs) != PARTS or not LIST.fullmatch(bundle[len(full):]):
+                continue
+            info = decompress(g._range(locs[-2]), zstd())
+            if info[0x0C] not in BC3 or image(info, decompress(g._range(locs[-1]), zstd())) is None:
+                raise GameFilesError("the game keeps this picture in a way the app cannot write")
+            data, old = encode(*size(info), rgba), g._range(locs[-1])
+            new, p = bytearray(old), 0
+            while p < len(old):                             # pieces that are not packed, each behind eight bytes
+                n, codec, high, low = struct.unpack_from(">IBBH", old, p)
+                n &= 0xFFFFFF
+                if codec & 0x7F or n != (high & 15) << 16 | low or not n or len(data) < n:
+                    raise GameFilesError("the game keeps this picture in a way the app cannot write")
+                new[p + 8:p + 8 + n], data, p = data[:n], data[n:], p + 8 + n
+            if data or len(new) != len(old):
+                raise GameFilesError("the game keeps this picture in a way the app cannot write")
+            manifest = g._range(locs[0])
+            at = manifest.find(hashlib.sha1(old).digest())
+            if at < 0:
+                raise GameFilesError("the game lists this picture in a way the app does not know")
+            writes[g.archive(locs[-1]), locs[-1][3]] = bytes(new)
+            writes[g.archive(locs[0]), locs[0][3] + at] = hashlib.sha1(new).digest()
+            want.append((locs[-1], bytes(new)))
+    if not want:
+        raise GameFilesError(f"the picture {name} was not found in this game folder")
+    return [(a, o, b) for (a, o), b in writes.items()], want
