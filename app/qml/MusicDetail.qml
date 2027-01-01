@@ -35,6 +35,9 @@ Panel {
         id: lines
         width: parent.width; spacing: 2
         Txt { visible: !!d.l.problem; x: 24; width: 552; height: 28; elide: Text.ElideRight; text: d.l.problem || ""; color: "#FF8A8A"; font.pixelSize: 18 }
+        Row { objectName: "musicChanged"; visible: !!d.l.changed; x: 24; height: 34; spacing: 10
+              Txt { anchors.verticalCenter: parent.verticalCenter; text: "CHANGED BY ANOTHER MOD" + (d.ofTeam ? "" : ": " + d.l.changed); color: "#FFB547"; font.pixelSize: 18 }
+              Info { anchors.verticalCenter: parent.verticalCenter; tip: "Another mod put its own sound in the game here. This app doesn't know that sound, so it may be heard whatever you choose." } }
         Item { visible: d.kind === "song" || d.kind === "list"; x: 24; width: 552; height: 38
                Txt { objectName: "musicFile"; anchors.verticalCenter: parent.verticalCenter; width: parent.width - fr.width - 16; elide: Text.ElideMiddle; text: d.l.file || ""; color: "#6FB7FF"; font.pixelSize: 21
                      MouseArea { id: fma; anchors.fill: parent; hoverEnabled: true } Tip { visible: fma.containsMouse; text: d.l.path || "" } }
@@ -67,7 +70,7 @@ Panel {
                       Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: vol.value + " %"; font.pixelSize: 17; color: "#C6CBD6" } } }
         Line { visible: d.kind === "list"; label: "SONGS"
                Chip { objectName: "toMine"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; fontSize: 15; text: (d.l.mine || "0") + "  ›"; onClicked: { Music.showSongs(d.l.key, true); win.go("msongs") } } }
-        Line { visible: !!d.l.songs; label: d.l.shows === "game" ? "GAME SONGS" : "IN PLACE OF"
+        Line { visible: !(d.ofTeam && d.l.changed) && (!!d.l.songs); label: d.l.shows === "game" ? "GAME SONGS" : "IN PLACE OF"
                Chip { objectName: "toSongs"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; fontSize: 15
                       text: (d.l.place || "") + (d.l.shows === "game" ? "" : " GAME " + (d.l.thing || "").toUpperCase() + (d.l.songs === 1 ? "" : "S")) + "  ›"
                       onClicked: { Music.showSongs(d.l.moment === "my-goal" || d.l.moment === "player-goal" ? "goal-home" : d.l.key, false); win.go("msongs") } } }

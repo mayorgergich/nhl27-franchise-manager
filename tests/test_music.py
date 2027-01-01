@@ -16,6 +16,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "music"))
 
 from nhl27core import musiclink as ML  # noqa: E402
 
@@ -269,6 +270,67 @@ class WindowsHelper(unittest.TestCase):
             self.assertEqual(player_windows.volume_file(), os.path.join("x", "nhl27-music-manager", "player-volume.json"))
             os.environ["NHL27_MUSIC_FOLDER"] = "mine"
             self.assertEqual(player_windows.volume_file(), os.path.join("mine", "player-volume.json"))
+
+
+class ChangedGame(unittest.TestCase):
+    """Another tool put its own sounds in the game: the clubs stay, and the lines say so. The game itself is only read."""
+    GONE = ("calgary", "columbus", "detroit", "edmonton", "nashville", "newyorkrangers")
+
+    def test_every_club_without_its_songs(self):
+        import game_songs as S
+        names = ["Anaheim Ducks", "Montréal Canadiens", "Los Angeles Kings", "Vegas Golden Knights", "New York Rangers", "Atlantic All-Stars"]
+        tables = {"stockleagues": [dict(leagueid=0, orderid=1, name="n")], "exhibitionteams": [dict(index=i, teamname=n, league=0, active=1) for i, n in enumerate(names)]}
+        with mock.patch.object(S, "rows", lambda data, meta, table, cols: tables[table]), mock.patch.object(S, "texts", lambda *a: {"n": "NHL"}):
+            got = {t["name"]: (t["key"], t["league"]) for t in S.teams(mock.Mock())}
+        self.assertEqual(got, dict(zip(names, [("anaheim", "NHL"), ("montreal", "NHL"), ("la", "NHL"), ("lasvegas", "NHL"), ("newyorkrangers", "NHL"), ("5", "NHL All-Stars")])))
+        self.assertEqual(len(set(S.CLUBS)), 32)
+        intro, goal = "sound/music_fb/be/intro/nhl27/nhl_music_be_intro_%s_wave#0", "sound/music_fb/be/goalhome/nhl_music_be_goalhome_%s_licensed_wave#0"
+        from events import keys_of
+        self.assertEqual((keys_of([intro % "utah"]), keys_of([goal % "utah"])), (["team-intro:utah", "team-intro"], ["goal-home:utah", "goal-home"]))
+        songs = [dict(places=[p % c]) for c in S.CLUBS for p in (intro, goal) if (p, c) not in ((goal, "calgary"), (goal, "utah"), (intro, "utah"))]
+        self.assertEqual(S.changed({S.NO_MUSIC[0]: 1, (goal % "calgary")[:-2]: 1}, songs),
+                         {"goal-home": 2, "goal-home:calgary": 1, "goal-home:utah": 1, "team-intro": 1, "team-intro:utah": 1})
+
+    @unittest.skipUnless(GAME, "no game")
+    def test_a_changed_copy_of_the_game(self):
+        import game_songs as S
+        from game_archive import Game, unpack
+        before, _ = S.make(str(GAME))
+        self.assertEqual(before["changed"], {})
+        other = {}                                                             # chunk -> what the other tool put there, in the memory only
+        with Game(str(GAME)) as g:
+            for (kind, name), where in g.assets(S.BUNDLES).items():
+                hit = kind == "ebx" and (any(f"goalhome_{c}_licensed_wave" in name for c in (*self.GONE, "utah")) or "intro_utah_" in name and name.startswith("sound/music_fb/") or name == S.HORNS)
+                if hit:
+                    b = unpack(g.stored(where))
+                    found = list(dict.fromkeys(b[i:i + 16] for i in range(len(b) - 15) if b[i:i + 16] in g.chunks))
+                    for c in found[7:8] if name == S.HORNS else found:
+                        other[repr(g.chunks[c][1])] = name
+        self.assertGreaterEqual(len(other), 9)
+        real = Game.stored
+
+        def stored(game, where):
+            raw = real(game, where)
+            return S_BLOCK if repr(where) in other else raw
+        S_BLOCK = struct.pack(">I", 4) + b"\x00\x70" + struct.pack(">H", 4) + b"RIFF"       # a sound in another format
+        with mock.patch.object(Game, "stored", stored):
+            after, _ = S.make(str(GAME))
+        self.assertEqual((after["teams"], after["players"]), (before["teams"], before["players"]))
+        self.assertEqual({k for k in after["changed"] if ":" in k}, {f"goal-home:{c}" for c in (*self.GONE, "utah")} | {"team-intro:utah"})
+        self.assertEqual((after["changed"]["goal-home"], after["changed"]["goal-horn"]), (7, 1))
+        horns = lambda info: {p for s in info["songs"] for p in s["places"] if p.startswith(S.HORNS)}
+        self.assertEqual(horns(before) - horns(after), {S.HORNS + "#7"})                  # the other horns keep their numbers
+        self.assertFalse(horns(after) - horns(before))
+
+    def test_an_old_list_is_read_again(self):
+        import game_songs as S
+        import music_manager as M
+        with tempfile.TemporaryDirectory() as d:
+            m = mock.Mock(conf={}, horns={}, at=lambda p: os.path.join(d, p))
+            for version, want in ((S.VERSION - 1, S.UPDATED), (S.VERSION, "")):
+                Path(d, "songs.json").write_text(json.dumps(dict(version=version, root=d, game="", songs=[dict(id=1, places=["sound/music_fb/be/gameendwin/a#0"])])))
+                M.Manager.load_songs(m)
+                self.assertEqual(m.list_problem, want)
 
 
 class Used(unittest.TestCase):

@@ -311,10 +311,16 @@ class ShotRunner(QObject):
             (".i", lambda: want("list closes when the mouse leaves", bar.property("open"), "")),
             (".j", lambda: click("INJURIES", ymax=110, ymin=64)), (".k", lambda: want("tab row INJURIES", self.league.info["tab"], "injuries")),
             (".l", lambda: click("HOME", ymax=60)), (".m", lambda: want("click HOME", page(), "dashboard")),
-            (".n", lambda: click("GOALS", ymin=140)), (".o", lambda: want("leaders tab GOALS", hb.info["skaters"], "goals")),
+            # before the first game there are no leaders: the box then shows the best skaters by overall, without tabs
+            (".n", lambda: hb.skaters["tabs"] and click("GOALS", ymin=140)),
+            (".o", lambda: want("leaders tab GOALS", hb.info["skaters"], "goals") if hb.skaters["tabs"] else
+             want("no game played: the best skaters", (hb.skaters["title"], len(hb.skaters["rows"])), ("TOP SKATERS", 10))),
             (".p", lambda: (keep.update(r=first(hb.skaters["rows"])), click(keep["r"]["name"], xmin=40, ymin=140))),
             ("clicks-player", lambda: want("click a leader", (page(), pb.info["rec"]), ("player", keep["r"]["rec"]))),
             (".q", lambda: click("RATINGS", ymin=350, ymax=410)), (".r", lambda: want("player tab RATINGS", pb.info["tab"], "ratings")),
+            (".r1", lambda: click("CONFIDENCE", ymin=900)), (".r2", lambda: None),
+            ("clicks-list-at-the-bottom", lambda: want("the whole list is in the window", 0 < at("0 · HIGH", ymin=420).y() < at("5 · LOW", ymin=420).y() < w.height() - 17 * self.k(), True)),
+            (".r3", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".r4", lambda: want("Esc closes the list only", (page(), pb.info["tab"]), ("player", "ratings"))),
             (".s", lambda: (keep.update(was=pb.info["rec"], n=pb.info["next"]), click("›" if keep["n"] else "‹", ymin=350, ymax=410))),
             (".t", lambda: want("the arrow goes to another player", pb.info["rec"] != keep["was"], True)),
             (".u", lambda: click("ALL PLAYERS", ymin=350, ymax=410)), (".v", lambda: want("ALL PLAYERS", page(), "players")),

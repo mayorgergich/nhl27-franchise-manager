@@ -24,7 +24,7 @@ Item {
     Txt { x: 18; width: r.split - 26; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: r.v.name || ""; color: r.sel ? "#111" : "white" }
     Rectangle { visible: r.sel; x: r.split; y: 5; width: r.sourceW; height: parent.height - 10; radius: 3; color: "#171B24" }
     Rectangle { x: r.split + 12; width: 9; height: 9; radius: 5; anchors.verticalCenter: parent.verticalCenter; opacity: r.quiet && !r.sel ? 0.6 : 1
-                color: r.v.problem ? "#FF8A8A" : r.kind === "player" ? "#3DDC7A" : r.kind === "silent" ? "#FFB547" : r.kind === "game" ? "#8D95A6" : "#6FB7FF" }
+                color: r.v.problem ? "#FF8A8A" : r.v.team && r.v.changed ? "#FFB547" : r.kind === "player" ? "#3DDC7A" : r.kind === "silent" ? "#FFB547" : r.kind === "game" ? "#8D95A6" : "#6FB7FF" }
     Txt { x: r.split + 30; width: r.sourceW - 36; elide: Text.ElideMiddle; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 18; font.weight: Font.DemiBold
           text: r.v.what || ""; color: r.v.problem ? "#FF8A8A" : r.kind === "game" || r.quiet ? "#8D95A6" : "white" }
     Txt { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; color: r.sel ? "#1A5FA8" : r.noteColor; text: r.note }

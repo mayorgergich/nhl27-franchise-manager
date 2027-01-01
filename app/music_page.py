@@ -67,6 +67,8 @@ def what(x: dict, everyone: dict | None = None) -> str:
         return "My player"
     if kind == "silent":
         return "Silence"
+    if x["team"] and x.get("changed"):
+        return "Changed by another mod"
     if x["moment"] == "goal-horn":
         return "The arena's own" if x["team"] else "Each arena's own"
     if x["moment"] == "my-goal":

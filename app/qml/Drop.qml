@@ -24,7 +24,14 @@ Rectangle {
         id: pop
         y: drop.height + 4; padding: 6
         width: Math.max(drop.width, 300)
-        height: Math.min(list.contentHeight + 12, 520)
+        height: 520; transformOrigin: Popup.TopLeft
+        // below the chip, or above it when there is more room: the list never leaves the window. It is as large as the page is drawn.
+        onAboutToShow: {
+            var top = drop.mapToItem(null, 0, 0).y, k = (drop.mapToItem(null, 0, drop.height).y - top) / drop.height
+            var above = top / k - 12, below = drop.Window.height / k - top / k - drop.height - 12
+            var want = Math.min(drop.options.length * 34 + 12, 520), up = below < want && above > below
+            height = Math.min(want, Math.max(80, up ? above : below)); y = up ? -height - 4 : drop.height + 4; scale = k
+        }
         background: Rectangle { color: "#F2141216"; radius: 4; border.color: "#40FFFFFF" }
         onOpened: { list.currentIndex = Math.max(0, drop.options.indexOf(drop.value)); list.forceActiveFocus() }
         ListView {
