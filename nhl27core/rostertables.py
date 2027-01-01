@@ -99,14 +99,15 @@ def menu(dec: bytes, team: int) -> list[dict]:
     t, c = JU._table(dec), JU._codes()
     mine = [i for i, (row, _) in enumerate(JU._keys(t, c)) if row == team]
     keys = JU._keys(t, c)
-    return [{"key": keys[i][1], "home": bool(t.get(i, c["isdefault"])) and t.get(i, c["locstring"]) == HOME,
-             "away": bool(t.get(i, c["isdefault"])) and t.get(i, c["locstring"]) == AWAY, "light": bool(t.get(i, c["islightcolor"]))}
-            for i in sorted(mine, key=lambda i: t.get(i, c["orderid"]))]
+    mine.sort(key=lambda i: t.get(i, c["orderid"]))
+    spots = [i for i in mine if t.get(i, c["isdefault"])]                   # the home jersey, then the away jersey, whatever they are called
+    return [{"key": keys[i][1], "home": i in spots[:1], "away": i in spots[1:], "light": bool(t.get(i, c["islightcolor"]))} for i in mine]
 
 
 def arrange(dec: bytes, team: int, order: list[str]) -> bytes:
     """A team's menu in the order of `order` (every address of it, each once). The first two become the home and the away jersey, as in
-    every NHL menu of the game; a jersey that was one of them before is called ALTERNATE."""
+    every menu of the game. A jersey with a name of its own keeps it there, as the jerseys of some teams of the game do; one that is
+    only called ALTERNATE becomes HOME or AWAY, and a HOME or AWAY that leaves its place ALTERNATE."""
     t, c = JU._table(dec), JU._codes()
     now = {}
     for i, (row, key) in enumerate(JU._keys(t, c)):
@@ -116,17 +117,15 @@ def arrange(dec: bytes, team: int, order: list[str]) -> bytes:
             now[key] = i
     if len(now) < 2 or sorted(order) != sorted(now):
         raise ValueError("the list is not this team's jersey menu")
-    was = {i for i in now.values() if t.get(i, c["isdefault"])}
-    if len(was) != 2 or {t.get(i, c["locstring"]) for i in was} != {HOME, AWAY}:
+    was = sorted((i for i in now.values() if t.get(i, c["isdefault"])), key=lambda i: t.get(i, c["orderid"]))
+    if len(was) != 2:
         raise ValueError("this team has no normal home and away jersey: its menu can't be sorted")
     buf = bytearray(dec)
     for place, key in enumerate(order):
         i, kind = now[key], {0: HOME, 1: AWAY}.get(place)
         values = {"orderid": place, "isdefault": int(kind is not None)}
-        if kind is not None:
-            values["locstring"] = kind
-        elif i in was:
-            values["locstring"] = ALTERNATE
+        if (was.index(i) if i in was else None) != kind and t.get(i, c["locstring"]) in ((HOME, AWAY) if kind is None else (HOME, AWAY, ALTERNATE)):
+            values["locstring"] = ALTERNATE if kind is None else kind
         for name, v in values.items():
             _write(buf, t, i, t.f[c[name]], v, name)
     T.fix_crcs(buf)

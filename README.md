@@ -150,7 +150,7 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
   - Your other rosters and your franchises are not changed. To undo it, take the jerseys out on the same page, or choose another roster.
   - The game calls an unlocked jersey **ALTERNATE**. Helmet and gloves keep the team's own colours.
   - 26 of the 531 hidden jerseys can't be unlocked: the game's menus have no way to point to them.
-- **Jersey order:** **MENU ORDER** on the same page sorts a team's jersey menu. The first two are the home and away jerseys.
+- **Jersey order:** **MENU ORDER** on the same page sorts a team's jersey menu. The first two are the home and away jerseys; one with a name of its own keeps it.
 - **Scorebug:** build your own from a logo, colours and texts, on two rows or one line, or import a finished picture (PNG), a `.swf`
   or a `.nhl27mod`. It goes into a second game folder beside your game. [The guide](docs/SCOREBUG.md) shows every step.
 - **Files:** look at the pictures, sounds, videos and tables of your own copy of the game, and save them as PNG, sound, video or CSV files.

@@ -90,9 +90,20 @@ class Small(unittest.TestCase):
         self.assertTrue(tdb.crcs_ok(got))
         self.assertEqual([(x["key"], x["home"], x["away"]) for x in RT.menu(got, 5)], [("2_1_2", True, False), ("2_1_0", False, True), ("2_1_1", False, False)])
         t, c = tdb.TDB(got).table("wgjx"), RT.codes("wgjx")
-        self.assertEqual([t.get(i, c["locstring"]) for i in range(3)], [RT.AWAY, RT.ALTERNATE, RT.HOME])
+        self.assertEqual([t.get(i, c["locstring"]) for i in range(3)], [RT.AWAY, RT.ALTERNATE, 6])
         self.assertEqual(RT.menu(got, 4), RT.menu(self.dec, 4))
         self.assertEqual(RT.arrange(self.dec, 5, ["2_1_1", "2_1_0", "2_1_2"]), self.dec)      # the order it has: nothing changes
+
+    def test_a_name_stays_in_the_home_spot(self):
+        t, c = tdb.TDB(self.dec).table("wgjx"), RT.codes("wgjx")
+        named, i = bytearray(self.dec), next(i for i, (row, key) in enumerate(RT.JU._keys(t, c)) if (row, key) == (5, "2_1_2"))
+        RT._write(named, t, i, t.f[c["locstring"]], 6, "locstring")
+        tdb.fix_crcs(named)
+        names = lambda dec: {key: tdb.TDB(dec).table("wgjx").get(n, c["locstring"]) for n, (row, key) in enumerate(RT.JU._keys(t, c)) if row == 5}     # noqa: E731
+        got = RT.arrange(bytes(named), 5, ["2_1_2", "2_1_1", "2_1_0"])
+        self.assertEqual(names(got), {"2_1_2": 6, "2_1_1": RT.AWAY, "2_1_0": RT.ALTERNATE})
+        self.assertEqual([(x["home"], x["away"]) for x in RT.menu(got, 5)], [(True, False), (False, True), (False, False)])
+        self.assertEqual(RT.arrange(got, 5, ["2_1_1", "2_1_0", "2_1_2"]), bytes(named))                # and back
 
     def test_menu_refused(self):
         for team, order in ((5, ["2_1_1", "2_1_0"]), (5, ["2_1_1", "2_1_0", "2_1_0"]), (5, ["2_1_1", "2_1_0", "2_1_9"]), (9, []), (4, ["2_1_0", "2_1_1"])):
