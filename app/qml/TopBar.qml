@@ -29,6 +29,7 @@ Item {
         Text { id: nm; x: 22; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.StyledText; color: "white"
                text: "NHL<font color=\"" + String(tb.accent) + "\">27</font>"
                font.family: "Archivo W118"; font.weight: Font.ExtraBold; font.pixelSize: 22 }
+        Txt { x: 23; y: 43; text: Updates.version; font.pixelSize: 13; font.weight: Font.DemiBold; color: "#8D95A6" }
         Txt { id: md; x: nm.x + nm.implicitWidth + 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; color: "#A9B0BF"
               text: win.fr ? "FRANCHISE" : win.bp ? "BE A PRO" : win.mus ? "MUSIC" : win.mods ? "MODS" : "ROSTERS" }
         Chevron { x: md.x + md.implicitWidth + 7; anchors.verticalCenter: parent.verticalCenter }
