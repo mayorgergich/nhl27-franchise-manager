@@ -1,13 +1,17 @@
 """The slider of the TUNING page: every place on it is a value the game takes, and a value finds its place again."""
 import os
 import sys
+import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from app import tuning_page as T  # noqa: E402
-from nhl27core import gamepatch as GP  # noqa: E402
+from nhl27core import gamepatch as GP, store  # noqa: E402
 
 GAME = os.environ.get("NHL27FM_TEST_GAME", "")
 
@@ -54,6 +58,53 @@ class Slider(unittest.TestCase):
                 self.check(s)
                 n += 1
         self.assertGreater(n, 10000)
+
+
+class PuckHops(unittest.TestCase):
+    """A switch that is off in the normal game, from the search to the patch."""
+    @unittest.skipUnless(GAME, "no game")
+    def test_search_switch_on_save_export_import(self):
+        from PySide6.QtGui import QGuiApplication
+        from app.presets_page import PresetsBoard
+        app = QGuiApplication.instance() or QGuiApplication([])
+        said, g, name = [], GP.Game(GAME), "gDoPuckHops"
+
+        def until(cond):
+            end = time.time() + 30
+            while not cond():
+                self.assertLess(time.time(), end)
+                app.processEvents()
+                time.sleep(.01)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            back = SimpleNamespace(home=store.Home(d / "home"), toast=SimpleNamespace(emit=lambda *a: said.append(a)))
+            b = PresetsBoard(back, d, Path(GAME))
+            self.addCleanup(b._timer.stop)
+            t = T.TuningBoard(back, b)
+            self.addCleanup(t._timer.stop)
+            t._on_read(((g.title, g.version), t._named(g.all_settings())))
+            t.search("puck hops")
+            self.assertIn(name, t.list.names)
+            self.assertEqual([t.field(name, x) for x in ("label", "kind", "normal", "value", "area", "mid")], ["Puck hops", "bool", "OFF", "", "Puck", -1.0])
+            t.flip(name)
+            self.assertEqual([(r["was"], r["to"], r["error"]) for r in t.draft["rows"]], [("OFF", "ON", "")])
+            t.flip(name)                                                             # and back: no change
+            self.assertEqual(t.draft["rows"], [])
+            t.flip(name)
+            t.setText("name", "Hops")
+            t.save()
+            until(lambda: any(r["key"] == "my/hops" and not r["error"] for r in b._rows()))
+            b.exportFile("my/hops", str(d / "shared.nhl27preset"))
+            first = GP.load_preset(d / "shared.nhl27preset")
+            self.assertEqual([(c["name"], c["label"], c["value"]) for c in first["changes"]], [(name, "Puck hops", True)])
+            b.remove("my/hops")
+            b.openFile(str(d / "shared.nhl27preset"))
+            until(lambda: b.importInfo["state"] == "file")
+            b.addFile()
+            added = [GP.load_preset(f) for f in (d / "home/presets").glob("*.nhl27preset")]
+            self.assertEqual(added, [first])
+            entry, = GP.make(g, added)["mods"][0]["memory"]
+            self.assertEqual((entry["off"][:6], entry["on"][:6]), ("4531c0", "41b001"))
 
 
 class Groups(unittest.TestCase):

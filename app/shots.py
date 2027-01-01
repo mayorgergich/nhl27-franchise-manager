@@ -284,6 +284,59 @@ class ShotRunner(QObject):
                 out += [(".d", lambda: tx("working")), (".d", esc), (".d", lambda: want("Esc waits for a save", shown(), ["players", "save"])), (".d", lambda: tx("idle"))]
         return [*out, (".d", lambda: click("SMART")), (".d", esc), (".d", lambda: want("Esc closes an open list", shown(), ["players"]))]
 
+    def _trade_click_steps(self, nav):
+        """The Trades page with a real mouse. It writes a trade into a new slot: only for a folder of copies, a save in season."""
+        from nhl27core import txwrite as TX
+        at, move, click, want = self._mouse()
+        tb, keep, b = self.trades, {}, self.b
+        left, mid, right = dict(xmin=90, ymin=330), dict(xmin=640, ymin=240, ymax=600), dict(xmin=1400, ymin=330)
+
+        def cards(side):
+            return [x["name"] for x in tb.table[side]["cards"]]
+
+        def pair():
+            """A one-for-one swap the writer takes, between players the lists show without scrolling."""
+            for p in tb.mineRows[:14]:
+                for q in tb.partnerRows[:14]:
+                    ids = [b.save.by_rec[x["rec"]].pid for x in (p, q)]
+                    if TX.preflight(b.save, {"kind": "trade", "a": ids[:1], "b": ids[1:], "picks": []})["ok"]:
+                        keep.update(p=p, q=q)
+                        return
+            raise AssertionError("no swap the writer takes")
+
+        def group(word, side, **where):
+            return [(f".g{side}{word}", lambda: click(word, ymin=265, ymax=305, **where)),
+                    (f".h{side}{word}", lambda: want(f"{side} {word}", tb.info[f"{side}Mode"], {"BUY OUT": "buyout"}.get(word, word.lower())))]
+        return [
+            (".a", lambda: nav("trades")), (".b", pair), (".c", lambda: None),
+            (".d", lambda: want("an empty table", (cards("mine"), cards("partner"), tb.stops), ([], [], []))),
+            (".e", lambda: click("MAKE THE TRADE")), (".f", lambda: want("the button sleeps without a trade", b.txInfo["state"], "idle")),
+            (".g", lambda: click(keep["p"]["name"], **left)), (".h", lambda: want("a player of yours", cards("mine"), [keep["p"]["name"]])),
+            (".i", lambda: want("one side alone", tb.stops, ["A PLAYER ON EACH SIDE IS NEEDED"])),
+            (".j", lambda: click(keep["q"]["name"], **right)), ("tradeclicks-swap", lambda: want("one of theirs", (cards("partner"), tb.stops), ([keep["q"]["name"]], []))),
+            (".k", lambda: click("KEEP 0 %")), (".l", lambda: want("keep 25 %", tb.table["mine"]["cards"][0]["retain"], 25)),
+            (".m", lambda: click("KEEP 25 %")), (".n", lambda: click("KEEP 50 %")), (".o", lambda: want("and back to 0 %", tb.table["mine"]["cards"][0]["retain"], 0)),
+            *group("PICKS", "mine"), (".p", lambda: (keep.update(k=tb.mineRows[0]["name"]), click(keep["k"], **left))),
+            (".q", lambda: want("a draft pick", cards("mine"), [keep["p"]["name"], keep["k"]])),
+            (".r", lambda: click("✕", ymin=300, ymax=370)),
+            (".s", lambda: want("✕ takes it out", cards("mine"), [keep["p"]["name"]])),
+            *group("BUY OUT", "mine"), *group("RIGHTS", "mine"), *group("FARM", "mine"),
+            (".t", lambda: click(tb.mineRows[0]["name"], **left)),
+            ("tradeclicks-farm", lambda: want("a farm player cannot be written", tb.stops, [f"{tb.mineRows[0]['name']} IS ON THE FARM TEAM"])),
+            (".u", lambda: click("MAKE THE TRADE")), (".v", lambda: want("the button sleeps", b.txInfo["state"], "idle")),
+            (".w", lambda: click(tb.mineRows[0]["name"], **left)), *group("NHL", "mine"),
+            *group("PICKS", "partner", xmin=1350), *group("FARM", "partner", xmin=1350), *group("RIGHTS", "partner", xmin=1350), *group("NHL", "partner", xmin=1350),
+            (".x", lambda: click("OFFERS RECEIVED (" + str(tb.info["offerCount"]) + ")")), (".y", lambda: want("OFFERS RECEIVED", tb.info["mode"], "offers")),
+            (".z", lambda: click("BUILD A TRADE")), (".za", lambda: want("the trade is still there", (tb.info["mode"], cards("mine"), cards("partner")), ("build", [keep["p"]["name"]], [keep["q"]["name"]]))),
+            (".zb", lambda: click("MAKE THE TRADE")), ("tradeclicks-ask", lambda: want("the question before writing", b.txInfo["state"], "confirm")),
+            (".zc", lambda: b.txConfirm()), *[(f".wait{i}", lambda: None) for i in range(12)],
+            ("tradeclicks-done", lambda: want("written into a new slot", b.txInfo["state"], "done")),
+            (".zd", lambda: b.txClose()), (".ze", lambda: click("CLEAR")), (".zf", lambda: want("CLEAR", (cards("mine"), cards("partner")), ([], []))),
+            (".zg", lambda: click(tb.info["partner"], xmin=1400, ymax=260)), (".zh", lambda: None), ("tradeclicks-clubs", lambda: click("BOSTON BRUINS", xmin=1400, ymin=250)),
+            (".zi", lambda: want("another club", tb.info["partner"], "BOSTON BRUINS")),
+            (".zj", lambda: (tb.setLeft("CALGARY FLAMES"), tb.toggle(tb.mineRows[0]["rec"]))),
+            ("tradeclicks-others", lambda: want("two other clubs: no YOU", [x["label"] for x in tb.result["capRows"]], ["CGY", "BOS"]))]
+
     def _click_steps(self, nav):
         """The menu, Home and the player page driven with a real mouse: every click is checked for where it leads."""
         from PySide6.QtCore import QPoint, Qt
@@ -897,7 +950,7 @@ class ShotRunner(QObject):
                 (".t", lambda: click("remove-my/my-tuning")), (".u", lambda: want("removed", mine(), ["my/milder", "my/old"])),
                 ("presets-import-error", lambda: (pr._import.update(state="reading"), pr._on_compared("the tuned copy is another version of the game"))), (".v", lambda: click("importCancel")),
                 # the editor: a new preset from a search, a wrong number, save, export, the same file looked at again
-                (".ta", lambda: click("newPreset")), ("tuning", lambda: want("editor opens with BASICS", (w.property("page"), tu.info["state"], tu.info["total"] > 15000, tu.info["area"], tu.info["shown"]), ("tuning", "ready", True, "*basics", 255))),
+                (".ta", lambda: click("newPreset")), ("tuning", lambda: want("editor opens with BASICS", (w.property("page"), tu.info["state"], tu.info["total"] > 15000, tu.info["area"], tu.info["shown"]), ("tuning", "ready", True, "*basics", 256))),
                 (".taa", lambda: click("area-=Puck")), ("tuning-group", lambda: want("a group of BASICS", (tu.info["area"], tu.list.names[0]), ("=Puck", "gPuckCoefRest"))), (".tt1", lambda: QTest.mouseMove(w, QPoint(497, 325))), (".tt2", lambda: QTest.mouseMove(w, QPoint(500, 325))), ("tuning-tip", lambda: None), (".tt3", lambda: QTest.mouseMove(w, QPoint(900, 1060))),
                 (".tab", lambda: click("area-*basics")),
                 (".tac", lambda: click("area-")), ("tuning-all", lambda: want("all settings", (tu.info["wide"], tu.info["shown"] + tu.info["sides"]), (True, tu.info["total"]))),
@@ -925,7 +978,9 @@ class ShotRunner(QObject):
                 (".xi", lambda: QTest.keyClick(w, Qt.Key.Key_Up)), (".xj", lambda: want("arrow up", [float(r["to"]) > .1 for r in tu.draft["rows"]], [True])), (".xk", lambda: click("area-*draft")), (".xl", lambda: click("drop-gPuckAngularDampingIce")),
                 (".xm", lambda: want("out of both lists", (tu.list.names, tu.draft["rows"]), ([], []))),
                 (".xn", lambda: tu.setArea("*fav")), (".xo", lambda: want("one favourite", stars(), 1)), (".xp", lambda: click("fav-gPuckCoefRest")), (".xq", lambda: want("star off: gone at once", (stars(), tu.list.names), (0, []))),
-                (".xr", lambda: (tu.setArea("*basics"), tu.search("heavy goalie"))), (".xs", lambda: want("a search finds words of the tip", "gGoalieMassMultiplier" in tu.list.names, True)), (".xt", lambda: tu.search("")),
+                (".xr", lambda: (tu.setArea("*basics"), tu.search("heavy goalie"))), (".xs", lambda: want("a search finds words of the tip", "gGoalieMassMultiplier" in tu.list.names, True)),
+                (".xta", lambda: tu.search("puck hops")), (".xtb", lambda: click("flip-gDoPuckHops")), ("tuning-hops", lambda: want("a switch that is off goes on", ([(r["was"], r["to"]) for r in tu.draft["rows"]], tu.field("gDoPuckHops", "label")), ([("OFF", "ON")], "Puck hops"))),
+                (".xtc", lambda: click("flip-gDoPuckHops")), (".xtd", lambda: want("and off again: no change", tu.draft["rows"], [])), (".xt", lambda: tu.search("")),
                 (".xu", lambda: tu.setArea("=Net and posts")), ("tuning-flip", lambda: None), (".xv", lambda: tu.slide(tu.list.names[0], .9)), (".xw", lambda: (click("draft-name"), typing("Slid"))), (".xx", lambda: click("draftSaveOn")),
                 ("presets-saved-on", lambda: want("saved and on", (w.property("page"), "my/slid" in on()), ("presets", True))), (".xy", lambda: click("copy-my/slid")), (".xz", lambda: want("a copy of one's own", (tu.draft["name"], tu.draft["editing"]), ("Slid copy", False))),
                 (".ya", lambda: (tu.new(), QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "presets")))), (".yb", lambda: click("remove-my/slid")), (".yc", lambda: want("removed", "my/slid" in mine(), False)), (".yd", lambda: QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "tuning"))),
@@ -1324,7 +1379,7 @@ class ShotRunner(QObject):
                   ("picker-switch", lambda: b.showPicker()),
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
-                      "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
+                      "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
                       "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
@@ -1342,6 +1397,7 @@ class ShotRunner(QObject):
             (lambda: self._team_steps(nav)) if script == "team" else \
             (lambda: self._history_steps(nav)) if script == "history" else \
             (lambda: self._history_click_steps(nav)) if script == "histclicks" else \
+            (lambda: self._trade_click_steps(nav)) if script == "tradeclicks" else \
             (lambda: self._beapro_script(nav)) if script == "beapro" else \
             (lambda: self._bap_click_steps(nav)) if script == "bapclicks" else \
             (lambda: self._edit_click_steps(nav)) if script == "editclicks" else \
@@ -1648,7 +1704,7 @@ class ShotRunner(QObject):
             steps += [("trades", lambda: (vw.setGame(False) if vw else None, nav("trades"))),
                       ("trades-chicago", lambda: tb.setPartner(next(n for n in tb.info["clubs"] if "CHICAGO" in n))),
                       ("trades-send-two", tb_pick(lambda: tb.mineRows[10:], 2)),
-                      ("trades-get-block", lambda: tb.toggle(next(r["rec"] for r in tb.partnerRows if r["block"]))),
+                      ("trades-get-block", lambda: tb.toggle(next((r["rec"] for r in tb.partnerRows if r["block"]), tb.partnerRows[0]["rec"]))),
                       ("trades-five-a-side", lambda: ([tb.toggle(r["rec"]) for r in tb.mineRows[:3]],
                                                       [tb.toggle(r["rec"]) for r in tb.partnerRows[:4]])),
                       # trade builder: picks both sides, salary kept, buyouts, multi-season cap
@@ -1656,15 +1712,15 @@ class ShotRunner(QObject):
                       ("trades-pick-two", lambda: [tb.click(r["rec"], False) for r in tb.mineRows[:2]]),
                       ("trades-partner-picks", lambda: (tb.setSideMode("partner", "picks"),
                                                         [tb.click(r["rec"], True) for r in tb.partnerRows[:2]])),
-                      ("trades-picks-and-players", lambda: (tb.setSideMode("mine", "players"), tb.setSideMode("partner", "players"),
+                      ("trades-picks-and-players", lambda: (tb.setSideMode("mine", "nhl"), tb.setSideMode("partner", "nhl"),
                                                             [tb.toggle(r["rec"]) for r in tb.mineRows[:2]],
                                                             tb.toggle(tb.partnerRows[0]["rec"]))),
                       ("trades-retain", lambda: [tb.setRetain(x["rec"], 50) for x in tb.result["send"][:2]]),
                       ("trades-buyout-list", lambda: tb.setSideMode("mine", "buyout")),
                       ("trades-buyout", lambda: tb.click(tb.mineRows[0]["rec"], False)),
-                      ("trades-over-cap", lambda: (tb.clear(), tb.setSideMode("mine", "players"),
+                      ("trades-over-cap", lambda: (tb.clear(), tb.setSideMode("mine", "nhl"),
                                                    [tb.toggle(r["rec"]) for r in tb.partnerRows[:5]])),
-                      (".trades-reset", lambda: (tb.clear(), tb.setSideMode("mine", "players"), tb.setSideMode("partner", "players"))),
+                      (".trades-reset", lambda: (tb.clear(), tb.setSideMode("mine", "nhl"), tb.setSideMode("partner", "nhl"))),
                       ("trades-longest-club", lambda: tb.setPartner(max(tb.info["clubs"], key=len))),
                       ("trades-cleared", lambda: tb.clear()),
                       ("trades-offers", lambda: tb.setMode("offers")),
