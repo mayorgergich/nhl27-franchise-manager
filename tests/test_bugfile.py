@@ -40,6 +40,11 @@ class BugFile(unittest.TestCase):
         BF.write(self.path, [(long, picture(1920, 96))])
         self.assertEqual(BF.read(self.path)[0][0], long)
 
+    def test_bottom_left_is_free_of_the_line_panel(self):
+        for layout in CA.CHOICES["layout"]:
+            d = {**CA.NEW, "place": "bottom", "layout": layout}
+            self.assertGreater(CA.place(d)[0][0] + CA.at(d)[0], 249)
+
     def test_odd_settings(self):
         """Only what the page could have made."""
         d = BF.read(self.made({"design": {"name": "  a\x00\n b ", "strip": "red", "box": "#FFFFFF", "corner": True, "place": "full", "layout": "rows", "team": ["x"], "clubs": 1, "left": 5, "more": "x"}, "picture": "1.png"}))[0][0]

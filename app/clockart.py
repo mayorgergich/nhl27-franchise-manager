@@ -231,11 +231,12 @@ def _rows(d: dict) -> tuple[int, int, int]:
 
 def place(d: dict) -> tuple | None:
     """Where on the screen the clock goes and where it fades (`scorebug.move`); None: where the game has it. Everything that hangs
-    below the clock, the faceoff's panel above all, must still be on the screen."""
+    below the clock, the faceoff's panel above all, must still be on the screen. At the bottom it stands right of the panel with the
+    players of the line, which the game shows in the corner (to x 249, y 810 to 993)."""
     if full(d):
         return (0, 1034), OFF
     if d["place"] == "bottom":
-        return ((40, 900), (.0234, .8148, .3, .1)) if d["layout"] == "line" else ((40, 930), (.0234, .83, .3, .1))
+        return ((290, 900), (.1536, .8148, .3, .1)) if d["layout"] == "line" else ((290, 930), (.1536, .83, .3, .1))
     return None
 
 
@@ -313,7 +314,8 @@ def _line(q: QPainter, d: dict, art: QImage) -> None:
         q.fillPath(_shape(*last, r, True, True, True, True), _seen(d, d["light"]))
     for x, y, w, h in boxes:         # glass: a light upper half
         q.fillPath(_shape(x, y, w, h / 2, r, lt=True, rt=True), QColor(255, 255, 255, 26))
-    _put_logo(q, art, last[0] + last[2] / 2, 20, *((52, 34) if d["frame"] else (64, 42)))
+    out = 0 if d["frame"] else -2 if d["early"] else 1       # without a box it is wider, but only away from the clubs or the time
+    _put_logo(q, art, last[0] + last[2] / 2 + out, 20, *((52, 34) if d["frame"] else (60, 42)))
 
 
 def _front(q: QPainter, d: dict, art: QImage, kit: Kit) -> None:

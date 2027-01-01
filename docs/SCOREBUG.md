@@ -83,7 +83,7 @@ On Linux the app does this by itself.
 - Your scorebugs are kept in folders of their own, `custom/scorebugs/<name>`.
 - Overtime with three against three uses the same pictures, so the scorebug there can look different.
 - With the **FULL BAR**, goals, penalties and the panel of a faceoff come above it, and it does not fade when players skate behind it. The search bar of the online menus and a bar in a THREES menu show parts of it.
-- At the bottom, the scorebug can lie over other things the game shows there, such as the players' energy.
+- **BOTTOM LEFT** stands to the right of the panel with the players of the line, which the game shows in that corner. It can still lie over other things the game shows at the bottom.
 - Played with on Linux: two rows and one line, with goals and the last minute of a period, and penalties on two rows. A penalty on one line has not been seen in a match yet, and the page has not been tried on a Windows PC.
 - Only use logos you have the right to use when you share pictures of your scorebug.
 
