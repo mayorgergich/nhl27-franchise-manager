@@ -274,7 +274,7 @@ Linux. Both put the app next to its own copy of Python and Qt; their licences ar
 
 ## Licence
 
-The app is under the MIT licence (`LICENSE`). These parts keep their own licences:
+The app is under the MIT licence (`LICENSE`). These parts keep their own licences:, and for the groups of about 2,200 settings on the Tuning page.
 
 - Fonts: Archivo (five fixed widths made from the variable font), Barlow Condensed, Noto Sans and one symbol of Noto Sans Symbols, under
   the SIL Open Font License; 17 symbols of DejaVu Sans under its own licence. The texts are in `app/fonts`.

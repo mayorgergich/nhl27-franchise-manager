@@ -194,7 +194,7 @@ class TuningBoard(QObject):
 
     @staticmethod
     def _named(rows):
-        return [(s, g, TT.title(s.name, raw := GP.line(label, 160)), raw) for s, g, label in rows]
+        return [(s, TT.group(s.name, g), TT.title(s.name, raw := GP.line(label, 160)), raw) for s, g, label in rows]
 
     @Slot(object)
     def _on_read(self, res):

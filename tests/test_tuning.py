@@ -56,5 +56,20 @@ class Slider(unittest.TestCase):
         self.assertGreater(n, 10000)
 
 
+class Groups(unittest.TestCase):
+    def test_only_where_the_game_says_nothing(self):
+        from nhl27core import tuningtext as TT
+        name, mine = next(iter(TT._groups().items()))
+        self.assertEqual((TT.group(name, ""), TT.group(name, "AI/Own"), TT.group("gNobody", "")), (mine, "AI/Own", ""))
+
+    @unittest.skipUnless(GAME, "no game")
+    def test_in_the_game(self):
+        from nhl27core import tuningtext as TT
+        rows = {s.name: g for s, g, _ in GP.Game(GAME).all_settings()}
+        self.assertEqual([n for n in TT._groups() if rows.get(n, "x")], [])
+        other = lambda f: sum(TT.area(f(n, g)) == "Other" for n, g in rows.items())
+        print("Other before", other(lambda n, g: g), "now", other(TT.group), "| areas", len({TT.area(TT.group(n, g)) for n, g in rows.items()}), "before", len({TT.area(g) for g in rows.values()}))
+
+
 if __name__ == "__main__":
     unittest.main()
