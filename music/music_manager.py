@@ -31,8 +31,8 @@ MAGIC, PROTOCOL = b"NHLMUSIC", 1
 START, NEED, END, FACTS, MOMENTS, HAPPENS = 1, 2, 3, 4, 5, 6
 TABLE, RULES, CUE, SOUND, REPLACE, POPUP, TAKE = 1, 2, 3, 4, 5, 6, 7
 OWN, SILENT = 1, 2
-LINE_UP, PUCK_DROPPED, WHISTLE = 0x390845E7, 0x1D6B475F, 0x1134A4AC        # events of the match
-LEAD, LEAD_FIRST = 6.6, 13.5    # seconds from the line-up to the puck, measured in the game: 6.7 to 7.9; the first face-off of a match 13.6
+LINE_UP, PUCK_DROPPED, WHISTLE, BEGINS = 0x390845E7, 0x1D6B475F, 0x1134A4AC, 0x44B51FF9        # events of the match
+LEAD, LEAD_FIRST = 6.6, 12.3    # seconds from the line-up to the puck, measured in the game: 6.7 to 9.5; the first face-off of a period 12.5 to 14.8
 CUE_FRAMES = 2 * RATE
 KEEP = 10 * RATE * FRAME
 PORT = 27127
@@ -272,6 +272,7 @@ class Manager:
         self.reading = None                     # how much of the game's folder is read, 0 to 1, while the song list is made
         self.load_songs()
         self.no_facts()
+        self.begins = False                     # no face-off yet in this period
         self.drop, self.dropped, self.songs_now = 0, 0, {}      # when the puck will be dropped, and when it was; the game's songs of the arena that run: voice -> (song, length)
         self.goal = 0                           # until when a goal song can come
         self.swap, self.swapped = {}, set()     # songs that are switched off -> what plays instead; those of them where it does so now
@@ -1216,10 +1217,11 @@ class Manager:
         self.event(event="happens", what="%08x" % what, more=["%x" % x for x in more])
         now = time.monotonic()
         if what == LINE_UP:
-            first = not self.in_play            # the clock has not run yet
-            self.drop, self.dropped = now + (LEAD_FIRST if first else LEAD), 0
+            self.drop, self.dropped = now + (LEAD_FIRST if self.begins or not self.in_play else LEAD), 0
+        elif what == BEGINS:                    # the match, or a period
+            self.begins = True
         elif what == PUCK_DROPPED:
-            self.drop, self.dropped = 0, now
+            self.drop, self.dropped, self.begins = 0, now, False
             for voice, v in list(self.voices.items()):
                 if v.source.voice == voice and self.fades(v):
                     self.leave(voice, v, .08)       # the puck was quicker
