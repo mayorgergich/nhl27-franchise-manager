@@ -3,7 +3,7 @@
 For players who already run NHL 27 (version 01.003.001) with [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff).
 
 One app for franchise, Be a Pro, rosters, gameplay presets and, since version 0.9.0, your own music, goal horns and goal songs.
-If you want nothing but the music, the separate [NHL 27 Music Manager](https://github.com/mayorgergich/nhl27-music-manager) is still there.
+The separate NHL 27 Music Manager is now part of this app and gets no new versions.
 
 ## 1. Install
 
