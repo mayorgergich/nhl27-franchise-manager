@@ -63,7 +63,7 @@ On Linux the app does this by itself.
 ## Good to know
 
 - For offline play only.
-- The second folder is called **NHL 27 Manager game** and stands beside your game folder. Most of it is links to your game; only the files that change are real copies, which takes 1 to 3 GB. **GAME FOLDER** opens it.
+- The second folder is called **NHL 27 Manager game** and stands beside your game folder. Most of it is links to your game; only the files that change are real copies, which takes 1 to 3 GB. On Windows it must be on the same drive as the game, and that drive must be NTFS. **GAME FOLDER** opens it.
 - It also holds the [headshots](HEADSHOTS.md), so both work together.
 - Your scorebugs are kept in folders of their own, `custom/scorebugs/<name>`.
 - Overtime with three against three uses the same pictures, so the scorebug there can look different.

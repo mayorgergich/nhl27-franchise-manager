@@ -23,7 +23,8 @@ Give a player of your roster a photo, for example someone you created. It shows 
 
 - **REMOVE** gives the player the old picture back.
 - On Windows, Faceoff has to start the second folder: see [Scorebugs](SCOREBUG.md#windows-choose-the-second-folder-in-faceoff). It is the same folder for both.
-- The pictures are on your PC only. Someone who gets your roster does not get them.
+- The pictures are on your PC only. A photo takes the place of a portrait the game keeps but uses for nobody. Someone who gets your
+  roster sees that portrait instead, and so do you when the game is started without NHL 27 Manager.
 - The 3D face in a match does not change.
 - Each player's files are kept in a folder of their own, `custom/headshots/<name>`.
 - Seen in the game on Linux, not tried on a Windows PC yet.
