@@ -13,7 +13,7 @@ Panel {
         x: 24; y: 54; width: 552; spacing: 6
         Rectangle {
             objectName: "startGame"
-            width: parent.width; height: 74; radius: 4; opacity: start.p.canStart ? 1 : 0.45
+            width: parent.width; height: 62; radius: 4; opacity: start.p.canStart ? 1 : 0.45
             color: start.p.canStart ? (gma.containsMouse ? "white" : "#EDEDED") : "#2A303D"; border.color: activeFocus ? App.header.accent : "transparent"; border.width: 3
             activeFocusOnTab: !!start.p.canStart
             Keys.onReturnPressed: Presets.start()
@@ -31,24 +31,24 @@ Panel {
             Chip { objectName: "cancelPlay"; visible: !!start.p.waiting; height: 30; fontSize: 14; text: "CANCEL"; onClicked: Presets.cancel() } }
         Txt { visible: !!start.p.error; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: start.p.error || ""; font.pixelSize: 18; color: "#FF8A8A" }
         Rectangle { width: parent.width; height: 1; color: "#2B3240" }
-        Item { width: parent.width; height: 34
+        Item { width: parent.width; height: 30
                Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
                      Txt { text: "OWN MUSIC"; font.pixelSize: 22 }
                      Info { anchors.verticalCenter: parent.verticalCenter; tip: "From the next start of the game with this button. Off: the game's own music." } }
                Toggle { objectName: "switch-music"; anchors.right: parent.right; on: !!start.p.music; onClicked: Presets.toggleMusic() } }
-        OnlineRow {}
-        Item { width: parent.width; height: 34
+        OnlineRow { height: 30 }
+        Item { width: parent.width; height: 30
                Txt { anchors.verticalCenter: parent.verticalCenter; text: "PRESETS"; font.pixelSize: 22 }
                Txt { objectName: "toPresets"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 400); elide: Text.ElideRight
                      text: ((start.p.on || []).join(", ") || "NONE") + "  ›"; color: (start.p.on || []).length ? "#3DDC7A" : "#A9B0BF"
                      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.setMode("mods") } } }
-        Item { width: parent.width; height: 34
+        Item { width: parent.width; height: 30
                Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
                      Txt { text: "MUSIC PLAYER"; font.pixelSize: 22 }
                      Info { anchors.verticalCenter: parent.verticalCenter; tip: "Your music player or browser. A browser gives the sound of all its tabs." + (start.p.windows ? " Not yet tried on a real Windows PC." : "") } }
                Drop { objectName: "musicPlayer"; width: Math.min(natural, 300); anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; label: ""; value: start.i.player || "AUTOMATIC"; options: start.i.players || []
                       enabled: start.can; onPicked: function(v) { Music.player(v) } } }
-        Item { width: parent.width; height: 34
+        Item { width: parent.width; height: 30
                Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
                      Txt { text: "MATCH LOG"; font.pixelSize: 22 }
                      Info { anchors.verticalCenter: parent.verticalCenter; tip: "While on, every start of the game writes a text file: what happened, which song played and why. For reporting a problem. The last 20 are kept, on this computer only." } }
