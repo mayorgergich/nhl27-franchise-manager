@@ -24,7 +24,9 @@ Click the name next to **NHL27** at the top left to switch between Franchise, Be
 1. Open **Music** and click **MY PLAYER EVERYWHERE** to hear your music player in the whole game, or choose for each line.
 2. Goals, horns and other short moments take a file: click the line, then **FILE**. That needs FFmpeg. When it is missing, a button at the top
    right installs it on Windows; on Linux it copies the command for your system.
-3. Start a song in your player, then click **START NHL 27**.
+3. The lines stand on tabs, one for each part of the game. Those set a little to the right are moments within the line above, for example a power-play
+   goal. Leave them, and they play as that line.
+4. Start a song in your player, then click **START NHL 27**.
 
 **You used the Music Manager before?** Its settings are copied the first time you open **Music**. Close the Music Manager first, and use one of the two
 from then on.

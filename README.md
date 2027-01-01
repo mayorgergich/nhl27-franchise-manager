@@ -178,7 +178,7 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
 <!-- pictures -->
 | | |
 |---|---|
-| ![Soundtrack: every moment of a game with what plays there, and the start of the game](docs/music-soundtrack.jpg) | ![Teams: the music in one team's arena, with two lines of its own](docs/music-teams.jpg) |
+| ![Soundtrack: the tab for the home team's goals, with the finer moments, the fades and the start of the game](docs/music-soundtrack.jpg) | ![Teams: the music in one team's arena, with two lines of its own](docs/music-teams.jpg) |
 
 <!-- /pictures -->
 
@@ -186,7 +186,7 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
   Goals, horns and other short moments take files only. The lines stand on seven tabs, from the introductions to the menus.
 - **Moments within a line:** whistles in a home power play, on the penalty kill, in the last two minutes, in overtime, with a goalie pulled or
   after a fight, and goals that tie the game, take the lead, or come on the power play, short-handed or in overtime; the same for goals against. What you don't set plays as the line above it.
-- **FADE IN** and **FADE OUT:** a song ends softly before the puck is dropped, and nothing plays while the puck is in play. **UNDER THE HORN:** how
+- **FADE IN** and **FADE OUT:** a song ends softly before the puck is dropped, and none of your music plays while the puck is in play. **UNDER THE HORN:** how
   loud the intro song stays while the arena's horn sounds.
 - **TEAMS:** other music in one team's arena, for every team of the game. What you don't set there is **DEFAULT**: it plays as in SOUNDTRACK.
 - **PLAYERS:** a goal song for a single player, also for your own pro. It is heard in every arena.
@@ -202,9 +202,12 @@ Good to know:
   Windows' own installer (winget) fetch it; on Linux the button copies the command for your system.
 - **Coming from the Music Manager?** Its settings are copied the first time you open this mode; its own stay as they are. Use one of the two: while
   the Music Manager is open, this page asks you to close it.
+- A moment that you set plays before the line above it, also before a team's own line, unless that team has the same moment set. The goal song of a player comes first.
 - Played with so far, on Linux, with Cider as the music player: songs in the menus, before the game, at whistles and penalties, and a goal horn of
-  one team. Music at the intermission was heard with the separate Music Manager. Goal songs, goal songs of single players, and the music
-  after a win or a loss have not been heard in a match yet.
+  one team. Music at the intermission was heard with the separate Music Manager.
+- Checked in two full matches of the computer against itself, on Linux, with test sounds from files: goal songs, go-ahead and short-handed goals, goals
+  against, power play, penalty kill and goalie pulled, the intro under the horn, and the fades. Not in a match yet: overtime, shootout, fights,
+  goals that tie the game, a music player on the new moments, and goal songs of single players.
 - On Windows nothing of this mode has been tried on a real PC yet. Taking the sound of a music player there is experimental.
 
 ## Start
