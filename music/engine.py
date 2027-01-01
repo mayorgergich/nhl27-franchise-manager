@@ -471,6 +471,7 @@ def main(argv=None):
         sys.stdout = sys.stderr = open(os.devnull, "w")
     if alive(os.path.abspath(a.folder)):
         return 0
+    os.environ["NHL27_MUSIC_FOLDER"] = os.path.abspath(a.folder)       # for the helper that hears the player on Windows
     Engine(os.path.abspath(a.folder), a.port).run()
     return 0
 

@@ -54,6 +54,7 @@ class StartFiles(unittest.TestCase):
             self.assertEqual(main._again()[0], sys.executable)             # started from another program's AppImage
 
 
+@unittest.skipIf(sys.platform == "win32", "Linux")
 class X11Libraries(unittest.TestCase):
     """tools/linux/sitecustomize.py: which copy of the small X11 libraries the AppImage takes."""
 

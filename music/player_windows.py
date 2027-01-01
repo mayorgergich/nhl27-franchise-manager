@@ -21,6 +21,9 @@ def plain(text):
 
 
 def volume_file():
+    """In the folder of the program that makes the music: the Manager's engine names its own."""
+    if os.environ.get("NHL27_MUSIC_FOLDER"):
+        return os.path.join(os.environ["NHL27_MUSIC_FOLDER"], "player-volume.json")
     return os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "nhl27-music-manager", "player-volume.json")
 
 

@@ -261,6 +261,16 @@ class Engine(unittest.TestCase):
         self.assertTrue(json.loads(p.read_text())["mods"][0]["memory"])
 
 
+class WindowsHelper(unittest.TestCase):
+    def test_it_writes_into_the_folder_of_its_program(self):
+        import player_windows
+        with mock.patch.dict(os.environ, APPDATA="x"):
+            os.environ.pop("NHL27_MUSIC_FOLDER", None)
+            self.assertEqual(player_windows.volume_file(), os.path.join("x", "nhl27-music-manager", "player-volume.json"))
+            os.environ["NHL27_MUSIC_FOLDER"] = "mine"
+            self.assertEqual(player_windows.volume_file(), os.path.join("mine", "player-volume.json"))
+
+
 class Used(unittest.TestCase):
     """Is there music of the player's own? Decides whether START asks about online play."""
 
