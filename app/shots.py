@@ -745,6 +745,12 @@ class ShotRunner(QObject):
                 (".x2", lambda: click("scorebug-layout-line", name=True)), (".x3", lambda: click("scorebugShots", name=True)), (".x4", lambda: click("scorebugJoined", name=True)),
                 ("scorebug-shots", lambda: want("shots, the score in the club's colour", [design()[k] for k in ("shots", "joined", "early", "light")], [True] * 4)),
                 (".x5", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-shots-used", lambda: want("in the wide pictures, at its usual place", (spot(), C.WIDE_FRONT[0] in GF.state(sb.folder())["pictures"]), ((40, 36), True))),
+                (".y1", lambda: click("scorebugExport", name=True)), *idle, ("scorebug-export", lambda: want("one file for others", (sb.info["ok"], Path(sb.info["saved"], "MY SCOREBUG TNT.nhlmbug").is_file()), (True, True))),
+                (".y2", lambda: click("scorebugNew", name=True)), *idle, (".y2b", lambda: sb.set("name", "SECOND")), (".y3", lambda: click("scorebugExportAll", name=True)), *idle, (".y3b", lambda: was.append(Path(sb.info["msg"][7:]).name)),
+                (".y4", lambda: sb.importFile(str(next(f for f in Path(sb.info["saved"]).glob("*.nhlmbug") if f.name.upper() == was[-1])))), *idle, (".y4b", lambda: want("nothing twice", (sb.info["msg"], sb.info["owns"]), ("ALREADY HERE", 2))),
+                (".y5", lambda: sb.pick(next(r["key"] for r in sb.info["rows"] if r["name"] == "SECOND"))), (".y5b", lambda: click("scorebugRemove", name=True)), (".y5c", lambda: want("gone", sb.info["owns"], 1)),
+                (".y6", lambda: sb.importFile(str(next(f for f in Path(os.environ["NHL27FM_CSV_DIR"]).rglob("*.nhlmbug") if f.name.upper() == was[-1])))), *idle, ("scorebug-pack", lambda: want("only the missing one comes back", (sb.info["name"], sb.info["msg"], sb.info["owns"], bool(design()["picture"])), ("SECOND", "IMPORTED", 2, True))),
+                (".y7", lambda: click("scorebugRemove", name=True)),
                 (".wx", lambda: sb.pick("")), (".wy", lambda: click("scorebugUse", name=True)), *idle, (".wz", lambda: want("the game's own back", (sb.root(), GF.state(sb.folder())), (own, None))),
             ]
         return [

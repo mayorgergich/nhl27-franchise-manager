@@ -20,7 +20,7 @@ Item {
     Card {
         id: list
         x: 10; y: sp.y0; width: 620; height: sp.ht; title: "SCOREBUGS"
-        tip: "NEW: your own, from a logo, colours and two texts.\nIMPORT: a score clock of another tool (.swf or .nhl27mod), or a finished picture (.png, 600 x 136, or 1920 x 96 for the full bar; see-through where the score is).\nThe installed game is not changed. Offline only.\nWhile one of your own is in use, the score clock of 3-on-3 looks wrong."
+        tip: "NEW: your own, from a logo, colours and two texts.\nIMPORT: a file made with EXPORT (.nhlmbug), a score clock of another tool (.swf or .nhl27mod), or a finished picture (.png, 600 x 136, or 1920 x 96 for the full bar; see-through where the score is).\nThe installed game is not changed. Offline only.\nWhile one of your own is in use, the score clock of 3-on-3 looks wrong."
         ListView {
             id: lv; objectName: "scorebugList"
             readonly property var lines: sp.i.rows || []
@@ -43,6 +43,7 @@ Item {
             x: 14; y: list.bodyHeight - 58; spacing: 10
             Chip { objectName: "scorebugNew"; text: "NEW"; primary: (sp.i.rows || []).length < 2; enabled_: !sp.i.busy; onClicked: Scorebug.new() }
             Chip { objectName: "scorebugImport"; text: "IMPORT"; enabled_: !sp.i.busy; onClicked: dialog.open() }
+            Chip { objectName: "scorebugExportAll"; visible: (sp.i.owns || 0) > 1; text: "EXPORT ALL"; enabled_: !sp.i.busy; onClicked: Scorebug.exportFile(true) }
         }
     }
     Card {
@@ -129,7 +130,8 @@ Item {
                    text: sp.i.stale ? "USE THE CHANGES" : sp.i.old && sp.i.pick ? "MAKE AGAIN" : "USE"; primary: can; enabled_: can; onClicked: Scorebug.use() }
             Chip { objectName: "scorebugRemove"; visible: !!sp.i.pick; text: "REMOVE"; enabled_: !sp.i.inUse && !sp.i.busy; onClicked: Scorebug.remove() }
             Chip { objectName: "scorebugPng"; visible: sp.parts && !(sp.line && !sp.full && sp.d.shots); text: "SAVE AS PNG"; enabled_: !sp.i.busy; onClicked: Scorebug.saveTemplate() }
-            Chip { visible: !!sp.i.saved; text: "SHOW THE PNG"; onClicked: App.openFolder(sp.i.saved) }
+            Chip { objectName: "scorebugExport"; visible: sp.own; text: "EXPORT"; enabled_: !sp.i.busy; onClicked: Scorebug.exportFile(false) }
+            Chip { visible: !!sp.i.saved; text: "SHOW THE FILE"; onClicked: App.openFolder(sp.i.saved) }
             Chip { visible: !!sp.i.folder; text: "GAME FOLDER"; onClicked: App.openFolder(sp.i.folder) }
         }
         Txt { x: 22; y: sp.own ? 746 : 272; width: parent.width - 44; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold
@@ -147,6 +149,6 @@ Item {
         Txt { x: 22; y: one.bodyHeight - 50; width: parent.width - 44; elide: Text.ElideRight; font.pixelSize: 17; font.weight: Font.DemiBold; text: sp.i.startText || ""; color: sp.i.startBad ? "#FF8A8A" : sp.i.canStart ? "#3DDC7A" : "#FFB547" }
     }
     OfflineAsk {}
-    FileDialog { id: dialog; title: "Choose a scorebug"; nameFilters: ["Scorebugs (*.swf *.nhl27mod *.png)", "All files (*)"]; onAccepted: Scorebug.importFile(selectedFile.toString()) }
+    FileDialog { id: dialog; title: "Choose a scorebug"; nameFilters: ["Scorebugs (*.nhlmbug *.swf *.nhl27mod *.png)", "All files (*)"]; onAccepted: Scorebug.importFile(selectedFile.toString()) }
     FileDialog { id: logoDialog; title: "Choose a logo"; nameFilters: ["Pictures (*.png *.jpg *.jpeg *.svg)", "All files (*)"]; onAccepted: Scorebug.logo(selectedFile.toString()) }
 }

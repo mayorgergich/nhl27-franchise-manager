@@ -47,9 +47,16 @@ The clubs, their colours, the score, the shots and the time come from the match.
 
 ## Draw it in another program
 
-1. Make a scorebug in the app and click **SAVE AS PNG**. You get a picture of 1200 x 272 pixels. **SHOW THE PNG** opens its folder.
+1. Make a scorebug in the app and click **SAVE AS PNG**. You get a picture of 1200 x 272 pixels. **SHOW THE FILE** opens its folder.
 2. Change it in GIMP, Photoshop or any program that keeps transparency. Leave the see-through parts see-through: the game writes the clubs, score, shots and time there.
 3. Click **IMPORT** and choose the picture. It must be 600 x 136 or 1200 x 272, a PNG with transparent parts. For the full bar it is 1920 x 96 or 3840 x 192.
+
+## Share it
+
+- **EXPORT** saves the picked scorebug as one `.nhlmbug` file, with its logo and all settings. **SHOW THE FILE** opens its folder.
+- **EXPORT ALL** puts every scorebug of your own into one file.
+- **IMPORT** takes such a file. All scorebugs in it that you do not have yet are added to your list; click **USE** on the one you want.
+- The file holds settings and pictures only. Scorebugs that came from another tool are left out.
 
 ## Bring in a scorebug from another tool
 

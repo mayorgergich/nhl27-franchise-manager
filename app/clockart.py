@@ -50,6 +50,32 @@ def dark(text) -> str:
     return c.name().upper() if c.lightness() <= 90 else QColor.fromHsl(max(c.hslHue(), 0), c.hslSaturation(), 90).name().upper()
 
 
+def tidy(d: dict) -> dict:
+    """A design from elsewhere with only what the page could have made; what is missing or odd is as in a new one."""
+    out = dict(NEW)
+    for k, old in NEW.items():
+        v = d.get(k, old)
+        if k in CHOICES:
+            out[k] = next((x for x in CHOICES[k] if type(x) is type(v) and x == v), old)
+        elif isinstance(old, bool):
+            out[k] = v if isinstance(v, bool) else old
+        elif k in ("strip", "box"):
+            out[k] = dark(colour(v, old)) if k == "box" else colour(v, old)
+        else:
+            out[k] = words(v) if isinstance(v, str) else old
+    out["name"] = out["name"].strip() or NEW["name"]
+    if out["place"] == "full":
+        out["layout"] = "line"
+    if out["whole"]:
+        out["shots"] = False
+    return out
+
+
+def words(text) -> str:
+    """A name or a text as the page keeps it."""
+    return re.sub(r"\s+", " ", "".join(c for c in str(text) if c.isprintable() or c.isspace()))[:60].upper()
+
+
 def _ascent(ttf: bytes) -> float:
     """How far a font's first line lies above its letters' feet, in parts of its size, as the game counts it."""
     at = {ttf[12 + 16 * i:16 + 16 * i]: struct.unpack_from(">I", ttf, 20 + 16 * i)[0] for i in range(struct.unpack_from(">H", ttf, 4)[0])}
@@ -90,8 +116,8 @@ class Kit:
         return f
 
 
-def logo(path, cut=True) -> QImage:
-    """The player's logo without empty edges; with `cut` a plain background around it goes too. An empty image when it can't be read."""
+def raw(path) -> QImage:
+    """The player's logo as it is, at most 600 pixels wide and high. An empty image when it can't be read."""
     read = QImageReader(str(path))
     if bytes(read.format()) in (b"svg", b"svgz") and not read.size().isEmpty():        # drawn, not a picture: as large as it is of use
         read.setScaledSize(read.size().scaled(600, 600, Qt.AspectRatioMode.KeepAspectRatio))
@@ -100,7 +126,14 @@ def logo(path, cut=True) -> QImage:
         return im
     if max(im.width(), im.height()) > 600:
         im = im.scaled(600, 600, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    im = im.convertToFormat(QImage.Format.Format_RGBA8888)
+    return im.convertToFormat(QImage.Format.Format_RGBA8888)
+
+
+def logo(path, cut=True) -> QImage:
+    """The same without empty edges; with `cut` a plain background around it goes too."""
+    im = raw(path)
+    if im.isNull():
+        return im
     w, h = im.width(), im.height()
     px = bytearray(im.constBits())
     if cut and all(px[4 * i + 3] > 250 for i in (0, w - 1, w * (h - 1), w * h - 1)):
@@ -133,7 +166,11 @@ def logo(path, cut=True) -> QImage:
 def whole(path) -> QImage:
     """A finished picture, as big as the layer or a whole number of times bigger; one for the long bar is WIDE."""
     im = QImage(str(path))
-    w, h = C.WIDE if im.width() * C.WIDE[1] == im.height() * C.WIDE[0] else C.SIZE
+    return finished(im, im.width() * C.WIDE[1] == im.height() * C.WIDE[0])
+
+
+def finished(im: QImage, long: bool) -> QImage:
+    w, h = C.WIDE if long else C.SIZE
     if im.isNull():
         raise ValueError("this picture can't be read")
     if im.width() % w or im.height() % h or im.width() // w != im.height() // h:
