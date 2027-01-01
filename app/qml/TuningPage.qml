@@ -158,7 +158,7 @@ Item {
                             Txt { anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 17; color: fl.now !== parent.modelData ? "#8D95A6" : row.s_value !== "" ? "#111" : "white" } } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Tuning.flip(row.s_name) }
                 }
-                Txt { objectName: "reset-" + row.s_name; visible: row.s_value !== ""; x: 850; y: 17; text: "↺"; font.pixelSize: 22; color: rsm.containsMouse ? "white" : "#A9B0BF"
+                Txt { objectName: "reset-" + row.s_name; visible: row.s_value !== ""; x: 850; y: 17; text: "✕"; font.pixelSize: 18; color: rsm.containsMouse ? "white" : "#A9B0BF"
                       MouseArea { id: rsm; anchors.fill: parent; anchors.margins: -8; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Tuning.reset(row.s_name) }
                       Tip { visible: rsm.containsMouse; text: "Back to the game's own value" } }
             }
