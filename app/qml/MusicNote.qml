@@ -4,7 +4,7 @@ import Nhl27
 Item {
     id: n
     readonly property var get: Music.info.get || ({})
-    x: 560; y: 130; width: 1336; height: 38
+    x: 584; y: 130; width: 1312; height: 38
     Txt { objectName: "musicNote"; width: parent.width - (b.visible ? b.width + 14 : 0); anchors.verticalCenter: parent.verticalCenter; visible: text !== ""; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
           text: Music.info.note || ""; color: "#FFB547"; font.pixelSize: 19 }
     Chip { id: b; objectName: "getFfmpeg"; anchors.right: parent.right; visible: !!n.get.button; height: 38; fontSize: 16; text: n.get.button || ""; enabled_: !!n.get.can; onClicked: Music.getFfmpeg()
