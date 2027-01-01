@@ -32,7 +32,7 @@ START, NEED, END, FACTS, MOMENTS, HAPPENS = 1, 2, 3, 4, 5, 6
 TABLE, RULES, CUE, SOUND, REPLACE, POPUP, TAKE = 1, 2, 3, 4, 5, 6, 7
 OWN, SILENT = 1, 2
 LINE_UP, PUCK_DROPPED, WHISTLE, BEGINS = 0x390845E7, 0x1D6B475F, 0x1134A4AC, 0x44B51FF9        # events of the match
-LEAD, LEAD_FIRST = 6.6, 12.3    # seconds from the line-up to the puck, measured in the game: 6.7 to 9.5; the first face-off of a period 12.5 to 14.8
+LEAD, LEAD_PERIOD, LEAD_FIRST = 6.6, 11.4, 13.5        # seconds from the line-up to the puck, measured in the game: 6.7 to 9.5; the first of a period 11.6 and 12.5, of a match 13.6 to 14.8
 CUE_FRAMES = 2 * RATE
 KEEP = 10 * RATE * FRAME
 PORT = 27127
@@ -1217,7 +1217,7 @@ class Manager:
         self.event(event="happens", what="%08x" % what, more=["%x" % x for x in more])
         now = time.monotonic()
         if what == LINE_UP:
-            self.drop, self.dropped = now + (LEAD_FIRST if self.begins or not self.in_play else LEAD), 0
+            self.drop, self.dropped = now + (LEAD if self.in_play and not self.begins else LEAD_PERIOD if self.now.get("Game_PeriodNumber") else LEAD_FIRST), 0
         elif what == BEGINS:                    # the match, or a period
             self.begins = True
         elif what == PUCK_DROPPED:
