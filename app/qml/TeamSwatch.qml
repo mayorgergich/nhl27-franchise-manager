@@ -8,6 +8,7 @@ Rectangle {
     property string was: value
     property var choices: []
     signal chosen(string colour)
+    function pick(colour) { pop.close(); chosen(colour) }        // the page makes its swatches anew with the colour: close first
     width: 46; height: 34; radius: 3; color: value; activeFocusOnTab: true
     border.width: pop.visible || activeFocus || value !== was ? 2 : 1
     border.color: pop.visible || activeFocus ? "white" : value !== was ? App.header.accent : ma.containsMouse ? "#C6CCD8" : "#4A5262"
@@ -35,17 +36,19 @@ Rectangle {
                     model: sw.choices
                     Rectangle {
                         required property string modelData
+                        required property int index
+                        objectName: "pick" + index
                         width: 34; height: 34; radius: 3; color: modelData; border.width: modelData === sw.value ? 3 : 1; border.color: modelData === sw.value ? "white" : pma.containsMouse ? "#C6CCD8" : "#4A5262"
-                        MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { sw.chosen(parent.modelData); pop.close() } }
+                        MouseArea { id: pma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sw.pick(parent.modelData) }
                     }
                 }
             }
             Row { spacing: 10
                   Rectangle { width: 42; height: 42; radius: 3; color: sw.value; border.color: "#4A5262" }
-                  Field { id: fd; objectName: "hex"; width: 150; hint: sw.value; onEntered: if (/^\s*#?[0-9a-f]{6}\s*$/i.test(text)) { sw.chosen(text); pop.close() } } }
+                  Field { id: fd; objectName: "hex"; width: 150; hint: sw.value; onEntered: if (/^\s*#?[0-9a-f]{6}\s*$/i.test(text)) sw.pick(text) } }
             Row { spacing: 10; visible: sw.value !== sw.was
                   Rectangle { width: 42; height: 38; radius: 3; color: sw.was; border.color: "#4A5262" }
-                  Chip { height: 38; fontSize: 16; text: "BACK TO " + sw.was; onClicked: { sw.chosen(sw.was); pop.close() } } }
+                  Chip { objectName: "pickBack"; height: 38; fontSize: 16; text: "BACK TO " + sw.was; onClicked: sw.pick(sw.was) } }
         }
         onOpened: { fd.text = ""; fd.input.forceActiveFocus() }
     }

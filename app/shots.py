@@ -705,7 +705,7 @@ class ShotRunner(QObject):
             (".hq", lambda: click("headRemove")), (".hq2", lambda: want("taken off again", edits().get("LcvS"), 0)),
         ]
 
-    def _team_steps(self, nav):
+    def _teamedit_steps(self, nav):
         """ROSTERS > TEAMS with a real mouse: names, colours, gear, arena and rivals of Montreal; saved, and the names in the second folder."""
         from pathlib import Path
         from PySide6.QtCore import Qt
@@ -747,6 +747,9 @@ class ShotRunner(QObject):
         def club():
             return te.info["club"]
 
+        def first():
+            return club()["colours"][0]["items"][0]["value"]
+
         def names():
             return [x["value"] for x in club()["names"]]
 
@@ -772,6 +775,8 @@ class ShotRunner(QObject):
         return [
             (".ta", lambda: (rm.refresh(), rm.openRoster("base"))), *idle, (".tb", lambda: nav("rteams")), ("teams-open", lambda: want("Montreal, nothing pending", (club()["name"], names(), rm.info["pending"]), ("MONTREAL CANADIENS", ["Montreal", "Canadiens", "Montreal Canadiens", "MTL"], False))),
             (".tc", lambda: click("feprimarycolor")), ("teams-palette", lambda: typed("00c040")),
+            (".tc1", lambda: click("feprimarycolor")), (".tc2", lambda: click("pick3")), (".tc3", lambda: want("a colour of the palette", (first(), named("palette")), (te.info["palette"][3], None))),
+            (".tc4", lambda: click("feprimarycolor")), (".tc5", lambda: click("pickBack")), (".tc6", lambda: want("back to the old one", rm.info["editedTeams"], 0)), (".tc7", lambda: click("feprimarycolor")), (".tc8", lambda: typed("00c040")),
             ("teams-colour", lambda: want("menu colour", (club()["colours"][0]["items"][0]["value"], rm.info["editedTeams"]), ("#00C040", 1))),
             (".td", lambda: click("helmet_2440051")), (".td1", lambda: typed("#8000FF")), ("teams-helmet", lambda: want("helmet colour", [x["value"] for x in club()["gear"][0]["items"] if x["key"] == "2440051"], ["#8000FF"])), ("teams-helmet-drawn", lambda: want("the picture is that colour", (sorted(club()["pictures"]), purple()), (["gloves", "helmet"], True))),
             (".te", lambda: click("gloves_2440051")), (".te1", lambda: typed("zzz")), (".te2", lambda: want("no colour: nothing", [x["text"] for x in te.changes()], ["MENUS · HELMET"])), (".te3", lambda: [QTest.keyClick(w, Qt.Key.Key_Escape) for _ in range(2)]), (".te4", lambda: want("Esc empties, then closes the palette", w.property("page"), "rteams")),
@@ -1565,7 +1570,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._head_steps(nav)) if script == "heads" else \
-            (lambda: self._team_steps(nav)) if script == "teamedit" else \
+            (lambda: self._teamedit_steps(nav)) if script == "teamedit" else \
             (lambda: self._guide_steps(nav)) if script in ("guidebug", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
