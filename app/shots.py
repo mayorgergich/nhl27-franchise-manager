@@ -706,7 +706,7 @@ class ShotRunner(QObject):
         ]
 
     def _teamedit_steps(self, nav):
-        """ROSTERS > TEAMS with a real mouse: names, colours, gear, arena and rivals of Montreal; saved, and the names in the second folder."""
+        """ROSTERS > TEAMS with a real mouse: names, colours, gear and arena of Montreal; saved, and the names in the second folder."""
         from pathlib import Path
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
@@ -763,7 +763,7 @@ class ShotRunner(QObject):
             row = RT.rows(t, c)[15]
             hats, menu = RT.gear(r.db.table(RT.GEAR), 15), RT.menu(r.db.table(RT.JERSEY), 15)
             shell = lambda key: RT.worn(hats, RT.HELMET, int(key.split("_")[0]), int(key.split("_")[2]))["zones"][0]                             # noqa: E731
-            return RT.read(t, c, row, "feprimarycolor"), RT.read(t, c, row, "rivalteam"), *(shell(next(x["key"] for x in menu if x[k])) == 0x8000FF for k in ("home", "away"))
+            return RT.read(t, c, row, "feprimarycolor"), *(shell(next(x["key"] for x in menu if x[k])) == 0x8000FF for k in ("home", "away"))
 
         def worn(what):
             return {te._now(RT.GEAR, te._worn(15, what, j)["row"], "zone1") for j in te._jerseys(15).values()}
@@ -788,15 +788,15 @@ class ShotRunner(QObject):
             (".tf1", lambda: click("gearJersey")), (".tf1a", lambda: [QTest.keyClick(w, k) for k in (*[Qt.Key.Key_Up] * 30, Qt.Key.Key_Return)]), (".tf1b", lambda: want("HOME from the list, its helmet not yet on all", (club()["jersey"], club()["toAll"]), ("HOME", "wait"))),
             (".tf2", lambda: click("gloves_2440051")), (".tf3", lambda: typed("00FF00")), (".tf4", lambda: want("one set's gloves", len(worn("gloves")) > 1, True)), (".tf5", lambda: click("gearToAll")),
             ("teams-all", lambda: want("every jersey, coloured before", (worn("gloves"), worn("helmet"), club()["toAll"]), ({0x00FF00}, {0x8000FF}, "done"))), (".tf6", lambda: te.setJersey("AWAY")), ("teams-all-away", lambda: want("the away set shows it", club()["gear"][0]["items"][0]["value"], "#8000FF")),
-            (".tg", lambda: (te.setLink("rival", "TORONTO MAPLE LEAFS"), te.setLink("horn", "TORONTO MAPLE LEAFS"), te.setArenaName("Test Arena"))),
-            ("teams-links", lambda: want("rival, horn, arena name", (club()["rival"], club()["horn"], club()["arenaName"]), ("TORONTO MAPLE LEAFS", "TORONTO MAPLE LEAFS", "Test Arena"))),
+            (".tg", lambda: (te.setLink("horn", "TORONTO MAPLE LEAFS"), te.setArenaName("Test Arena"))),
+            ("teams-links", lambda: want("horn, arena name", (club()["horn"], club()["arenaName"]), ("TORONTO MAPLE LEAFS", "Test Arena"))),
             (".th", lambda: te.setLink("arena", "TORONTO MAPLE LEAFS")), ("teams-arena", lambda: want("another club's arena", (club()["arena"], club()["ownArena"]), ("TORONTO MAPLE LEAFS", False))), (".th1", lambda: te.setLink("arena", "OWN")),
             (".ti", lambda: write("name_city", "Testville")), (".ti1", lambda: write("name_nickname", "Bears")), (".ti2", lambda: write("name_abbr", "tor")),
             ("teams-taken", lambda: want("TOR is taken, the full name follows", (names(), te.info["names"]["error"]), (["Testville", "Bears", "Testville Bears", "MTL"], "TOR IS TORONTO MAPLE LEAFS"))),
             (".tj", lambda: write("name_abbr", "tst")), ("teams-names", lambda: want("names wait", (names()[3], te.info["names"]["wait"]), ("TST", True))),
             (".tk", lambda: click("namesToGame")), *idle, *idle, ("teams-in-game", lambda: want("in the game's second folder, in every language", (te.info["names"]["inGame"], texts(sb.folder()), sb.root() == sb.folder()), (True, new * 2, True))),
-            (".tl", lambda: nav("rsave")), ("teams-pending", lambda: want("one team on the SAVE page", [(x["name"], x["text"]) for x in rm.changes], [("MONTREAL CANADIENS", "MENUS · HELMET · GLOVES · RIVAL · GOAL HORN · ARENA NAME")])),
-            (".tm", lambda: rm.save()), *idle, *idle, ("teams-saved", lambda: want("in the new roster", (rm.info["msgOk"], written(), rm.info["pending"]), (True, (0x00C040, 27, True, True), False))),
+            (".tl", lambda: nav("rsave")), ("teams-pending", lambda: want("one team on the SAVE page", [(x["name"], x["text"]) for x in rm.changes], [("MONTREAL CANADIENS", "MENUS · HELMET · GLOVES · GOAL HORN · ARENA NAME")])),
+            (".tm", lambda: rm.save()), *idle, *idle, ("teams-saved", lambda: want("in the new roster", (rm.info["msgOk"], written(), rm.info["pending"]), (True, (0x00C040, True, True), False))),
             (".tn", lambda: nav("rteams")), ("teams-again", lambda: want("opened again", (club()["colours"][0]["items"][0]["value"], names()[2]), ("#00C040", "Testville Bears"))),
             (".to", lambda: click("teamRevert")), (".to1", lambda: want("names undone, the roster's stay", (names()[2], te.info["names"]["wait"]), ("Montreal Canadiens", True))),
             (".tp", lambda: click("namesToGame")), *idle, *idle, ("teams-back", lambda: want("no second folder left", (sb.folder().exists(), te.info["names"]["wait"]), (False, False))),

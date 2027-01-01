@@ -1,6 +1,6 @@
 import QtQuick
 import Nhl27
-// ROSTERS > TEAMS: left the clubs, right one of them: names, colours, helmets and gloves, arena and rivals
+// ROSTERS > TEAMS: left the clubs, right one of them: names, colours, helmets and gloves, arena
 Item {
     id: tp
     readonly property var i: TeamEdit.info || ({})
@@ -89,7 +89,7 @@ Item {
                         text: tp.n.working || tp.n.error || (tp.n.choose && tp.n.inGame ? "CHOOSE THIS GAME IN FACEOFF:  " + tp.n.choose : tp.n.inGame ? "IN THE GAME" : "")
                         color: tp.n.working ? "#C6CCD8" : tp.n.error ? "#FF8A8A" : "#3DDC5A" } }
 
-            // arena and rivals
+            // arena
             Hdr { x: 24; y: 340; text: "ARENA" }
             Column {
                 x: 24; y: 374; spacing: 12
@@ -98,12 +98,6 @@ Item {
                 Column { visible: !!tp.c.hasArena && !!tp.c.ownArena; spacing: 4
                          Cap { text: "ARENA NAME" }
                          Edit { objectName: "arenaName"; width: 600; value: tp.c.arenaName || ""; onDone: (v) => TeamEdit.setArenaName(v) } }
-            }
-            Hdr { x: 24; y: 570; text: "RIVALS" }
-            Column {
-                x: 24; y: 604; spacing: 12
-                Drop { objectName: "rival"; width: Math.min(natural, 600); label: "FIRST"; value: tp.c.rival || ""; options: tp.c.rivals || []; onPicked: (v) => TeamEdit.setLink("rival", v) }
-                Drop { objectName: "rival2"; width: Math.min(natural, 600); label: "SECOND"; value: tp.c.rival2 || ""; options: tp.c.rivals || []; onPicked: (v) => TeamEdit.setLink("rival2", v) }
             }
 
             Rectangle { x: 664; y: 96; width: 1; height: parent.height - 120; color: "#18FFFFFF" }

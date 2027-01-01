@@ -1,6 +1,6 @@
-"""ROSTERS > TEAMS: the colours, gear, arena and rivals of a club, and its names.
+"""ROSTERS > TEAMS: the colours, gear and arena of a club, and its names.
 
-Colours, helmets, gloves, arena and rivals lie in the roster: they are pending edits of the open one (rosters_page `_cells`) and go into
+Colours, helmets, gloves and the arena lie in the roster: they are pending edits of the open one (rosters_page `_cells`) and go into
 the new roster with SAVE. The names the game shows come from its language files: they are kept in the settings as team_names
 {club: {"row", "art", "city", "nickname", "name", "abbr"}} (only what was changed) and go into the game's second folder (app.scorebug_page).
 Gear is a list of colours for a jersey or for all without one of their own; a helmet uses the first three (shell, trim, the maker's
@@ -30,7 +30,7 @@ GEAR = {"helmet": (RT.HELMET, 3), "gloves": (RT.GLOVES, 12)}         # kind, the
 PALETTE = ["#FFFFFF", "#C8C8C8", "#7A7F87", "#202020", "#000000", "#C8102E", "#7C2529", "#FF4C00", "#F47A38", "#FFB81C", "#B9975B", "#FCF200",
            "#00843D", "#154734", "#006D75", "#99D9D9", "#6CACE4", "#0038A8", "#041E42", "#253B73", "#5F259F", "#8000FF", "#F4B6C8", "#FF2FA0"]
 NAMES = {"city": 24, "nickname": 24, "name": 40, "abbr": 4}          # how long each may be
-OWN, NONE = "OWN", "NONE"
+OWN = "OWN"
 
 
 def colour(v: int) -> str:
@@ -260,7 +260,7 @@ class TeamsEditor(QObject):
 
     # ------------------------------------------------------------ for the page
     def _near(self, club) -> list[int]:
-        """The clubs to choose from for an arena, a horn or a rival: the league's, and the NHL's."""
+        """The clubs to choose from for an arena or a horn: the league's, and the NHL's."""
         mine = self._clubs[club]["leagueName"]
         return sorted((n for n, x in self._clubs.items() if n != club and x["leagueName"] in ("NHL", mine)), key=lambda n: (self._clubs[n]["leagueName"] != "NHL", self._clubs[n]["fullName"]))
 
@@ -298,11 +298,10 @@ class TeamsEditor(QObject):
             slots, mine, also = self._colours_of(n, what), self._worn(n, what), self._with(n, what)
             gear.append({"key": what, "title": what.upper(), "also": ", ".join(also), "count": len(also),
                          "items": [{"key": str(z), "value": colour(self._now(RT.GEAR, mine["row"], at[0])), "was": colour(z)} for z, at in slots.items()]})
-        rival = lambda f: self._clubs[v]["fullName"].upper() if (v := self._now(RT.TEAM, row, f)) in self._clubs else NONE       # noqa: E731
         return {"row": n, "name": x["fullName"].upper(), "league": x["leagueName"].upper(), "logo": MD.club_logo(x["fullName"]), "edited": any(c["row"] == n for c in self.changes()) or bool(new),
                 "names": [{"key": k, "label": t, "value": new.get(k, plain[k]), "new": k in new, "max": NAMES[k]} for k, t in (("city", "CITY"), ("nickname", "NICKNAME"), ("name", "FULL NAME"), ("abbr", "SHORT NAME"))],
                 "colours": colours, "gear": gear, "pictures": self._pictures(n), "looking": self._looking, "shirt": MD.jersey_url(self._shown(n)[2]), "jerseys": jerseys, "jersey": self._chosen(n), "toAll": "" if not spread else "done" if all(self._now(RT.GEAR, *at) == v for at, v in spread.items()) else "wait",
-                "near": [OWN, *near], "rivals": [NONE, *near], "rival": rival("rivalteam"), "rival2": rival("rivalteam2"), "hasArena": arena is not None, "ownArena": own,
+                "near": [OWN, *near], "hasArena": arena is not None, "ownArena": own,
                 "arena": OWN if own else self._owner_name(self._now(RT.TEAM, row, "arenaid")), "horn": self._horn(arena) if arena is not None else "",
                 "arenaName": self._now(RT.ARENA, arena, ARENA_NAME) if arena is not None else ""}
 
@@ -323,7 +322,7 @@ class TeamsEditor(QObject):
             return []
         teams, out = {r: n for n, r in self._at[RT.TEAM].items()}, {}
         arenas = {r: self._owner.get(n) for n, r in self._at[RT.ARENA].items()}
-        words = {name: t for t, fields in COLOURS for name in fields} | {"rivalteam": "RIVAL", "rivalteam2": "SECOND RIVAL", "arenaid": "HOME ARENA", ARENA_NAME: "ARENA NAME", HORN: "GOAL HORN", LIGHTS: "CROWD LIGHTS"}
+        words = {name: t for t, fields in COLOURS for name in fields} | {"arenaid": "HOME ARENA", ARENA_NAME: "ARENA NAME", HORN: "GOAL HORN", LIGHTS: "CROWD LIGHTS"}
         kinds = {k: what.upper() for what, (k, _) in GEAR.items()}
         for (table, row, name) in self.r._cells:
             if table == RT.GEAR:
@@ -390,13 +389,11 @@ class TeamsEditor(QObject):
 
     @Slot(str, str)
     def setLink(self, what, club):
-        """what: rival, rival2, arena, horn; club: a name of the list, OWN or NONE."""
+        """what: arena, horn; club: a name of the list or OWN."""
         n = self._club_named(club)
 
         def work(team, arena):
-            if what in ("rival", "rival2") and (n is not None or club == NONE):
-                self._put(RT.TEAM, team, {"rival": "rivalteam", "rival2": "rivalteam2"}[what], -1 if n is None else n)
-            elif n is not None and self._arena_row(n) is None or n is None and club != OWN:
+            if n is not None and self._arena_row(n) is None or n is None and club != OWN:
                 return
             elif what == "arena":
                 self._put(RT.TEAM, team, "arenaid", self._was(RT.TEAM, team if n is None else self._at[RT.TEAM][n], "arenaid"))

@@ -93,7 +93,7 @@ Start from the default roster of your own copy of the game or from a custom rost
 - **Moves:** put a player on any club in the NHL, AHL, ECHL, PWHL, junior or Europe, or swap two players. A
   spare takes the free place in the old club's lines.
 - **New players:** copy a similar player, then choose the name, the club and whether to keep the X-Factors.
-- **Teams:** change a club's names, colours, helmets, gloves, goal horn, arena and rivals, with a picture of the equipment as you pick colours. [How it works](docs/TEAMS.md)
+- **Teams:** change a club's names, colours, helmets, gloves, goal horn and arena, with a picture of the equipment as you pick colours. [How it works](docs/TEAMS.md)
 - **Headshots:** give any player your own photo. The app cuts out a plain background and places it like the game's portraits. [How it works](docs/HEADSHOTS.md)
 - **All fields:** every value the roster holds for a player, with a search. Most of them can be changed.
 - **Spreadsheet (CSV):** export every field of every player, or of one league, and open the files in Excel, LibreOffice or

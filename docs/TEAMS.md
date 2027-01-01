@@ -1,6 +1,8 @@
-# Teams: names, colours, helmets, gloves, arena and rivals
+# Teams: names, colours, helmets, gloves and arena
 
 Change a club of any league: give it a new name, other colours, another goal horn.
+
+![The TEAMS page: new names, a purple helmet and green gloves, drawn as they are picked](roster-teams.jpg)
 
 1. Close the game. Open **Rosters** and a roster, then **TEAMS**, and pick a club. The search finds every league.
 2. Change what you like. A click on a colour opens the palette; any other colour goes in as a code such as `#00C040`.
