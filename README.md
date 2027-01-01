@@ -166,8 +166,8 @@ Good to know:
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.
 - A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.
-- On/off settings work both ways, also the ones that are off in the normal game, such as **Puck hops**. Numbers that are 0 in the normal game
-  can't be changed yet.
+- On/off settings work both ways, also the ones that are off in the normal game, such as **Puck hops**, and numbers that are 0 can be changed too.
+- Some settings have two names in the game. The search finds both, and the tip shows them.
 - Your own music from the [Music](#music) mode starts together with the presets.
 - On Windows the app adds one option to Faceoff's settings for NHL 27 while it waits for **PLAY**, and takes it out again when the game runs.
 - Played with so far, on Linux: both included presets, decimals made on the Tuning page, **Bouncy puck** together with own music, and **Puck hops**
@@ -244,8 +244,10 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 - **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster or a pro is saved
   only while it is closed.
 - The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu, or **INSTALL FFMPEG** in the Music mode (then winget
-  downloads FFmpeg). For updates it asks GitHub for the newest version
-  number and offers the download page. It sends nothing about you or your saves, and it installs nothing by itself.
+  downloads FFmpeg). For updates it asks GitHub for the newest version; nothing about you is sent.
+- **Updating:** when there is a newer version, **UPDATE TO** in the same menu downloads it, checks it and starts the app again. Your old version is
+  replaced only after the new one has started once on your computer, and comes back if it ends at once. Settings, saves and your own files stay.
+  With NHL 27 running or unsaved edits it waits: press **RESTART TO UPDATE** later. **WHAT'S NEW** opens the download page.
 
 Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager` (Windows) or
 `~/.local/share/nhl27-franchise-manager` (Linux). The folder still has the app's first name, so that nothing is lost.

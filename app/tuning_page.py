@@ -226,7 +226,7 @@ class TuningBoard(QObject):
             v = getattr(s, what)
             return "" if s.type == "bool" or v is None else _show(v)
         if what == "mid":
-            return -1.0 if s.type == "bool" or s.least is None or s.most is None or s.most <= s.least or s.where is None else middle(s)
+            return -1.0 if s.type == "bool" or s.least is None or s.most is None or s.most <= s.least else middle(s)
         if what == "spot":
             if self.field(name, "mid") < 0:
                 return 0.0
@@ -240,10 +240,11 @@ class TuningBoard(QObject):
         """What it changes (BASICS) or where it belongs and the game's own words for it (the rest); always the game's name."""
         _, group, label, raw = self._s[name]
         b = TT.basics().get(name)
+        also = f"  ·  also {raw}" if GP.SECOND.fullmatch(raw) and raw != name else ""
         if b:
-            return f"{b.title}\n{TT.tip(name)}"
+            return f"{b.title}\n{TT.tip(name)}{also}"
         said = [label] + ([raw] if raw.lower() != label.lower() and " " in raw else []) + [TT.where(group)]
-        return "\n".join(said) + f"\n\nName in the game: {name}"
+        return "\n".join(said) + f"\n\nName in the game: {name}{also}"
 
     def _favs(self):
         return self.b.home.settings().get("preset_favourites", [])

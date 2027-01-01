@@ -27,7 +27,7 @@ from PySide6.QtCore import Qt, QtMsgType, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 
-from nhl27core import gamedata                          # noqa: E402
+from nhl27core import gamedata, selfupdate              # noqa: E402
 from nhl27core.settings import Settings                 # noqa: E402  (nothing here may load the game's data yet)
 
 HERE = Path(__file__).resolve().parent
@@ -108,7 +108,14 @@ def _folder(given, known) -> Path | None:
 def main(argv=None):
     global LOG
     argv = sys.argv[1:] if argv is None else argv
+    if argv == ["--check-start"]:                      # asked by an older version before it makes room for this one
+        _qt_app()
+        import app.window                              # noqa: F401  every part of the program
+        from nhl27core.store import APP_VERSION
+        print(f"NHL 27 Manager {APP_VERSION}", flush=True)
+        return 0
     args = parse_args(argv)
+    failed_update = "" if args.setup_window else selfupdate.settle()
     if args.home:
         os.environ["NHL27FM_HOME"] = str(Path(args.home).expanduser().resolve())
     home = Settings()
@@ -136,7 +143,7 @@ def main(argv=None):
         if save_dir is None:
             return 1
     from app.window import open_window
-    code = open_window(_qt_app(), args, home, save_dir, game_dir)
+    code = open_window(_qt_app(), args, home, save_dir, game_dir, failed_update)
     if code == FOLDERS:                                # FOLDERS on the picker: start again at the first-start window
         subprocess.Popen([*_again(), *(a for a in argv if a != "--setup"), "--setup"])
         code = 0

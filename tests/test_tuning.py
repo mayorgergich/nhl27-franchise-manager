@@ -17,7 +17,7 @@ GAME = os.environ.get("NHL27FM_TEST_GAME", "")
 
 
 def setting(default, least, most, kind="float"):
-    return GP.Setting("gTest", kind, default, least, most, 1, 1, 1)
+    return GP.Setting("gTest", kind, default, least, most, 1, 1)
 
 
 class Slider(unittest.TestCase):
@@ -54,10 +54,10 @@ class Slider(unittest.TestCase):
     def test_every_setting_of_the_game(self):
         n = 0
         for s, *_ in GP.Game(GAME).all_settings():
-            if s.type != "bool" and s.least is not None and s.most is not None and s.most > s.least and s.where is not None:
+            if s.type != "bool" and s.least is not None and s.most is not None and s.most > s.least:
                 self.check(s)
                 n += 1
-        self.assertGreater(n, 10000)
+        self.assertGreater(n, 18000)
 
 
 class PuckHops(unittest.TestCase):

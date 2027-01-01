@@ -11,6 +11,10 @@ from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QTimer
 from nhl27core import ratings as R
 
 
+if sys.stdout:
+    sys.stdout.reconfigure(errors="backslashreplace")       # a Windows console without our signs
+
+
 class ShotRunner(QObject):
     """Drives the window through the screens and saves window grabs (offscreen tests)."""
 
@@ -2130,6 +2134,7 @@ class ShotRunner(QObject):
 
         def fake():                                                                        # no test goes online or opens a browser
             UP.updates.check = lambda now: answers.pop(0)
+            up._kind = ""                                                                  # a copy that can't replace itself
             UP.QDesktopServices = type("Opened", (), {"openUrl": staticmethod(lambda u: opened.append(u.toString()))})
 
         def press(name, label, state, after):
@@ -2137,7 +2142,15 @@ class ShotRunner(QObject):
         update = [(".u", fake), (".u", lambda: click("BE A PRO", ymax=60)), ("bapclicks-update-menu", lambda: want("nothing asked by itself", (up.state, len(answers)), ("", 3))),
                   *press("bapclicks-update-failed", "CHECK FOR UPDATES", "failed", "TRY AGAIN"), *press("bapclicks-update-current", "TRY AGAIN", "current", "UP TO DATE"),
                   *press("bapclicks-update-newer", "UP TO DATE", "newer", "GET VERSION 99.10.12"), (".u", lambda: click("GET VERSION 99.10.12")),
-                  (".u", lambda: want("opens the download page", opened, [UP.updates.page("99.10.12")])), (".u", lambda: move(at("CLOSEST TO +1")))]
+                  (".u", lambda: want("opens the download page", opened, [UP.updates.page("99.10.12")])),
+                  (".u", lambda: (setattr(up, "_kind", "linux"), setattr(up, "_fetch", lambda *a: None), setattr(up, "_waits", lambda: "close NHL 27 first"), up.changed.emit())),
+                  (".u", lambda: click("UPDATE TO 99.10.12")), (".u", lambda: up._on_step("loading", 45)),
+                  ("bapclicks-update-loading", lambda: want("downloading", (up.label, up.small), ("DOWNLOADING 45 %", f"{up.version}  →  99.10.12  ·  45 %"))),
+                  (".u", lambda: click("WHAT'S NEW")), (".u", lambda: want("what is new", len(opened), 2)), (".u", lambda: click("BE A PRO", ymax=60)),
+                  (".u", lambda: click("DOWNLOADING 45 %")), (".u", lambda: want("a click stops it", up._stop.is_set(), True)),
+                  (".u", lambda: up._on_end("stopped")), (".u", lambda: want("stopped", up.state, "newer")),
+                  (".u", lambda: up._on_end("")), ("bapclicks-update-ready", lambda: want("ready, but the game runs", (up.state, up.label), ("ready", "RESTART TO UPDATE"))),
+                  (".u", lambda: (up._on_end("stopped"), setattr(up, "_state", "current"), up.changed.emit())), (".u", lambda: move(at("CLOSEST TO +1")))]
         return [("bapclicks-home", lambda: want("opens on HOME", page(), "bhome")), *update,
                 *link("SKILL POINTS", "bskill"), *link("LINE & GRADES", "bline"), *link("ALL RATINGS", "bpro"), *link("PLAN", "benergy"),
                 (".c", lambda: click(bp.home["next"][1]["label"], ymin=344)), (".c", lambda: want("a trait card", page(), "bskill")),

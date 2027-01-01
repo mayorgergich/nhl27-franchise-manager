@@ -1,7 +1,7 @@
 """Is there a newer version? Asks GitHub's public list of releases, and only when the player presses the button.
 
-Nothing about the player or the computer is sent. The answer is used for one thing, the newest version's number; the page to
-open is built here from that number, never taken from the answer."""
+Nothing about the player or the computer is sent. From the answer come the newest version's number and the size and SHA-256 of its
+download; the addresses are built here from that number, never taken from the answer. nhl27core.selfupdate does the rest."""
 from __future__ import annotations
 
 import json
@@ -35,6 +35,22 @@ def newest(releases) -> str:
 def page(version: str) -> str:
     n = number(version)
     return f"{PAGE}/tag/v{'.'.join(map(str, n))}" if n else PAGE
+
+
+def package(version: str, name: str) -> tuple[int, str]:
+    """(size, SHA-256) of a version's file as GitHub lists them. LookupError: not there."""
+    for r in fetch():
+        if isinstance(r, dict) and not r.get("draft") and number(r.get("tag_name", "")) == number(version):
+            for a in r.get("assets", []):
+                m = re.fullmatch(r"sha256:([0-9a-f]{64})", str(a.get("digest")))
+                if a.get("name") == name and m and isinstance(a.get("size"), int) and 0 < a["size"] < 500_000_000:
+                    return a["size"], m[1]
+    raise LookupError(name)
+
+
+def open_file(version: str, name: str, timeout: float = 30):
+    url = f"{PAGE}/download/v{'.'.join(map(str, number(version)))}/{name}"
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "nhl27-franchise-manager"}), timeout=timeout, context=_context())
 
 
 def _context() -> ssl.SSLContext:

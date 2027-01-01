@@ -86,7 +86,7 @@ def spell(label) -> str:
 def title(name, label="") -> str:
     """What a setting is called on the page."""
     b = basics().get(name)
-    return b.title if b else spell(label or name)
+    return b.title if b else spell(name.partition(":")[0] if not label or re.fullmatch(r"g[A-Z]\w+", label) else label)        # a name as label is often another setting's
 
 
 def label(name, given) -> str:
