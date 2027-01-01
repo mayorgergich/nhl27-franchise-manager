@@ -154,8 +154,8 @@ Good to know:
 - Settings that are 0 or off in the normal game can't be changed yet.
 - Your own music from the [Music](#music) mode starts together with the presets.
 - On Windows the app adds one option to Faceoff's settings for NHL 27 while it waits for **PLAY**, and takes it out again when the game runs.
-- Played with so far, on Linux: both included presets and decimals made on the Tuning page. They were started in another way than with
-  the button here: with presets, **START NHL 27** has not been tried in the game yet. Whole numbers and on/off settings have not been
+- Played with so far, on Linux: both included presets, decimals made on the Tuning page, and **Bouncy puck** together with own music. They were
+  started in another way than with the button here: with presets, **START NHL 27** has not been tried in a match yet. Whole numbers and on/off settings have not been
   played with either.
 
 <!-- pictures -->
@@ -191,7 +191,8 @@ Good to know:
 - **Coming from the Music Manager?** Its settings are copied the first time you open this mode; its own stay as they are. Use one of the two: while
   the Music Manager is open, this page asks you to close it.
 - Played with so far, on Linux, with Cider as the music player: songs in the menus, before the game, at whistles and penalties, and a goal horn of
-  one team. Goal songs, goal songs of single players, intermission, win and loss have not been heard in a game with this version.
+  one team. Music at the intermission was heard with the separate Music Manager. Goal songs, goal songs of single players, and the music
+  after a win or a loss have not been heard in a match yet.
 - On Windows nothing of this mode has been tried on a real PC yet. Taking the sound of a music player there is experimental.
 
 ## Start
