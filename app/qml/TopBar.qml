@@ -29,11 +29,11 @@ Item {
         Text { id: nm; x: 22; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.StyledText; color: "white"
                text: "NHL<font color=\"" + String(tb.accent) + "\">27</font>"
                font.family: "Archivo W118"; font.weight: Font.ExtraBold; font.pixelSize: 22 }
-        Txt { x: 23; y: 43; text: Updates.version; font.pixelSize: 13; font.weight: Font.DemiBold; color: "#8D95A6" }
+        Txt { x: 23; y: 43; text: Updates.small; font.pixelSize: 13; font.weight: Font.DemiBold; color: "#8D95A6" }
         Txt { id: md; x: nm.x + nm.implicitWidth + 10; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 15; color: "#A9B0BF"
               text: win.fr ? "FRANCHISE" : win.bp ? "BE A PRO" : win.mus ? "MUSIC" : win.mods ? "MODS" : "ROSTERS" }
         Chevron { x: md.x + md.implicitWidth + 7; anchors.verticalCenter: parent.verticalCenter }
-        Rectangle { visible: Updates.state === "newer"; x: md.x + md.implicitWidth - 1; y: 17; width: 8; height: 8; radius: 4; color: "#3DDC7A" }      // a newer version was found
+        Rectangle { visible: Updates.known; x: md.x + md.implicitWidth - 1; y: 17; width: 8; height: 8; radius: 4; color: "#3DDC7A" }      // a newer version was found
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: "#232936" }
         MouseArea { id: bma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: tb.open = tb.open === "mode" ? "" : "mode" }
@@ -135,7 +135,7 @@ Item {
         x: tb.open === "club" ? Math.min(1920 - width - 10, right.x + club.x) : tb.open === "mode" ? 0 : tb.menuX(tb.open)
         y: 63; radius: 4; color: "#11141B"; border.color: "#394153"
         width: tb.open === "club" ? 470 : tb.open === "mode" ? 236 : 292
-        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? 6 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12 + (tb.open === "mode" ? 11 : 0))
+        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? Updates.known ? 7 : 6 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12 + (tb.open === "mode" ? 11 : 0))
         HoverHandler { id: dropHover; onHoveredChanged: if (!hovered) closer.restart() }
         MouseArea { anchors.fill: parent }       // clicks between the rows stay here
         component Line: Item {
@@ -160,8 +160,9 @@ Item {
                 Line { required property var modelData; label: modelData[1]; on: win.mode === modelData[0]; onClicked: win.setMode(modelData[0]) }
             }
             Item { visible: tb.open === "mode"; width: 236; height: 11; Rectangle { x: 22; y: 5; width: 192; height: 1; color: "#394153" } }
-            Line { visible: tb.open === "mode"; width: 236; stay: Updates.state !== "newer"; on: Updates.state === "newer"
-                   label: Updates.label; hint: Updates.state === "newer" ? "›" : Updates.version; onClicked: Updates.press() }
+            Line { visible: tb.open === "mode"; width: 236; stay: true; on: Updates.known
+                   label: Updates.label; hint: Updates.state === "loading" ? "✕" : Updates.known ? "" : Updates.version; onClicked: Updates.press() }
+            Line { visible: tb.open === "mode" && Updates.known; width: 236; label: "WHAT'S NEW"; hint: "›"; onClicked: Updates.news() }
         }
         Column {                                 // the franchise: name, GM, its settings, the game's state
             id: clubCol

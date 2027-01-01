@@ -74,7 +74,7 @@ def _start_mode(args, save_dir) -> str:
     return "beapro" if places.only_careers(save_dir) else "rosters" if places.only_rosters(save_dir) else "franchise"
 
 
-def open_window(app, args, home, save_dir, game_dir=None) -> int:
+def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> int:
     if gamedata.unresolved:                    # loaded before the game's texts were read: the pages would show placeholders
         raise RuntimeError(f"texts of the game are missing in {', '.join(sorted(gamedata.unresolved))}")
     home = store.Home(home.root)
@@ -132,8 +132,6 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(BeAProBoard, "Nhl27", 1, 0, "BeAPro", beapro)
     pro_edit = ProEdit(beapro, backend)        # their EDIT page, the one that writes BeAPro saves
     qmlRegisterSingletonInstance(ProEdit, "Nhl27", 1, 0, "ProEdit", pro_edit)
-    updates = UpdateBoard(backend)             # CHECK FOR UPDATES in the NHL27 menu
-    qmlRegisterSingletonInstance(UpdateBoard, "Nhl27", 1, 0, "Updates", updates)
     presets = PresetsBoard(backend, save_dir, game_dir, allow_start=not args.shot)      # MODS: presets, and NHL 27 started with them
     qmlRegisterSingletonInstance(PresetsBoard, "Nhl27", 1, 0, "Presets", presets)
     music = MusicBoard(backend, presets, free_port() if args.shot else None)            # MUSIC; the picture scripts never take the game's own port
@@ -150,6 +148,18 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(ScorebugBoard, "Nhl27", 1, 0, "Scorebug", scorebug)
     heads = HeadshotBoard(backend, roster_mgr, scorebug)         # own photos as portraits, in that folder too
     qmlRegisterSingletonInstance(HeadshotBoard, "Nhl27", 1, 0, "Heads", heads)
+
+    def unsaved() -> str:
+        """What closing the window would lose or break off (a franchise's changes are kept as a draft)."""
+        if backend._busy or roster_mgr._saving or unlock._saving or scorebug._busy or heads._busy or files._busy or pro_edit._save["state"] == "working":
+            return "wait until the app has finished its work"
+        if roster_mgr._edits or roster_mgr._ops or unlock.info["pending"]:
+            return "save or discard your roster edits first"
+        if pro_edit._page.get("changes"):
+            return "save or discard your Be a Pro edits first"
+        return "save or discard your preset first" if tuning._d and tuning._d["dirty"] else ""
+    updates = UpdateBoard(backend, unsaved, lambda: win.property("mode"))                # CHECK FOR UPDATES in the NHL27 menu
+    qmlRegisterSingletonInstance(UpdateBoard, "Nhl27", 1, 0, "Updates", updates)
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
@@ -165,6 +175,8 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     QTimer.singleShot(0, backend.start)
     if mode != "franchise":                         # after backend.start: the picker can't take the page
         QTimer.singleShot(0, lambda: QMetaObject.invokeMethod(win, "setMode", Q_ARG("QVariant", mode)))
+    if failed_update:
+        QTimer.singleShot(1500, lambda: backend.toast.emit(f"not updated: {failed_update}", "error"))
     if args.shot:
         if args.window:
             w, h = (int(v) for v in args.window.lower().split("x"))

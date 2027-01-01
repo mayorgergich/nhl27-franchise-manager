@@ -244,8 +244,10 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 - **APPLY** waits until NHL 27 is closed, or until you confirm that you are at the main menu. A roster or a pro is saved
   only while it is closed.
 - The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu, or **INSTALL FFMPEG** in the Music mode (then winget
-  downloads FFmpeg). For updates it asks GitHub for the newest version
-  number and offers the download page. It sends nothing about you or your saves, and it installs nothing by itself.
+  downloads FFmpeg). For updates it asks GitHub for the newest version; nothing about you is sent.
+- **Updating:** when there is a newer version, **UPDATE TO** in the same menu downloads it, checks it and starts the app again. Your old version is
+  replaced only after the new one has started once on your computer, and comes back if it ends at once. Settings, saves and your own files stay.
+  With NHL 27 running or unsaved edits it waits: press **RESTART TO UPDATE** later. **WHAT'S NEW** opens the download page.
 
 Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager` (Windows) or
 `~/.local/share/nhl27-franchise-manager` (Linux). The folder still has the app's first name, so that nothing is lost.
