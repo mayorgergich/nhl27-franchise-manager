@@ -761,8 +761,12 @@ class ShotRunner(QObject):
             r = RS.Roster(Path(rm.info["saveDir"]) / rm._key)
             t, c = r.db.table(RT.TEAM), RT.codes(RT.TEAM)
             row = RT.rows(t, c)[15]
-            hats = {z for x in RT.gear(r.db.table(RT.GEAR), 15) if x["kind"] == RT.HELMET for z in x["zones"][:3]}
-            return RT.read(t, c, row, "feprimarycolor"), RT.read(t, c, row, "rivalteam"), 0x8000FF in hats, 0x253B73 in hats
+            hats, menu = RT.gear(r.db.table(RT.GEAR), 15), RT.menu(r.db.table(RT.JERSEY), 15)
+            shell = lambda key: RT.worn(hats, RT.HELMET, int(key.split("_")[0]), int(key.split("_")[2]))["zones"][0]                             # noqa: E731
+            return RT.read(t, c, row, "feprimarycolor"), RT.read(t, c, row, "rivalteam"), *(shell(next(x["key"] for x in menu if x[k])) == 0x8000FF for k in ("home", "away"))
+
+        def gloves():
+            return {te._now(RT.GEAR, te._worn(15, "gloves", j)["row"], te._colours_of(15, "gloves")[0x253B73][0]) for j in te._jerseys(15).values()}
 
         def texts(root):
             out = []
@@ -780,7 +784,9 @@ class ShotRunner(QObject):
             ("teams-colour", lambda: want("menu colour", (club()["colours"][0]["items"][0]["value"], rm.info["editedTeams"]), ("#00C040", 1))),
             (".td", lambda: click("helmet_2440051")), (".td1", lambda: typed("#8000FF")), ("teams-helmet", lambda: want("helmet colour", [x["value"] for x in club()["gear"][0]["items"] if x["key"] == "2440051"], ["#8000FF"])), ("teams-helmet-drawn", lambda: want("the picture is that colour", (sorted(club()["pictures"]), purple()), (["gloves", "helmet"], True))),
             (".te", lambda: click("gloves_2440051")), (".te1", lambda: typed("zzz")), (".te2", lambda: want("no colour: nothing", [x["text"] for x in te.changes()], ["MENUS · HELMET"])), (".te3", lambda: [QTest.keyClick(w, Qt.Key.Key_Escape) for _ in range(2)]), (".te4", lambda: want("Esc empties, then closes the palette", w.property("page"), "rteams")),
-            (".tf", lambda: te.setJersey("AWAY")), ("teams-away", lambda: want("away only", club()["jersey"], "AWAY")),
+            (".tf", lambda: te.setJersey("AWAY")), ("teams-away", lambda: want("the away helmet is its own", (club()["jersey"], club()["gear"][0]["items"][0]["value"] != "#8000FF", "helmet" in club()["pictures"]), ("AWAY", True, True))),
+            (".tf1", lambda: te.setJersey("ALL JERSEYS")), (".tf2", lambda: click("gloves_2440051")), (".tf3", lambda: typed("00FF00")), ("teams-all", lambda: want("every jersey's gloves", gloves(), {0x00FF00})),
+            (".tf4", lambda: te.setGear("gloves", "2440051", "#253B73")), (".tf5", lambda: want("and all back as they were", [x["text"] for x in te.changes()], ["MENUS · HELMET"])),
             (".tg", lambda: (te.setLink("rival", "TORONTO MAPLE LEAFS"), te.setLink("horn", "TORONTO MAPLE LEAFS"), te.setArenaName("Test Arena"))),
             ("teams-links", lambda: want("rival, horn, arena name", (club()["rival"], club()["horn"], club()["arenaName"]), ("TORONTO MAPLE LEAFS", "TORONTO MAPLE LEAFS", "Test Arena"))),
             (".th", lambda: te.setLink("arena", "TORONTO MAPLE LEAFS")), ("teams-arena", lambda: want("another club's arena", (club()["arena"], club()["ownArena"]), ("TORONTO MAPLE LEAFS", False))), (".th1", lambda: te.setLink("arena", "OWN")),

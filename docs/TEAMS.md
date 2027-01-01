@@ -11,8 +11,9 @@ Change a club of any league: give it a new name, other colours, another goal hor
 ## Helmets and gloves
 
 - The pictures show the chosen jersey with the helmet and a glove in your colours, as you pick them. They are drawn from your own copy of the game.
-- **WITH** chooses the jersey. **ALL JERSEYS** changes a colour everywhere the club uses it.
-- A colour is replaced wherever the helmet or glove has it.
+- **WITH** chooses the jersey, starting with the club's home jersey. Each one can have its own helmet and gloves.
+- **+ 2 JERSEYS** behind the colours means that other jerseys share this helmet or these gloves, and change too. Point at it to see which.
+- **ALL JERSEYS** shows the home set and puts your colour in the same places on every set of the club, the away set too.
 - Players wear different models. The pictures show one of them; on another model a colour can sit in another place.
 
 ## Good to know

@@ -100,9 +100,16 @@ def gear(dec, team: int) -> list[dict]:
             for i in range(t.cur_records) if read(t, c, i, "team", low) == team and read(t, c, i, "equipment", low) >= 0]
 
 
-def menu(dec: bytes, team: int) -> list[dict]:
-    """The lines of a team's menu as the game shows them: [{"key": address, "home", "away", "light"}]."""
-    t, c = JU._table(dec), JU._codes()
+def worn(pieces: list[dict], kind: int, era: int, variant: int) -> dict | None:
+    """The row of `gear` the game takes for a helmet or gloves with a jersey: its number counts more than its era, the first two numbers of
+    its address (era_club_number)."""
+    fit = [x for x in pieces if x["kind"] == kind and x["brand"] == -1 and x["era"] in (-1, era) and x["variant"] in (-1, variant)]
+    return max(fit, key=lambda x: (x["variant"] == variant, x["era"] == era), default=None)
+
+
+def menu(dec, team: int) -> list[dict]:
+    """The lines of a team's menu as the game shows them: [{"key": address, "home", "away", "light"}]. dec: a database, or its open table."""
+    t, c = dec if isinstance(dec, T.Table) else JU._table(dec), JU._codes()
     mine = [i for i, (row, _) in enumerate(JU._keys(t, c)) if row == team]
     keys = JU._keys(t, c)
     mine.sort(key=lambda i: t.get(i, c["orderid"]))

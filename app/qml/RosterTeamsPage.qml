@@ -137,7 +137,12 @@ Item {
                         required property var modelData
                         width: 620; height: 36
                         Txt { anchors.verticalCenter: parent.verticalCenter; text: gr.modelData.title; font.pixelSize: 17 }
-                        Txt { x: 100; anchors.verticalCenter: parent.verticalCenter; visible: gr.modelData.items.length === 0; text: "AS WITH THE HOME JERSEY"; color: "#8D95A6"; font.pixelSize: 16 }
+                        Rectangle {
+                            objectName: gr.modelData.key + "Also"
+                            x: 620 - width; anchors.verticalCenter: parent.verticalCenter; visible: gr.modelData.count > 0; width: al.implicitWidth + 20; height: 28; radius: 3; color: "transparent"; border.color: "#4A5262"
+                            Txt { id: al; anchors.centerIn: parent; text: "+ " + gr.modelData.count + (gr.modelData.count === 1 ? " JERSEY" : " JERSEYS"); color: "#B9B9C0"; font.pixelSize: 14 }
+                            Hint { anchors.fill: parent; tip: "ALSO WITH " + gr.modelData.also }
+                        }
                         Row { x: 100; spacing: 6
                               Repeater { model: gr.modelData.items
                                          TeamSwatch { required property var modelData
