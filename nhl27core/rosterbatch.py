@@ -7,6 +7,7 @@ Operations: {"op": "create", "first", "last", "template", "team" (number or None
 "pid", "dst" (team number, None = released to the free agents)}; moving a player who is on no club signs him."""
 from __future__ import annotations
 
+from . import gamedata
 from . import ratings as R
 from . import rostermoves as RM
 
@@ -156,6 +157,15 @@ def _sorted_in(r, tn, key, recs):
     r.put_rows(tn, [rec for _, rec in sorted(old + recs, key=lambda x: x[0])])
 
 
+def called(last: str) -> dict:
+    """What the commentators say for a last name: the game's own recording of it, else no name (never that of the template)."""
+    try:
+        number, audio = gamedata.load("surnames.json").get(last.strip().casefold(), (1, 0))
+    except (OSError, ValueError):                           # game data of an older version
+        number, audio = 1, 0
+    return {"surnameid": number, "audioid": audio}
+
+
 def _create(buf, ops):
     """New players, each a copy of a template; sets op["newPid"]."""
     r = RM._R(buf)
@@ -175,7 +185,8 @@ def _create(buf, ops):
         op["newPid"] = pid
         zero = {f: 0 for f in RM.NAMES["cPbu"] if f.startswith("contractclause")}
         new["cPbu"].append((pid, RM._edit_rec(r, "cPbu", r.rec("cPbu", m.bio[tp]), {
-            "game_id": pid, "firstname": op["first"], "lastname": op["last"], "hasportrait": 0, "proteam": 0, "team": 0 if team is None else team + 1, **zero})))
+            "game_id": pid, "firstname": op["first"], "lastname": op["last"], "hasportrait": 0, "proteam": 0, "team": 0 if team is None else team + 1, **zero,
+            **{f: v for f, v in called(op["last"]).items() if f in RM.NAMES["cPbu"]}})))
         rt, i = _tab(m, tp)
         eq = "lVMf" if rt == "yuHm" else "ajmx"
         new[eq].append((pid, RM._edit_rec(r, eq, r.rec(eq, i), {"game_id": pid})))

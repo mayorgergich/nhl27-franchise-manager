@@ -23,6 +23,7 @@ from .gamefiles.archive import GameFilesError
 ART_ID = 0x9C
 URL = "image://game/"
 _STATE: dict = {}
+_ANY: dict = {}
 
 
 def norm(s) -> str:
@@ -59,12 +60,22 @@ def _has(kind, number) -> bool:
     return _STATE["game"] is not None or cached(kind, number).is_file()
 
 
+def reader(read) -> None:
+    """read(name) -> (width, height, pixels): for the pictures of the FILES page, filed under "any"."""
+    _ANY["read"] = read
+
+
 def cached(kind, number) -> Path:
     return _STATE["cache"] / f"{kind}-{number}.png"
 
 
 def load(kind, number):
     """(width, height, RGBA bytes) from the game folder, or None."""
+    if kind == "any":
+        try:
+            return _ANY["read"](number)
+        except (OSError, ValueError, LookupError, GameFilesError, zlib.error):
+            return None
     if not _STATE.get("cat") or _STATE["game"] is None:
         return None
     if kind == "mark" and str(number) not in _STATE["cat"][kind]:       # one club has no small logo

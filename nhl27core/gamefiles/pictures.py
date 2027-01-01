@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import struct
+import zlib
 from pathlib import Path
 
 from . import packed
@@ -19,7 +20,7 @@ KINDS = {"logo": ("contentlaunchsb", "ui/textures/common/teamlogos/large/t"),   
          "jerseyxl": ("ui", "ui/textures/common/teamjerseysxl/jersey_")}               # 512 x 512, not every jersey has one
 JERSEY = re.compile(r"(\d+)_(\d+)_0_(\d+)_ui_textures_common_brt$")                   # cut, club, 0, variant
 PARTS = 6                                   # a picture's own bundle: list, three descriptions, the texture, its pixels
-BC3 = (0x3C, 0x3D)
+BC1, BC3 = 0x36, (0x3C, 0x3D)
 CLEAR = bytes(16)
 
 
@@ -56,14 +57,30 @@ def read(root, cat, kind, number) -> tuple[int, int, bytes] | None:
         with packed.open_file(Path(root) / cat["archives"][archive]) as f:
             f.seek(offset)
             parts.append(decompress(f.read(size), zstd()))
-    info, pixels = parts
-    if len(info) < 0x3C or info[0x0C] not in BC3:
+    return image(*parts)
+
+
+def image(info: bytes, pixels: bytes) -> tuple[int, int, bytes] | None:
+    """A picture from its description and its stored pixels; None for a kind of picture the app does not know."""
+    if len(info) < 0x3C or info[0x0C] != BC1 and info[0x0C] not in BC3:
         return None
     w, h = struct.unpack_from("<HH", info, 0x16)
-    across, down = (w + 63) // 64, (h + 63) // 64
+    wide = 128 if info[0x0C] == BC1 else 64                 # pixels across a square of 4096 bytes; it is 64 high
+    across, down = (w + wide - 1) // wide, (h + 63) // 64
     if not w or not h or len(pixels) < across * down * 4096:
         return None
-    return w, h, _decode(pixels, (w + 3) // 4, (h + 3) // 4, across)
+    return w, h, (_decode1 if wide == 128 else _decode)(pixels, (w + 3) // 4, (h + 3) // 4, across)
+
+
+def png(w: int, h: int, pixels: bytes) -> bytes:
+    """A PNG file of what `image` gives."""
+    line, rows = (w + 3) // 4 * 16, bytearray()
+    for y in range(h):
+        rows += b"\0" + pixels[y * line:y * line + 4 * w]
+
+    def part(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">2I5B", w, h, 8, 6, 0, 0, 0)) + part(b"IDAT", zlib.compress(bytes(rows), 6)) + part(b"IEND", b"")
 
 
 # Blocks are stored in squares of 16 x 16 (row by row); inside a square the position mixes the bits of the row and the column.
@@ -111,6 +128,30 @@ def _decode(data, bw, bh, across) -> bytes:
                     row[3], row[7], row[11], row[15] = a[b & 7], a[b >> 3 & 7], a[b >> 6 & 7], a[b >> 9 & 7]
                     rows[n] = row
             l0(rows[0]), l1(rows[1]), l2(rows[2]), l3(rows[3])
+        for line in lines:
+            out += line
+    return b"".join(out)
+
+
+# The same for pictures without soft edges: half the size, so a square is 32 blocks wide.
+_ROW1 = [(i & 3) << 1 | (i >> 2 & 1) << 5 | (i >> 3 & 1) << 7 for i in range(16)]
+_COL1 = [(i & 1) | (i >> 1 & 3) << 3 | (i >> 3 & 1) << 6 | (i >> 4 & 1) << 8 for i in range(32)]
+
+
+def _decode1(data, bw, bh, across) -> bytes:
+    words = struct.unpack_from(f"<{len(data) // 8}Q", data)
+    pad, four, out = bytes(240), _FOUR, []
+    for y in range(bh):
+        base = (y >> 4) * across * 512 + _ROW1[y & 15]
+        lines = ([], [], [], [])
+        for x in range(bw):
+            colour = words[base + (x >> 5) * 512 + _COL1[x & 31]]
+            pal = _palette(colour)
+            if colour & 0xFFFF <= colour >> 16 & 0xFFFF:            # three colours, and nothing
+                pal = pal[:8] + bytes((pal[i] + pal[i + 4]) // 2 for i in range(4)) + bytes(4)
+            pal += pad
+            for line, s in zip(lines, (32, 40, 48, 56)):
+                line.append(four[colour >> s & 255].translate(pal))
         for line in lines:
             out += line
     return b"".join(out)

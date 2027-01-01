@@ -4,16 +4,42 @@ import Nhl27
 Card {
     id: ju
     readonly property var i: Unlock.info || ({})
-    title: "UNLOCK"; tip: "Puts hidden jerseys into a team's jersey menu, in Play Now and in franchises.\nSaved as a new roster; your other rosters and your franchises stay as they are.\nThe game calls an added jersey ALTERNATE; helmet and gloves keep the team's colours.\nOffline only."
+    readonly property bool sorting: i.view === "order"
+    title: "ROSTER"; tabs: i.tabs || []; onPicked: function(k) { Unlock.setView(k) }
+    tip: "UNLOCK puts hidden jerseys into a team's jersey menu, in Play Now and in franchises.\nSaved as a new roster; your other rosters and your franchises stay as they are.\nThe game calls an added jersey ALTERNATE; helmet and gloves keep the team's colours.\nMENU ORDER: the first jersey is the home jersey, the second the away jersey.\nOffline only."
     note: i.ready ? i.count + " UNLOCKED  ·  ROOM FOR " + i.room : ""
     Drop { id: ro; x: 14; y: 8; width: parent.width - 28; label: "ROSTER"; value: ju.i.roster || ""; options: ju.i.rosters || []; onPicked: function(v) { Unlock.setRoster(v) } }
-    Drop { x: 14; y: 54; width: parent.width - 28 - 124; visible: !!ju.i.can; label: "TEAM"; value: ju.i.team || "CHOOSE"; options: ju.i.teams || []; onPicked: function(v) { Unlock.setTeam(v) } }
-    Chip { objectName: "unlockBtn"; x: parent.width - 14 - width; y: 54; width: 116; height: 38; fontSize: 17; visible: !!ju.i.can; enabled_: !!ju.i.team; primary: !ju.i.has && !!ju.i.team; text: ju.i.has ? "TAKE OUT" : "UNLOCK"; onClicked: Unlock.toggle() }
-    Txt { x: 16; y: 62; visible: !ju.i.can; text: ju.i.why || ""; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#8D95A6" }
-    Chip { id: ev; objectName: "unlockAll"; x: 14; y: 100; height: 34; fontSize: 16; visible: !!ju.i.every; enabled_: !!ju.i.team; text: ju.i.every || ""; onClicked: Unlock.toggleAll() }
-    Txt { visible: ev.visible; x: ev.x + ev.width + 12; y: 108; width: parent.width - x - 14; elide: Text.ElideRight; text: ju.i.everyOf || ""; font.pixelSize: 15; font.weight: Font.DemiBold; color: "#8D95A6" }
+    Drop { x: 14; y: 54; width: parent.width - 28 - 124; visible: !!ju.i.can && !ju.sorting; label: "TEAM"; value: ju.i.team || "CHOOSE"; options: ju.i.teams || []; onPicked: function(v) { Unlock.setTeam(v) } }
+    Chip { objectName: "unlockBtn"; x: parent.width - 14 - width; y: 54; width: 116; height: 38; fontSize: 17; visible: !!ju.i.can && !ju.sorting; enabled_: !!ju.i.team; primary: !ju.i.has && !!ju.i.team; text: ju.i.has ? "TAKE OUT" : "UNLOCK"; onClicked: Unlock.toggle() }
+    Txt { x: 16; y: 62; visible: !ju.i.can && !ju.sorting; text: ju.i.why || ""; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#8D95A6" }
+    Chip { id: ev; objectName: "unlockAll"; x: 14; y: 100; height: 34; fontSize: 16; visible: !!ju.i.every && !ju.sorting; enabled_: !!ju.i.team; text: ju.i.every || ""; onClicked: Unlock.toggleAll() }
+    Txt { visible: ev.visible && !ju.sorting; x: ev.x + ev.width + 12; y: 108; width: parent.width - x - 14; elide: Text.ElideRight; text: ju.i.everyOf || ""; font.pixelSize: 15; font.weight: Font.DemiBold; color: "#8D95A6" }
+    Drop { objectName: "orderTeam"; x: 14; y: 54; width: parent.width - 28; visible: ju.sorting; label: "TEAM"; value: ju.i.orderTeam || ""; options: ju.i.teams || []; onPicked: function(v) { Unlock.setOrderTeam(v) } }
+    Txt { visible: ju.sorting && !!ju.i.ready && !ju.i.orderCan; x: 16; y: 102; text: "THIS MENU CAN'T BE SORTED"; font.pixelSize: 16; font.weight: Font.DemiBold; color: "#8D95A6" }
     ListView {
-        id: ul
+        id: ol; objectName: "orderList"
+        visible: ju.sorting && !!ju.i.orderCan; x: 14; y: 102; width: parent.width - 28; height: ju.bodyHeight - y - (st.visible ? 88 : 62); clip: true; boundsBehavior: Flickable.StopAtBounds
+        readonly property var lines: ju.i.order || []
+        onLinesChanged: { var y = contentY; model = lines; forceLayout(); contentY = Math.max(0, Math.min(y, contentHeight - height)) }
+        delegate: Item {
+            id: ol1
+            required property var modelData
+            required property int index
+            width: ol.width; height: 36
+            Rectangle { anchors.fill: parent; anchors.bottomMargin: 2; radius: 3; color: "#171B24" }
+            Txt { id: on1; x: 12; width: parent.width - 168; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; text: ol1.modelData.name; font.pixelSize: 16 }
+            Txt { anchors.right: parent.right; anchors.rightMargin: 84; anchors.verticalCenter: parent.verticalCenter; text: ol1.modelData.mark; font.pixelSize: 14; font.weight: Font.DemiBold; color: "#3DDC5A" }
+            Hint { anchors.fill: parent; tip: on1.truncated ? on1.text : "" }
+            Repeater {
+                model: [["▲", -1, ol1.modelData.first], ["▼", 1, ol1.modelData.last]]
+                Txt { required property var modelData; required property int index; x: ol1.width - 76 + index * 38; width: 36; height: 34; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                      text: modelData[0]; font.pixelSize: 15; color: modelData[2] ? "#394153" : oma.containsMouse ? "white" : "#C6CBD6"
+                      MouseArea { id: oma; anchors.fill: parent; hoverEnabled: true; enabled: !parent.modelData[2]; cursorShape: Qt.PointingHandCursor; onClicked: Unlock.place(ol1.modelData.key, ol1.index + parent.modelData[1]) } }
+            }
+        }
+    }
+    ListView {
+        id: ul; visible: !ju.sorting
         x: 14; y: ev.visible ? 142 : 102; width: parent.width - 28; height: ju.bodyHeight - y - (st.visible ? 88 : 62); clip: true; boundsBehavior: Flickable.StopAtBounds
         readonly property var lines: ju.i.rows || []
         property int had: 0

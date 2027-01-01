@@ -632,6 +632,8 @@ def create(buf: bytearray, first: str, last: str, template_pid: int, team=None, 
     pid = _free_id(r, want_id)
     bi = m.bio[tp]
     bio_sets = {"game_id": pid, "firstname": first, "lastname": last, "hasportrait": 0}
+    from .rosterbatch import called
+    bio_sets.update({f: v for f, v in called(last).items() if f in NAMES["cPbu"]})
     bio_sets.update(bio_extra or {})
     if pos is not None:
         bio_sets["position"] = POS_CODE[pos]

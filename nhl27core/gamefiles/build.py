@@ -21,7 +21,7 @@ from . import beapro, packed, rosters
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
-FORMAT = 8                                  # raise it when a builder changes: the app then reads the game again
+FORMAT = 9                                  # raise it when a builder changes: the app then reads the game again
 SHIPPED = Path(__file__).resolve().parents[1] / "data"
 LOC = "@loc:"
 BUILDERS = {}
@@ -96,6 +96,23 @@ def _jerseys(g):
     from . import jerseys
     db = tdb.TDB(g.files.read(g.files.find("t3db/nhl_game.db")))
     return jerseys.catalog(g.files, g.meta, g.loc, db, media.norm)
+
+
+@builder("surnames.json")
+def _surnames(g):
+    """{last name: [its number, number of its recording or 0]}: what the commentators can say. Number 1 stands for every other name."""
+    from .. import tdb
+    meta = {name: code for table, code, title, name, _low in g.meta if title == "playernames"}
+    table = next(table for table, _c, title, _n, _l in g.meta if title == "playernames")
+    t, out = tdb.TDB(g.files.read(g.files.find("t3db/nhl_game.db"))).table(table), {}
+    for i in range(t.cur_records):
+        if t.get(i, meta["isfirstname"]):
+            continue
+        name, new = t.text(i, t.f[meta["name"]]).casefold(), [t.get(i, meta["surnameid"]), t.get(i, meta["audioid"])]
+        old = out.get(name)
+        if name and (old is None or (bool(new[1]), new[0] > 1) > (bool(old[1]), old[0] > 1)):
+            out[name] = new
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ contracts, free agency

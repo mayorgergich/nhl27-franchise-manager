@@ -515,6 +515,9 @@ class Import:
             fields.pop(by["hasportrait"].key, None)       # a picture goes with the number of an old player
         if "audioid" in by and (a := fields.get(by["audioid"].key)) and not self._called(t, by["audioid"], a, last):
             fields[by["audioid"].key] = 0
+        for n, v in RB.called(last).items():                # the game's recording of the name, unless the file names another one
+            if n in by and not (n == "audioid" and fields.get(by[n].key)):
+                fields[by[n].key] = v
         if "yearufa" in by and by["yearufa"].head not in cells and "Birth year" in cells and "year" in by:
             fields[by["yearufa"].key] = min(255, fields.get(by["year"].key, t.base(tp, by["year"])) + 27 + (fields.get(by["month"].key, t.base(tp, by["month"])) >= 6))
         fields.update(self._rights(where, name, t, cells, -1) if team is not None and team > 67 else {})

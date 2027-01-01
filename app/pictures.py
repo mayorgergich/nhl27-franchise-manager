@@ -28,8 +28,8 @@ class GamePictures(QQuickImageProvider):
 
     @staticmethod
     def _image(kind, number) -> QImage:
-        file = media.cached(kind, number)
-        image = QImage(str(file))
+        file = media.cached(kind, number) if kind != "any" else None         # those of the FILES page are not kept
+        image = QImage(str(file)) if file else QImage()
         if not image.isNull():
             return image
         got = media.load(kind, number)
@@ -37,6 +37,8 @@ class GamePictures(QQuickImageProvider):
             return QImage()
         w, h, pixels = got
         image = QImage(pixels, w, h, (w + 3) // 4 * 16, QImage.Format.Format_RGBA8888).copy()
+        if file is None:
+            return image
         try:
             file.parent.mkdir(parents=True, exist_ok=True)
             tmp = file.with_name(f"{file.stem}.{os.getpid()}.tmp")

@@ -427,7 +427,7 @@ class ShotRunner(QObject):
                 if (it.objectName() if name else it.property("text")) != text:
                     continue
                 at = it.mapToScene(QPointF(it.width() / 2, it.height() / 2))
-                if xmin * k <= at.x() <= xmax * k and ymin * k < at.y() < w.height() or (text == "JERSEYS" and not xmin and at.y() < 64 * k):
+                if xmin * k <= at.x() <= xmax * k and ymin * k < at.y() < w.height() or (text in ("JERSEYS", "FILES") and not xmin and at.y() < 64 * k):
                     # through the event queue, as a real mouse: QTest.mouseClick keeps Python locked meanwhile, and the first
                     # picture's thread needs Python too (the page would never open)
                     for what, down in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton), (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
@@ -451,6 +451,8 @@ class ShotRunner(QObject):
         left = {"xmax": 440}
         if self.script == "unlock":
             return self._unlock_steps(click, want, keys, left)
+        if self.script == "files":
+            return self._files_steps(click, want, keys, left)
         return [
             (".ja", lambda: click("JERSEYS")),
             ("jerseys-nhl", lambda: want("the page without a franchise", (w.property("page"), self.b.header["ready"], je.info["title"]), ("jerseys", False, "NHL"))),
@@ -481,6 +483,28 @@ class ShotRunner(QObject):
             ("jerseys-far-down", lambda: want("a team far down the list is in view", any(it.property("text") == "WINNIPEG JETS" and it.mapToScene(QPointF(0, 0)).x() < 440 * w.property("k")
                                                                                        and 160 * w.property("k") < it.mapToScene(QPointF(0, 0)).y() < w.height() - 20 for it in items()), True)),
         ]
+
+    def _files_steps(self, click, want, keys, left):
+        """FILES with a real mouse: every list, a search, and one of each saved (into NHL27FM_CSV_DIR)."""
+        from pathlib import Path
+        fb, out = self.files, []
+        idle = [(".fw", lambda: None)]                       # the runner waits while the page reads
+
+        def saved(end):
+            got = [p for p in Path(fb._folder).glob("*") if p.suffix == end] if fb._folder else []
+            return fb.info["ok"], fb.info["msg"][:5], len(got) > 0 and got[0].stat().st_size > 100
+        for kind, place, name, end in (("pictures", "common/teamlogos/large", "common/teamlogos/large/t27", ".png"), ("sounds", "sfx_fb/arena/goalhorn", "", ".wav"),
+                                       ("videos", "", "", ".webm"), ("tables", "nhl_game", "nhl_game/exhibitionteams", ".csv")):
+            out += [(f".fa-{kind}", lambda kind=kind: click("FILES") if kind == "pictures" else click(kind.upper(), **left)), *idle]
+            out += [(f"files-{kind}", lambda kind=kind: want(f"the list of {kind}", (fb.info["kind"], len(fb.info["rows"]) > 0, fb.info["busy"]), (kind, True, "")))]
+            if place:
+                out += [(f".fb-{kind}", lambda place=place: fb.choose(place))]
+            out += [(f".fc-{kind}", lambda name=name: fb.pick(name or fb.info["rows"][0]["id"])), *idle, (f"files-{kind}-one", lambda: None),
+                    (f".fd-{kind}", lambda kind=kind: click("filesSave", name=True) if kind != "sounds" else fb.save(0)), *idle,
+                    (f"files-{kind}-saved", lambda kind=kind, end=end: want(f"{kind}: saved", saved(end), (True, "SAVED", True)))]
+        return [*out, (".fe", lambda: click("PICTURES", **left)), (".ff", lambda: (keys("/"), keys("teamlogos large t27"))), *idle,
+                ("files-search", lambda: want("a search", any(r["id"] == "common/teamlogos/large/t27" for r in fb.info["rows"]), True)),
+                (".fg", lambda: (fb.search(""), keys("zzzz"))), *idle, ("files-none", lambda: want("nothing found", len(fb.info["rows"]), 0))]
 
     def _unlock_steps(self, click, want, keys, left):
         """UNLOCK with a real mouse, and SAVE: for copies of the saves only."""
@@ -543,7 +567,12 @@ class ShotRunner(QObject):
             (".vi", lambda: [un.flip(t["row"], a) for t in JU.teams()[200:] for a in list(un._hidden())[:3] if un.info["room"]]),
             (".vj", lambda: pick(("Buffalo Sabres", sabres))), (".vj2", lambda: un.setTeam("VEGAS GOLDEN KNIGHTS · NHL")), (".vk", lambda: click("UNLOCK", ymin=780, **right)),
             ("unlock-full", lambda: want("no room left", (un.info["room"], un.info["msg"], un.info["ok"]), (0, "THE ROSTER IS FULL", False))),
-        ]
+            (".wa", lambda: (un.refresh(), un._open(""), un.refresh())), (".wb", lambda: click("MENU ORDER", **right)), (".wc", lambda: un.setOrderTeam(next(t for t in un.info["teams"] if t.startswith("TORONTO MAPLE LEAFS")))),
+            (".wd", lambda: keep.update(order=[x["key"] for x in un.info["order"]])), (".we", lambda: un.place(keep["order"][4], 0)),
+            ("unlock-order", lambda: want("another home jersey", ([x["key"] for x in un.info["order"]][:3], [x["mark"] for x in un.info["order"]][:3], un.info["pending"]),
+                                          ([keep["order"][4], *keep["order"][:2]], ["HOME", "AWAY", ""], un.info["pending"] or 1))),
+            (".wf", lambda: [un.place(a, i) for i, a in enumerate(keep["order"])]), (".wg", lambda: want("back in its order: nothing to save for it", un._sorted(), {})),
+                    ]
 
     def _fill_rosters(self):
         """Every custom roster place of this COPY of the saves used."""
@@ -1076,7 +1105,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1100,7 +1129,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
-            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock") else \
+            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files") else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -1953,7 +1982,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys", "unlock", "files") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -1970,6 +1999,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
+                (self.script == "files" and self.files._busy) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

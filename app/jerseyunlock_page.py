@@ -1,7 +1,7 @@
 """UNLOCK on the JERSEYS page: hidden jerseys into a team's jersey menu, saved as a NEW custom roster.
 
 What is chosen here is only a list until SAVE; nhl27core.rosters.save_new has the safety rules (never overwrites, refuses
-while the game runs) and nhl27core.jerseyunlock the format. No franchise is touched. Registered in QML as `Unlock`."""
+while the game runs), nhl27core.jerseyunlock and nhl27core.rostertables the format. MENU ORDER sorts a team's menu; its first two are home and away. No franchise is touched. Registered in QML as `Unlock`."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -11,6 +11,7 @@ from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from nhl27core import jerseys as JE
 from nhl27core import jerseyunlock as JU
 from nhl27core import rosters as RS
+from nhl27core import rostertables as RT
 from nhl27core import store
 from nhl27core.container import read_slot
 
@@ -31,6 +32,8 @@ class JerseyUnlock(QObject):
         self._saved = ""                                     # the roster saved last, as the game calls it, until something is changed
         self._add: list[tuple[int, str]] = []
         self._out: list[tuple[int, str]] = []
+        self._order: dict[int, list[str]] = {}               # team: its menu in the new order
+        self._view, self._menu_team, self._menus = "unlock", -1, {}      # _menus: as the roster has them
         self._team = -1                                      # the team the player chose last
         self._picked = ("", -1)                              # jersey, and the team chosen for it
         self._msg, self._ok, self._saving, self._blocked = "", True, False, None
@@ -55,6 +58,8 @@ class JerseyUnlock(QObject):
 
     def _open(self, key):
         e = next((x for x in self._lib if x["key"] == key), None)
+        if e is None or (key, e["stamp"]) != (self._key, self._stamp):
+            self._order, self._menus = {}, {}
         if e is None:
             self._key, self._stamp, self._dec, self._lines, self._owners = "", None, b"", set(), {}
         elif (key, e["stamp"]) != (self._key, self._stamp) or not self._dec:
@@ -112,6 +117,67 @@ class JerseyUnlock(QObject):
         left = self._team_room.get(team, 0) - sum(row == team for row, _ in self._add)
         return "" if len(add) <= left else f"{self._teams()[team].split(' · ')[0]}: ROOM FOR {left} MORE"
 
+    # ------------------------------------------------------------------ the order of a menu
+    def _menu(self, team) -> list[str]:
+        """The jerseys of a team's menu as they would be saved."""
+        if team not in self._menus:
+            self._menus[team] = RT.menu(self._dec, team) if self._dec else []
+        now = [x["key"] for x in self._menus[team] if (team, x["key"]) not in self._out] + [a for row, a in self._add if row == team]
+        order = self._order.get(team, [])
+        return [a for a in order if a in now] + [a for a in now if a not in order]
+
+    def _can_order(self, team) -> bool:
+        self._menu(team)
+        m = self._menus[team]
+        return len({x["key"] for x in m}) == len(m) and [sum(x[k] for x in m) for k in ("home", "away")] == [1, 1]
+
+    def _sorted(self) -> dict[int, list[str]]:
+        """{team: new order} of the menus that are really in another order than before."""
+        out = {}
+        for team, order in self._order.items():
+            now, plain = self._menu(team), [x["key"] for x in self._menus[team] if (team, x["key"]) not in self._out]
+            if [a for a in now if a in plain] != plain or now[:len(plain)] != plain:
+                out[team] = now
+        return out
+
+    def _order_team(self) -> int:
+        if self._menu_team in self._teams():
+            return self._menu_team
+        address = self.jerseys.jersey.get("key", "")
+        own = self._owners.get(int(address.split("_")[1])) if JU.ADDRESS.fullmatch(address or "") else None
+        return own if own in self._teams() else next(iter(self._teams()), -1)
+
+    def _order_info(self) -> dict:
+        team = self._order_team()
+        if self._view != "order" or not self._dec or team < 0:
+            return {"order": [], "orderTeam": self._teams().get(team, "") if self._dec else "", "orderCan": False}
+        if not getattr(self, "_all", None):
+            self._all = {j["key"]: j["name"] for lg in JE.every() for c in lg["clubs"] for j in c["jerseys"]}
+        m = self._menu(team)
+        return {"order": [{"key": a, "name": self._all.get(a, a), "mark": ("HOME", "AWAY")[i] if i < 2 else "", "first": i == 0, "last": i == len(m) - 1} for i, a in enumerate(m)],
+                "orderTeam": self._teams()[team], "orderCan": self._can_order(team)}
+
+    @Slot(str)
+    def setView(self, view):
+        self._view = view
+        self.changed.emit()
+
+    @Slot(str)
+    def setOrderTeam(self, label):
+        self._menu_team = next((r for r, name in self._teams().items() if name == label), self._menu_team)
+        self.changed.emit()
+
+    @Slot(str, int)
+    def place(self, address, at):
+        """One jersey of the shown menu to another place: 0 = home, 1 = away."""
+        team = self._order_team()
+        m = self._menu(team)
+        if address in m and self._can_order(team):
+            m.remove(address)
+            m.insert(max(0, min(at, len(m))), address)
+            self._order[team], self._msg, self._saved = m, "", ""
+            self.changed.emit()
+
     # ------------------------------------------------------------------ what the page shows
     def _get_info(self) -> dict:
         j, lock = self.jerseys.jersey, self.b._lock
@@ -119,13 +185,14 @@ class JerseyUnlock(QObject):
         team = self._target(address) if can else -1
         cur = next((x for x in self._lib if x["key"] == self._key), None)
         slot = RS.next_free(self.b.save_dir) if self._lib else None
-        n, rows = len(self._add) + len(self._out), []
+        n, rows = len(self._add) + len(self._out) + len(self._sorted()), []
         more, there = self._club(address, team) if can else ([], [])
         every = "" if len(more) + len(there) < 2 else f"UNLOCK ALL  ·  {len(more)}" if more else f"TAKE ALL OUT  ·  {len(there)}"
         for row, a in self._now() + self._out:
             state = "new" if (row, a) in self._add else "out" if (row, a) in self._out else ""
             rows.append({"team": row, "key": a, "name": self._hidden()[a]["name"], "club": self._hidden()[a]["club"], "to": self._teams()[row], "state": state})
-        return {"ready": bool(self._dec), "rosters": [x["title"] + (f" · {x['game']}" if x["game"] and x["game"] != x["title"] else "") for x in self._lib],
+        return {**self._order_info(), "tabs": [{"key": k, "label": t, "on": k == self._view} for k, t in (("unlock", "UNLOCK"), ("order", "MENU ORDER"))],
+                "view": self._view, "ready": bool(self._dec), "rosters": [x["title"] + (f" · {x['game']}" if x["game"] and x["game"] != x["title"] else "") for x in self._lib],
                 "roster": (cur["title"] + (f" · {cur['game']}" if cur["game"] and cur["game"] != cur["title"] else "")) if cur else "NONE",
                 "can": can, "why": "" if can or not j else "NO MENU CAN SHOW IT" if j.get("hidden") else "IN THE GAME'S MENU",
                 "teams": list(self._teams().values()) if self._dec else [], "team": self._teams().get(team, ""), "every": every, "everyOf": self._hidden()[address]["club"] if can else "", "has": can and (team, address) in self._now(),
@@ -206,11 +273,11 @@ class JerseyUnlock(QObject):
         e = next(x for x in self._lib if x["key"] == self._key)
         name = e["title"] if e["title"].endswith(ADDED) else e["title"][:50] + ADDED
         try:
-            out = RS.save_new(RS.Roster(Path(e["path"])), self.b.folder, self.b.home, name, {}, jerseys=(tuple(self._add), tuple(self._out)))
+            out = RS.save_new(RS.Roster(Path(e["path"])), self.b.folder, self.b.home, name, {}, jerseys=(tuple(self._add), tuple(self._out)), menus=self._sorted())
         except (store.SafetyError, OSError, ValueError, KeyError) as ex:
             self._msg, self._ok = f"NOT SAVED: {ex}".upper(), False
             self.changed.emit()
             return
-        self._add, self._out, self._key = [], [], out["slot"]
+        self._add, self._out, self._order, self._key = [], [], {}, out["slot"]
         self._saved, self._msg, self._ok = RS.game_label(out["slot"]).upper(), "SAVED", True
         self.refresh()                                       # goes on from what was just saved
