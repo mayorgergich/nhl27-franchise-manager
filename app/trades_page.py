@@ -15,6 +15,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from nhl27core import captools as CT
 from nhl27core import fog as FOG
 from nhl27core import frontoffice as fo
+from nhl27core import media as MD
 from nhl27core import offers as OF
 from nhl27core import smart
 from nhl27core import tacfit as TF
@@ -40,7 +41,7 @@ class TradeBoard(QObject):
         self._rows: dict = {}
         self._block: dict = {}
         self._mode = "build"            # build | offers (AI offers the club received)
-        self._side_mode = {"mine": "players", "partner": "players"}     # players | picks | buyout (mine only)
+        self._side_mode = {"mine": "nhl", "partner": "nhl"}     # players | picks | buyout (mine only)
         self._give_picks: list[int] = []      # pick codes we send
         self._get_picks: list[int] = []       # pick codes we ask for
         self._retain: dict[int, int] = {}     # rec -> % of the cap hit we keep on a player we send
@@ -89,7 +90,7 @@ class TradeBoard(QObject):
         self._give, self._get = [], []
         self._rows = {}
         self._reset_extras()
-        self._side_mode = {"mine": "players", "partner": "players"}
+        self._side_mode = {"mine": "nhl", "partner": "nhl"}
         self._picks, self._buy_rows = {}, None
         try:
             self._offers = [o for o in OF.read_offers(s) if o["to"] == self._own]
@@ -121,7 +122,7 @@ class TradeBoard(QObject):
             fv = self._fit(p, club)
             out.append({"rec": p.rec, "name": p.name.upper(), "pos": p.pos, "age": p.age(s.date) or 0,
                         "fitLabel": fv["label"], "fitTip": fv["tip"], "fitText": fv["text"],
-                        "ovr": ot, "ovrN": fo.byte(s, p, 0x1C3), "tv": tt, "raw": sr if sr is not None else -10 ** 6,
+                        "face": MD.face_url(s, p), "ovr": ot, "ovrN": fo.byte(s, p, 0x1C3), "tv": tt, "raw": sr if sr is not None else -10 ** 6,
                         "hit": "UNSIGNED" if rights else money(c["capHit"]),
                         "rights": (fo.rights_kind(s, p) + " RIGHTS") if rights else "",
                         "years": 0 if rights else c["years"],
@@ -201,6 +202,7 @@ class TradeBoard(QObject):
         left_own = self._mine == self._own
         return {"ready": True, "mine": name.get(self._mine, ""), "partner": name.get(self._partner, ""),
                 "clubs": [name[i] for i, _ in clubs if i != self._mine], "mode": self._mode,
+                "mineLogo": MD.club_mark(self._save.teams[self._mine]), "partnerLogo": MD.club_mark(self._save.teams[self._partner]),
                 "leftClubs": [name[i] for i, _ in clubs], "leftOwn": left_own,
                 "mineAbbr": self._save.teams[self._mine].abbr, "partnerAbbr": self._save.teams[self._partner].abbr,
                 **self._apply_state(left_own),
@@ -214,6 +216,51 @@ class TradeBoard(QObject):
     def _side(self, club, picked):
         return [dict(r, sel=r["rec"] in picked) for r in self._org(club)] if self._save and club is not None else []
 
+    @staticmethod
+    def _group(rows, mode):
+        """The list's group: the NHL roster, the farm team, unsigned players; "players" = all of them."""
+        want = {"nhl": "NHL", "farm": "AHL", "rights": "RIGHTS"}.get(mode)
+        return [r for r in rows if want is None or r["league"] == want]
+
+    def _get_table(self):
+        """The two offers as cards, with each side's value and cap hit, and the partner's verdict."""
+        s = self._save
+        if s is None or self._partner is None:
+            return {}
+        res = self._get_result()
+        why = {(x["side"], x["name"]): x for x in (res.get("interest") or {}).get("rows", [])}
+
+        def side(club, recs, codes, label):
+            rows = {x["rec"]: x for x in self._org(club)}
+            cards, value, hit = [], 0, 0.0
+            for rec in recs:
+                x, c = rows[rec], fo.contract(s, s.by_rec[rec])
+                unsigned = x["league"] == "RIGHTS"
+                value += max(0, x["raw"])
+                hit += 0 if unsigned else c["capHit"]
+                w = why.get((label, x["name"]), {})
+                cards.append({"rec": rec, "pick": False, "face": x["face"], "name": x["name"],
+                              "line": f"{x['pos']}  ·  {x['age']}  ·  {x['hit']}" + ("" if unsigned else f" × {x['years']}"),
+                              "ovr": x["ovr"], "tv": x["tv"], "farm": x["league"] == "AHL", "good": bool(w.get("good")), "tag": w.get("verdict", ""),
+                              "retain": self._retain.get(rec, 0), "canRetain": not unsigned and c["capHit"] > 0})
+            for code in codes:
+                x = self._pick_by_code(club, code)
+                if x:
+                    value += x["value"]
+                    orig = next(t for _, t in self._clubs() if t.abbr == x["origAbbr"])
+                    cards.append({"rec": code, "pick": True, "face": "", "logo": MD.club_mark(orig), "name": self._pick_label(x), "line": orig.full_name.upper(),
+                                  "ovr": "", "tv": f"{trades.bar_percent(x['value'])} %", "farm": False, "good": False, "tag": "", "retain": 0, "canRetain": False})
+            return {"cards": cards, "value": value, "hit": money(hit), "room": TB.MAX_ITEMS - len(cards)}
+        it = res.get("interest") or {}
+        words = {1: "THEY WANT MONEY", 2: "NOT EVEN CLOSE", 3: "TOO FAR OFF", 4: "SWEETEN IT A LITTLE"}
+        level = it.get("levelN")
+        return {"mine": side(self._mine, self._give, self._give_picks, "THEY GET"),
+                "partner": side(self._partner, self._get, self._get_picks, "THEY GIVE"),
+                "verdict": "" if level is None else words.get(level, "THEY ACCEPT"), "accept": level is not None and level >= 5,
+                "almost": level == 4, "near": bool(it.get("near"))}
+
+    table = Property("QVariantMap", _get_table, notify=changed)
+
     def _get_mine_rows(self):
         m = self._side_mode["mine"]
         if self._save is None:
@@ -222,14 +269,14 @@ class TradeBoard(QObject):
             return self._pick_rows(self._mine, self._give_picks)
         if m == "buyout":
             return self._buyout_rows()
-        return self._side(self._mine, self._give)
+        return self._group(self._side(self._mine, self._give), m)
 
     def _get_partner_rows(self):
         if self._save is None or self._partner is None:
             return []
         if self._side_mode["partner"] == "picks":
             return self._pick_rows(self._partner, self._get_picks)
-        return self._side(self._partner, self._get)
+        return self._group(self._side(self._partner, self._get), self._side_mode["partner"])
 
     mineRows = Property("QVariantList", _get_mine_rows, notify=changed)
     partnerRows = Property("QVariantList", _get_partner_rows, notify=changed)
@@ -313,7 +360,7 @@ class TradeBoard(QObject):
                    for x in r["gives"]])
         return {"line": (f"TAKING YOUR SIDE +{r['recv_interest']} % · GIVING THEIRS +{r['give_interest']} % · "
                          f"RATIO {r['ratio']} %"),
-                "level": f"LEVEL {r['level']}: {r['label'].upper()}", "ok": r["level"] >= 5,
+                "level": f"LEVEL {r['level']}: {r['label'].upper()}", "ok": r["level"] >= 5, "levelN": r["level"], "near": near,
                 "window": (f"CHECK {r['expected']} ± {r['tolerance']}" + (" · NEAR A LEVEL EDGE" if near else "")),
                 "rows": rows}
 
@@ -458,7 +505,7 @@ class TradeBoard(QObject):
                 self._mine = i
                 self._give, self._get = [], []
                 self._reset_extras()
-                self._side_mode = {"mine": "players", "partner": "players"}
+                self._side_mode = {"mine": "nhl", "partner": "nhl"}
                 self._buy_rows = None
                 if self._partner == i:
                     others = [k for k, _ in self._clubs() if k != i]
@@ -546,7 +593,7 @@ class TradeBoard(QObject):
 
     @Slot(str, str)
     def setSideMode(self, side, mode):
-        if side in self._side_mode and mode in ("players", "picks", "buyout") and not (side == "partner" and mode == "buyout"):
+        if side in self._side_mode and mode in ("players", "nhl", "farm", "rights", "picks", "buyout") and not (side == "partner" and mode == "buyout"):
             self._side_mode[side] = mode
             self.changed.emit()
 
