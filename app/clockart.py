@@ -205,6 +205,7 @@ def _front(q: QPainter, d: dict, art: QImage, kit: Kit) -> None:
     lines.setHsl(max(box.hslHue(), 0), box.hslSaturation() // 2, min(255, box.lightness() + 62))
     for line in ((79, 0, 1, 80), (273, 0, 1, 80), (323, 0, 1, 80), (274, 27, 49, 1), (274, 52, 49, 1)):
         q.fillRect(QRectF(*line), lines)
+    q.fillRect(QRectF(80, 39.5, 193, 1), QColor(0, 0, 0, 110))                          # two clubs of the same colour stay apart
     if top:
         fill = QLinearGradient(0, -STRIP, 0, 0)
         fill.setColorAt(0, strip.lighter(108))
