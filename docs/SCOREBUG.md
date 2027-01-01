@@ -1,6 +1,6 @@
 # Scorebugs: make your own
 
-The scorebug is the score clock in the corner during a match. On **Mods > Scorebug** you build your own, bring in a finished picture, or use one made with another tool.
+The scorebug is the score clock during a match. On **Mods > Scorebug** you build your own, bring in a finished picture, or use one made with another tool.
 
 ![The Scorebug page: your scorebugs on the left, the picked one with its preview and settings on the right](mods-scorebug.jpg)
 
@@ -19,12 +19,14 @@ The scorebug shows when the game is started from NHL 27 Manager. It works in eve
 | Setting | What it does |
 |---|---|
 | **NAME** | The name in the list, and of the folder it is kept in |
+| **TOP LEFT / BOTTOM LEFT / FULL BAR** | Where it is on the screen. **FULL BAR** runs along the whole lower edge, with the shots in it |
 | **TWO ROWS / ONE LINE** | The clubs one above the other, or everything side by side on a bar |
 | **LOGO** | Your picture. **CUT OUT BACKGROUND** takes a plain backdrop away; switch it off when it takes too much. Without a logo the scorebug is narrower |
-| **BOX** (one line) | A box behind the logo. Without it the logo is larger |
+| **BOX** (one line, full bar) | A box behind the logo. Without it the logo is larger |
 | **STRIP** (two rows) | The bar on top: on or off, a colour, or your own as a code such as `#14305C` |
 | **STRIP TEXT** (two rows) | One text on the left, one on the right |
-| **BAR** (one line) | The colour of the bar behind everything |
+| **BAR** (one line, full bar) | The colour of the bar behind everything |
+| **BAR TEXT** (full bar) | One text beside the logo, one at the right end |
 | **BOXES** | The colour behind the score, shots and time. **SOLID**, **TINTED** and **GLASS** set how much of the ice shows through |
 | **CORNERS** | **SQUARE**, **SMALL** or **ROUND** |
 | **CLUB ROWS** | The clubs' colours over the **FULL** row, as a **FADE**, or as a narrow **BAR** |
@@ -41,7 +43,7 @@ The clubs, their colours, the score, the shots and the time come from the match.
 
 1. Make a scorebug in the app and click **SAVE AS PNG**. You get a picture of 1200 x 272 pixels. **SHOW THE PNG** opens its folder.
 2. Change it in GIMP, Photoshop or any program that keeps transparency. Leave the see-through parts see-through: the game writes the clubs, score, shots and time there.
-3. Click **IMPORT** and choose the picture. It must be 600 x 136 or 1200 x 272, a PNG with transparent parts.
+3. Click **IMPORT** and choose the picture. It must be 600 x 136 or 1200 x 272, a PNG with transparent parts. For the full bar it is 1920 x 96 or 3840 x 192.
 
 ## Bring in a scorebug from another tool
 
@@ -67,6 +69,8 @@ On Linux the app does this by itself.
 - It also holds the [headshots](HEADSHOTS.md), so both work together.
 - Your scorebugs are kept in folders of their own, `custom/scorebugs/<name>`.
 - Overtime with three against three uses the same pictures, so the scorebug there can look different.
+- With the **FULL BAR**, goals, penalties and the panel of a faceoff come above it, and it does not fade when players skate behind it. The search bar of the online menus and a bar in a THREES menu show parts of it.
+- At the bottom, the scorebug can lie over other things the game shows there, such as the players' energy.
 - Played with on Linux: two rows and one line, with goals and the last minute of a period, and penalties on two rows. A penalty on one line has not been seen in a match yet, and the page has not been tried on a Windows PC.
 - Only use logos you have the right to use when you share pictures of your scorebug.
 

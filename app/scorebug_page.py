@@ -125,7 +125,7 @@ class ScorebugBoard(QObject):
 
     def _state(self, key) -> str:
         """Which state of a design this is; its name does not count."""
-        h = hashlib.sha1(json.dumps({**{k: v for k, v in self._design(key).items() if k != "name"}, "look": CA.LOOK}, sort_keys=True).encode())
+        h = hashlib.sha1(json.dumps({**{k: v for k, v in self._design(key).items() if k != "name" and (k, v) != ("place", "top")}, "look": CA.LOOK}, sort_keys=True).encode())
         if self._art_file(key).is_file():
             h.update(self._art_file(key).read_bytes())
         return h.hexdigest()
@@ -195,6 +195,8 @@ class ScorebugBoard(QObject):
         d = self._design(key)
         if what in CA.CHOICES:
             value = next((x for x in CA.CHOICES[what] if x == value), d[what])
+            if what == "place" and d["whole"] and "full" in (value, d[what]):        # a finished picture fits only one of them
+                return
         elif what in ("strip", "box"):
             value = CA.colour(value, d[what])
             value = CA.dark(value) if what == "box" else value
@@ -206,8 +208,13 @@ class ScorebugBoard(QObject):
                 return
         if value != d[what]:
             new = {**d, what: value}
-            if what == "layout" and d["strip"] == (CA.SILVER if value == "rows" else CA.NEW["strip"]):
-                new["strip"] = CA.NEW["strip"] if value == "rows" else CA.SILVER
+            if value == "full":                              # always on one line
+                new["layout"] = "line"
+            elif value == "rows" and CA.full(d):
+                new["place"] = "top"
+            line = new["layout"] == "line"
+            if new["layout"] != d["layout"] and d["strip"] == (CA.NEW["strip"] if line else CA.SILVER):
+                new["strip"] = CA.SILVER if line else CA.NEW["strip"]
             self._keep(key, new)
             self._msg = ""
             self._draw()
@@ -317,8 +324,9 @@ class ScorebugBoard(QObject):
             if self._busy:
                 return
             try:
-                CA.whole(path)
-                key = self._add({**CA.NEW, "name": path.stem.upper()[:60], "whole": True}, path)
+                im = CA.whole(path)
+                long = {"place": "full", "layout": "line"} if im.width() * CA.C.SIZE[1] != im.height() * CA.C.SIZE[0] else {}
+                key = self._add({**CA.NEW, "name": path.stem.upper()[:60], "whole": True, **long}, path)
             except ERRORS as e:
                 self._say(f"NOT DONE: {e}", False)
             else:
@@ -365,7 +373,7 @@ class ScorebugBoard(QObject):
             if emulator.find_emulators():
                 raise ValueError("close NHL 27 first")
             if own:
-                GF.make(game, folder, CA.clock(SB.original(game), design), design["name"], pictures={**CA.pictures(design, art, self._kit), **faces})
+                GF.make(game, folder, CA.clock(SB.original(game), design), design["name"], pictures={**CA.pictures(design, art, self._kit), **faces}, place=CA.place(design))
             elif pick:
                 GF.make(game, folder, (self._dir() / pick / CLOCK).read_bytes(), pick, pictures=faces)
             elif faces:

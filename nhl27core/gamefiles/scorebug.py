@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import struct
 import zipfile
 import zlib
@@ -19,6 +20,7 @@ from .archive import GameFiles, GameFilesError
 
 COLLECTOR = "globals/chunkfilecollectoruicommon_nhluidata"
 NAME = "nhl/ui/lib/external/tin_nhl.swf"
+LAYOUT, OVERLAYS = "nhl/ui/features/overlays/vvms/scoreclock/scoreclockoverlay.layout", "nhl/ui/definition.overlays"
 CLASS = b"ScoreclockWdgt"                                   # in every score clock the game can use
 BLOCK = 0x40000                                             # an archive keeps its parts in pieces of this size, each behind 8 bytes
 MOST = 8 << 20
@@ -353,6 +355,47 @@ def plan(g: GameFiles, swf: bytes) -> tuple[list[tuple[str, int, bytes]], bytes]
     if old != (start // BLOCK * (BLOCK + 8), ((start + size - 1) // BLOCK + 1) * (BLOCK + 8), start, size):
         raise ScorebugError("this version of the game lists its files in another way: not supported")
     return _pieces(g, guid, place, data) + _pieces(g, g._list, at, entry), data
+
+
+def _spot(layout: bytes, x: int, y: int) -> bytes:
+    """The text that says where the score clock lies on the screen, as long as before."""
+    text = layout.decode("utf-8")
+    new, n = re.subn(r'"x": 40\.0,(\s+)"y": 36\.0', lambda m: f'"x": {x}.0,{m[1]}"y": {y}.0', text)
+    while n == 1 and len(new) > len(text):                  # the room comes from the spaces at the beginning of a line
+        new, n = re.subn(r'\n (?= +")', "\n", new, count=1)
+    if n != 1:
+        raise ScorebugError("the scorebug cannot be moved in this version of the game")
+    return (new + " " * (len(text) - len(new))).encode("utf-8")
+
+
+def _fading(overlays: bytes, box) -> bytes:
+    """The part of the screen (x, y, width, height, as shares) where players behind the score clock make it fade."""
+    try:
+        a = overlays.index(b'"overlayName": "GameClock",')
+        a = overlays.index(b'"entityOverlap"', a, overlays.index(b'"overlayName"', a + 20))
+        z = overlays.find(b'"overlayName"', a)
+        part = overlays[a:z if z > 0 else len(overlays)]
+        for key, v in zip((b"x", b"y", b"width", b"height"), box):
+            m = re.search(rb'"' + key + rb'": (\d\.(\d+))', part)
+            part = part[:m.start(1)] + b"%.*f" % (len(m[2]), v) + part[m.end(1):]
+    except (AttributeError, TypeError, ValueError):
+        raise ScorebugError("the scorebug cannot be moved in this version of the game") from None
+    return overlays[:a] + part + overlays[a + len(part):]
+
+
+def move(g: GameFiles, at: tuple[int, int], fade) -> tuple[list[tuple[str, int, bytes]], dict[str, bytes]]:
+    """(what to write, {file: what it then holds}): the score clock at `at` of a 1920 x 1080 screen, fading over `fade`.
+    Seen in matches on 2027-01-01, at the lower left and as a bar over the whole width."""
+    writes, files = [], {}
+    for name, change in ((LAYOUT, lambda b: _spot(b, *at)), (OVERLAYS, lambda b: _fading(b, fade))):
+        if name not in g._files:
+            raise ScorebugError("the scorebug cannot be moved in this version of the game")
+        guid, start, size = g._files[name]
+        files[name] = change(g.read(name))
+        if len(files[name]) != size:
+            raise ScorebugError("the scorebug cannot be moved in this version of the game")
+        writes += _pieces(g, guid, start, files[name])
+    return writes, files
 
 
 def original(root) -> bytes:
