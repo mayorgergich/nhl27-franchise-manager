@@ -365,7 +365,7 @@ def _apart(code: Code, period: tuple[int, int], time: tuple[int, int]) -> None:
     code.value("_timerLabelsStabilizer", "TEXT_PADDING", 2 * time[0])
     y, seen = _num(code.named("y", "x")), _num(code.named("visible", "visible"))
     out = b"".join(code.part(n) + _push(v) + b"\x61" + y for n, v in (("_periodLabel", period[1]), *((n, time[1]) for n in TIMER), *((n, time[1] - 3) for n in COLONS)))
-    code.last("setData", out + b"".join(code.part(n) + b"\x27\x61" + seen for n in ("_bgMount", "_bgTextureMount", "_dividerMount")))
+    code.last("setData", out + b"".join(code.part(n) + b"\x27\x61" + seen for n in ("_bgMount", "_bgTextureMount", "_divider")))
 
 
 def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None, score=None) -> bytes:
