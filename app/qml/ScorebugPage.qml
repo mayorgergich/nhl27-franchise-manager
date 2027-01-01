@@ -95,10 +95,16 @@ Item {
                 ColourRow { objectName: "scorebugBox"; y: 2; colours: sp.d.boxes || []; value: sp.d.box || ""; onChosen: function(c) { Scorebug.set("box", c) } }
                 Item { width: 10; height: 1 }
                 Pick { what: "solid"; choices: [[100, "SOLID"], [85, "TINTED"], [65, "GLASS"]] }
+                Item { width: 10; height: 1 }
+                Chip { objectName: "scorebugLight"; visible: sp.line || sp.parts && !!sp.d.art; text: sp.line ? "LIGHT TIME" : "LIGHT LOGO BOX"; primary: !!sp.d.light; onClicked: Scorebug.set("light", !sp.d.light) }
             }
             Line {
                 label: "CORNERS"
                 Pick { what: "corner"; choices: [[0, "SQUARE"], [5, "SMALL"]].concat(sp.full ? [] : [[14, "ROUND"]]) }
+                Item { visible: early.visible || joined.visible; width: 10; height: 1 }
+                Chip { id: early; objectName: "scorebugEarly"; visible: !sp.full && (!sp.line || !!sp.d.art); text: sp.line ? "LOGO FIRST" : "TIME FIRST"; primary: !!sp.d.early; onClicked: Scorebug.set("early", !sp.d.early) }
+                Chip { objectName: "scorebugShots"; visible: sp.parts && sp.line && !sp.full; text: "SHOTS"; primary: !!sp.d.shots; onClicked: Scorebug.set("shots", !sp.d.shots) }
+                Chip { id: joined; objectName: "scorebugJoined"; visible: sp.line; text: "SCORE IN CLUB COLOUR"; primary: !!sp.d.joined; onClicked: Scorebug.set("joined", !sp.d.joined) }
             }
             Line {
                 label: "CLUB ROWS"
@@ -122,7 +128,7 @@ Item {
             Chip { objectName: "scorebugUse"; readonly property bool can: (!sp.i.inUse || !!sp.i.stale) && !sp.i.busy && !sp.i.running
                    text: sp.i.stale ? "USE THE CHANGES" : sp.i.old && sp.i.pick ? "MAKE AGAIN" : "USE"; primary: can; enabled_: can; onClicked: Scorebug.use() }
             Chip { objectName: "scorebugRemove"; visible: !!sp.i.pick; text: "REMOVE"; enabled_: !sp.i.inUse && !sp.i.busy; onClicked: Scorebug.remove() }
-            Chip { objectName: "scorebugPng"; visible: sp.parts; text: "SAVE AS PNG"; enabled_: !sp.i.busy; onClicked: Scorebug.saveTemplate() }
+            Chip { objectName: "scorebugPng"; visible: sp.parts && !(sp.line && !sp.full && sp.d.shots); text: "SAVE AS PNG"; enabled_: !sp.i.busy; onClicked: Scorebug.saveTemplate() }
             Chip { visible: !!sp.i.saved; text: "SHOW THE PNG"; onClicked: App.openFolder(sp.i.saved) }
             Chip { visible: !!sp.i.folder; text: "GAME FOLDER"; onClicked: App.openFolder(sp.i.folder) }
         }

@@ -125,7 +125,7 @@ class ScorebugBoard(QObject):
 
     def _state(self, key) -> str:
         """Which state of a design this is; its name does not count."""
-        h = hashlib.sha1(json.dumps({**{k: v for k, v in self._design(key).items() if k != "name" and (k, v) != ("place", "top")}, "look": CA.LOOK}, sort_keys=True).encode())
+        h = hashlib.sha1(json.dumps({**{k: v for k, v in self._design(key).items() if k != "name" and CA.LATER.get(k) != v}, "look": CA.LOOK}, sort_keys=True).encode())
         if self._art_file(key).is_file():
             h.update(self._art_file(key).read_bytes())
         return h.hexdigest()
@@ -201,6 +201,8 @@ class ScorebugBoard(QObject):
             value = CA.colour(value, d[what])
             value = CA.dark(value) if what == "box" else value
         elif isinstance(CA.NEW[what], bool):
+            if what == "shots" and d["whole"]:              # it would need a longer picture
+                return
             value = bool(value)
         else:
             value = re.sub(r"\s+", " ", str(value))[:60].upper()
@@ -373,7 +375,7 @@ class ScorebugBoard(QObject):
             if emulator.find_emulators():
                 raise ValueError("close NHL 27 first")
             if own:
-                GF.make(game, folder, CA.clock(SB.original(game), design), design["name"], pictures={**CA.pictures(design, art, self._kit), **faces}, place=CA.place(design))
+                GF.make(game, folder, CA.clock(SB.original(game), design, not art.isNull()), design["name"], pictures={**CA.pictures(design, art, self._kit), **faces}, place=CA.place(design))
             elif pick:
                 GF.make(game, folder, (self._dir() / pick / CLOCK).read_bytes(), pick, pictures=faces)
             elif faces:

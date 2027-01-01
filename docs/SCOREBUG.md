@@ -28,6 +28,12 @@ The scorebug shows when the game is started from NHL 27 Manager. It works in eve
 | **BAR** (one line, full bar) | The colour of the bar behind everything |
 | **BAR TEXT** (full bar) | One text beside the logo, one at the right end |
 | **BOXES** | The colour behind the score, shots and time. **SOLID**, **TINTED** and **GLASS** set how much of the ice shows through |
+| **LIGHT TIME** (one line, full bar) | Light boxes with dark text for the shots, period and time |
+| **LIGHT LOGO BOX** (two rows) | A light box for a dark logo |
+| **TIME FIRST** (two rows) | The period and the time between the logo and the clubs |
+| **LOGO FIRST** (one line) | The logo at the left end |
+| **SHOTS** (one line) | The shots beside the clubs. Such a scorebug cannot be saved as a PNG |
+| **SCORE IN CLUB COLOUR** (one line, full bar) | The score on the club's colour instead of in a box of its own |
 | **CORNERS** | **SQUARE**, **SMALL** or **ROUND** |
 | **CLUB ROWS** | The clubs' colours over the **FULL** row, as a **FADE**, or as a narrow **BAR** |
 | **LOGOS** | The clubs' logos in their rows |

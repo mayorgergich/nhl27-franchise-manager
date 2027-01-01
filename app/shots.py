@@ -741,6 +741,10 @@ class ShotRunner(QObject):
                 (".w5", lambda: click("scorebug-place-bottom", name=True)), (".w6", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-bottom-used", lambda: want("lower left", (spot(), design()["layout"]), ((40, 900), "line"))),
                 (".v6", lambda: click("scorebug-layout-rows", name=True)), (".v6b", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-bottom-rows", lambda: want("two rows there", (spot(), design()["layout"]), ((40, 930), "rows"))),
                 (".v6c", lambda: click("scorebug-place-top", name=True)), (".v6d", lambda: click("scorebugUse", name=True)), *idle, (".v7", lambda: want("and back", (spot(), design()["layout"], design()["place"]), ((40, 36), "rows", "top"))),
+                (".x1", lambda: click("scorebugEarly", name=True)), (".x1b", lambda: click("scorebugLight", name=True)), ("scorebug-time-first", lambda: want("the time first, a light box for the logo", [design()[k] for k in ("early", "light", "layout")], [True, True, "rows"])),
+                (".x2", lambda: click("scorebug-layout-line", name=True)), (".x3", lambda: click("scorebugShots", name=True)), (".x4", lambda: click("scorebugJoined", name=True)),
+                ("scorebug-shots", lambda: want("shots, the score in the club's colour", [design()[k] for k in ("shots", "joined", "early", "light")], [True] * 4)),
+                (".x5", lambda: click("scorebugUse", name=True)), *idle, ("scorebug-shots-used", lambda: want("in the wide pictures, at its usual place", (spot(), C.WIDE_FRONT[0] in GF.state(sb.folder())["pictures"]), ((40, 36), True))),
                 (".wx", lambda: sb.pick("")), (".wy", lambda: click("scorebugUse", name=True)), *idle, (".wz", lambda: want("the game's own back", (sb.root(), GF.state(sb.folder())), (own, None))),
             ]
         return [

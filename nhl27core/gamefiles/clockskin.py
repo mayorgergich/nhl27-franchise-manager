@@ -340,14 +340,17 @@ def _logos(code: Code) -> None:
     code.last("setData", ask + jump(0x12, len(both)) + both)
 
 
-def _inks(code: Code, inks: dict[str, int]) -> None:
-    """ScoreclockTeamSubwdgt: these texts in a colour of ours; the game takes the club's, which may be dark."""
-    util = next(s for s in code.steps("setData") if s[2] == 0x46 and code.word(s[3]) == "set")
+def _inks(code: Code, inks: dict[str, int], like="setData", unless="") -> None:
+    """These texts of a part in a colour of ours; the game takes the club's, which may be dark, or white. `like`: a method that sets a
+    value in the same way; unless: a switch of the part that keeps the game's colours."""
+    util = next(s for s in code.steps(like) if s[2] == 0x46 and code.word(s[3]) == "set")
     out = b""
     for name, c in inks.items():
         number = _push(c >> 16) + b"\x24\x10\xa5" + _push(c >> 8 & 255) + b"\x24\x08\xa5\xa9" + _push(c & 255) + b"\xa9"
         t = _num(code.named("TinDisplayUtil", "TinDisplayUtil"))
         out += b"\x5d" + t + b"\x66" + t + code.part(name) + b"\x2c" + _num(code.text("color")) + number + b"\x55\1\x46" + _num(util[3]) + b"\2\x29"
+    if unless:
+        out = code.part(unless) + b"\x11" + struct.pack("<i", len(out))[:3] + out                # true: past all of it
     code.last("setData", out)
 
 
@@ -378,13 +381,14 @@ def _beside(code: Code, away: int, name: int, home: int) -> None:
     code.last("_configUI", b"".join(code.part(n) + b"\x27\x61" + seen for n in ("_bgMount", "_bgGradientMount", "_bgTextureMount")))
 
 
-def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None, score=None, wide=False, beside=None) -> bytes:
+def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles=None, inks=None, boxed=True, places=None, messages=None, apart=None, score=None, wide=False, beside=None, aside=True, dark=None) -> bytes:
     """The score clock `swf` with the layers `front` and `back` at `at` (from the clock's upper left corner), the clubs' logos in their
     rows, and `styles`: {part such as "Team": {list: {value: number or font}}}; the values under "+" are new in their list.
     inks: {text of a club's row: 0xRRGGBB}; boxed=False: no box behind the league's logo; places, messages: {part: (x, y)} of the clock
     and of its messages; apart: (period, time), see `_apart`; score: (room right of a
-    score with two digits, and how much more right of one digit); beside: see `_beside`; wide: the layers are WIDE, and the clock stays
-    while a faceoff's panel is there, which then needs a place of its own."""
+    score with two digits, and how much more right of one digit); beside: see `_beside`; wide: the layers are WIDE; aside=False: the clock stays
+    while a faceoff's panel is there, which then needs a place of its own; dark: the colour of the period, the time and the shots, but not
+    of the time on the card of a goal."""
     version, body = SB.unpack(swf)
     todo = {}
 
@@ -394,13 +398,16 @@ def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles
         plan(f"Scoreclock{k}SubwdgtStyle", *(lambda c, p=p, x=x, key=key: c.add(p, x) if key == "+" else c.set(p, key, x) for p, d in v.items() for key, x in d.items()))
     if front or back:
         plan("ScoreclockWdgtData", lambda c: _layers(c, {"front": front and (WIDE_FRONT if wide else FRONT), "back": back and (WIDE_BACK if wide else BACK)}))
-        plan("ScoreclockWdgt", lambda c: _places(c, *at, *(WIDE if wide else SIZE)), *([] if wide else [lambda c: _aside(c, at[0])]))
+        plan("ScoreclockWdgt", lambda c: _places(c, *at, *(WIDE if wide else SIZE)), *([lambda c: _aside(c, at[0])] if aside else []))
     if logos:
         plan("ScoreclockTeamSubwdgt", _logos)
     if inks:
         plan("ScoreclockTeamSubwdgt", lambda c: _inks(c, inks))
     if score:
         plan("ScoreclockTeamSubwdgt", lambda c: (c.value("setData", "TEXT_PADDING", score[0]), c.value("setData", "SINGLE_DIGIT_TEXT_OFFSET", score[1])))
+    if dark is not None:
+        plan("ScoreclockTimeSubwdgt", lambda c: _inks(c, dict.fromkeys(("_periodLabel", *TIMER, *COLONS), dark), "animIn", "_isPostGoal"))
+        plan("ScoreclockStatsSubwdgt", lambda c: _inks(c, dict.fromkeys(("_awayStat", "_homeStat", "_statName"), dark), "animIn"))
     if not boxed:
         plan("ScoreclockLogoSubwdgt", _unboxed)
     if places:
