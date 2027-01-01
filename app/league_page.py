@@ -217,7 +217,7 @@ class LeagueBoard(QObject):
         types = TX_FILTERS[self._tx]
         own, aff = self._mine()
         out = []
-        for r in _table(self._data["transactions"]["log"]):
+        for r in _table(self._data["transactions"].get("log")):
             if r["type"] in SILENT or (types is not None and r["type"] not in types):
                 continue
             det = r.get("detail") or {}
