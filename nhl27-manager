@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts NHL 27 Manager on Linux. Options: ./nhl27-manager --help
+exec python3 -I "$(dirname "$(readlink -f "$0")")/app/main.py" "$@"

@@ -2157,7 +2157,8 @@ class Backend(QObject):
     # ------------------------------------------------------------------ CSV
     def csv_dir(self, create: bool = False) -> Path:
         docs = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation) or str(Path.home() / "Documents")
-        d = Path(os.environ.get("NHL27FM_CSV_DIR") or Path(docs) / "NHL 27 Franchise Manager")
+        new, old = Path(docs) / "NHL 27 Manager", Path(docs) / "NHL 27 Franchise Manager"
+        d = Path(os.environ.get("NHL27FM_CSV_DIR") or (old if old.is_dir() and not new.is_dir() else new))    # old: the name until 0.7.0
         if create:
             d.mkdir(parents=True, exist_ok=True)
         return d

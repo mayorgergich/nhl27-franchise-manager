@@ -1,3 +1,0 @@
-#!/bin/sh
-# Starts NHL 27 Franchise Manager on Linux. Options: ./nhl27-franchise-manager --help
-exec python3 -I "$(dirname "$(readlink -f "$0")")/app/main.py" "$@"

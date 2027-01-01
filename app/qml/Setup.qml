@@ -10,7 +10,7 @@ Window {
     readonly property color accent: "#2F7DE1"
     property string asking: ""
     width: 1080; height: 600; minimumWidth: 860; minimumHeight: 520; visible: true; color: "#090B10"
-    title: "NHL 27 Franchise Manager"
+    title: "NHL 27 Manager"
 
     FolderDialog { id: dlg; title: win.asking === "game" ? "NHL 27 game folder" : "Faceoff folder"; onAccepted: Setup.choose(win.asking, String(selectedFolder)) }
 
@@ -42,7 +42,7 @@ Window {
     Rectangle {
         width: parent.width; height: 92; color: "#10131A"
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#232936" }
-        Text { x: 48; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.StyledText; color: "white"; text: "NHL<font color=\"#2F7DE1\">27</font>  FRANCHISE MANAGER"
+        Text { x: 48; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.StyledText; color: "white"; text: "NHL<font color=\"#2F7DE1\">27</font>  MANAGER"
                font.family: "Archivo W125"; font.weight: Font.Black; font.pixelSize: 30 }
     }
     Column {

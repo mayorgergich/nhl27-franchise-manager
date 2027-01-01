@@ -1,7 +1,7 @@
-"""NHL 27 Franchise Manager: windowed Qt Quick app (look A "Arena", coloured by the controlled team).
+"""NHL 27 Manager: windowed Qt Quick app (look A "Arena", coloured by the controlled team).
 
-  nhl27-franchise-manager [--save-dir DIR] [--home DIR] [--slot BeAGMn]   starts with the franchise picker unless --slot
-  nhl27-franchise-manager --shot OUTDIR [--shot-script NAME] ...     render each screen to PNG and quit (tests; no picker
+  nhl27-manager [--save-dir DIR] [--home DIR] [--slot BeAGMn]   starts with the franchise picker unless --slot
+  nhl27-manager --shot OUTDIR [--shot-script NAME] ...     render each screen to PNG and quit (tests; no picker
                                                             except --shot-script picker)
 
 The first start asks for the save folder and the game folder. A save is written only on Apply or Restore, with the game
@@ -31,7 +31,7 @@ FOLDERS = 64                                           # exit code: choose the f
 
 
 def parse_args(argv):
-    ap = argparse.ArgumentParser(prog="nhl27-franchise-manager", description=__doc__,
+    ap = argparse.ArgumentParser(prog="nhl27-manager", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save-dir", default=None, help="the folder with the save slots (BeAGM0 ...)")
     ap.add_argument("--game-dir", default=None, help="the NHL 27 folder (with Data and Patch in it)")
@@ -83,8 +83,9 @@ def _qt_app():
     QQuickStyle.setStyle("Basic")
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QGuiApplication(sys.argv[:1])
+    # the app's first name stays in here and in gamedata.APP: settings, backups and drafts are kept under it
     app.setApplicationName("nhl27-franchise-manager")
-    app.setApplicationDisplayName("NHL 27 Franchise Manager")
+    app.setApplicationDisplayName("NHL 27 Manager")
     app.setDesktopFileName("nhl27-franchise-manager")
     app.setWindowIcon(QIcon(str(HERE / "icon.svg")))
     families = {n for f in sorted((HERE / "fonts").glob("*.ttf"))
@@ -159,7 +160,7 @@ def _failed(text: str) -> None:
         fh.write(text + "\n")
     if sys.platform == "win32" and not sys.stderr:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, f"{text.strip().splitlines()[-1]}\n\nDetails: {log}", "NHL 27 Franchise Manager", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, f"{text.strip().splitlines()[-1]}\n\nDetails: {log}", "NHL 27 Manager", 0x10)
 
 
 if __name__ == "__main__":

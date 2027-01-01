@@ -1,4 +1,4 @@
-// NHL 27 Franchise Manager, the "Arena" look: NHL 27's own menu style, coloured by the controlled team.
+// NHL 27 Manager, the "Arena" look: NHL 27's own menu style, coloured by the controlled team.
 // Everything is laid out on a stage 1920 units wide that scales with the window: 1080 tall at 16:9 and wider,
 // up to 1440 tall for taller windows (16:10, 4:3); pages give the extra height (win.extra) to their lists.
 import QtQuick
@@ -13,7 +13,7 @@ Window {
     color: "#090B10"
     title: win.mode === "mods" ? "NHL 27 Presets" : win.mode === "rosters" ? "NHL 27 Roster Manager" + (Rosters.info.title ? "  ·  " + Rosters.info.title : "")
          : win.mode === "beapro" ? "NHL 27 Be a Pro" + (BeAPro.info.ready ? "  ·  " + BeAPro.info.name + " (" + BeAPro.info.slot + ")" : "")
-                                  : "NHL 27 Franchise Manager" + (App.header.ready ? "  ·  " + App.header.title + " (" + App.header.slot + ")" : "")
+                                  : "NHL 27 Manager" + (App.header.ready ? "  ·  " + App.header.title + " (" + App.header.slot + ")" : "")
 
     property string page: "dashboard"
     property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves) | mods (gameplay presets)

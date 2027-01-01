@@ -1,4 +1,6 @@
-# NHL 27 Franchise Manager
+# NHL 27 Manager
+
+**Franchise, Be a Pro, roster and gameplay editor for NHL 27.** Until version 0.7.0 it was called NHL 27 Franchise Manager.
 
 A desktop app for your NHL 27 saves, for people who play the PS5 version on PC with
 [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator. It has four modes; click the
@@ -159,14 +161,14 @@ In all pictures club logos and faces are left out on purpose. The app shows them
 ## Start
 
 **Windows 10 or 11 (64-bit):** get the zip from the [releases](https://github.com/mayorgergich/nhl27-franchise-manager/releases),
-unpack it (right-click, **Extract All**) and double-click `NHL 27 Franchise Manager.exe`. Nothing to install, no Python
+unpack it (right-click, **Extract All**) and double-click `NHL 27 Manager.exe`. Nothing to install, no Python
 needed. The app is not signed, so Windows may ask before it starts: **More info**, then **Run anyway**.
 
 **Linux (64-bit):** get the `.AppImage` from the same page. Right-click it, **Properties**, allow it to run as a program, then
 double-click it. Nothing to install, no Python needed. It runs on Ubuntu 22.04, Debian 12, SteamOS 3 and newer systems.
 
 From the source, on any Linux with Python 3.12 or newer: `python -m pip install -r requirements.txt`, then
-`./nhl27-franchise-manager`.
+`./nhl27-manager`.
 
 The first start asks for two folders:
 
@@ -186,7 +188,7 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
   number and offers the download page. It sends nothing about you or your saves, and it installs nothing by itself.
 
 Backups, settings and drafts are kept in `%LOCALAPPDATA%\nhl27-franchise-manager` (Windows) or
-`~/.local/share/nhl27-franchise-manager` (Linux).
+`~/.local/share/nhl27-franchise-manager` (Linux). The folder still has the app's first name, so that nothing is lost.
 
 ## Something wrong?
 

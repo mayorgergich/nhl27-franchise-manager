@@ -1,4 +1,4 @@
-/* "NHL 27 Franchise Manager.exe": starts the app with the copy of Python next to it (runtime\pythonw.exe app\main.py).
+/* "NHL 27 Manager.exe": starts the app with the copy of Python next to it (runtime\pythonw.exe app\main.py).
    No C library and no Windows SDK needed: tools/build_windows.py builds it with clang, lld-link, llvm-dlltool and llvm-rc. */
 typedef unsigned short WCH;
 typedef void *H;
@@ -27,7 +27,7 @@ static int add(WCH *to, int at, const WCH *text) {
 }
 
 static void stop(const WCH *text) {
-    MessageBoxW(0, text, L"NHL 27 Franchise Manager", 0x10);
+    MessageBoxW(0, text, L"NHL 27 Manager", 0x10);
     ExitProcess(1);
 }
 

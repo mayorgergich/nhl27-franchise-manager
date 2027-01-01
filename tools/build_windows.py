@@ -2,7 +2,7 @@
 """Builds the Windows zip: the app, a private copy of Python, the parts of Qt the app uses, and the .exe that starts it.
 Runs on any system that has LLVM (clang, lld-link, llvm-dlltool, llvm-rc) for the .exe.
 
-  python tools/build_windows.py            -> dist/NHL27-Franchise-Manager-<version>-windows.zip
+  python tools/build_windows.py            -> dist/NHL27-Manager-<version>-windows.zip
 
 The downloads are pinned with their SHA-256 and kept in dist/downloads.
 """
@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-NAME = "NHL 27 Franchise Manager"
+NAME = "NHL 27 Manager"
 PYTHON = ("python-3.14.10-embed-amd64.zip", "https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.zip",
           "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159")
 WHEELS = {   # project: (version, file, sha256)
@@ -114,7 +114,7 @@ def launcher(target: Path, version: str):
     """The .exe with the app's icon and version (tools/windows/launcher.c). The same sources give the same bytes."""
     numbers = ",".join((version.split(".") + ["0"] * 4)[:4])
     names = {"FileDescription": NAME, "ProductName": NAME, "FileVersion": version, "ProductVersion": version,
-             "OriginalFilename": target.name, "LegalCopyright": "MIT licence", "CompanyName": "NHL 27 Franchise Manager project"}
+             "OriginalFilename": target.name, "LegalCopyright": "MIT licence", "CompanyName": "NHL 27 Manager project"}
     values = "\n".join(f'VALUE "{k}", "{v}"' for k, v in names.items())
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
@@ -183,7 +183,7 @@ def main():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")                      # its pictures are only on the project's page
     (out / "README.md").write_text(re.sub(r"<!-- pictures -->.*?<!-- /pictures -->\n\n", "", readme, flags=re.S), encoding="utf-8")
     launcher(out / f"{NAME}.exe", version)
-    target = DIST / f"NHL27-Franchise-Manager-{version}-windows.zip"
+    target = DIST / f"NHL27-Manager-{version}-windows.zip"
     target.unlink(missing_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p in sorted(out.rglob("*")):

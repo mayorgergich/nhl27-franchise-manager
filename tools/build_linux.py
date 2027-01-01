@@ -2,7 +2,7 @@
 """Builds the Linux AppImage: one file with the app, a private copy of Python and the parts of Qt the app uses. Runs on
 Linux (x86-64).
 
-  python tools/build_linux.py              -> dist/NHL27-Franchise-Manager-<version>-linux-x86_64.AppImage
+  python tools/build_linux.py              -> dist/NHL27-Manager-<version>-linux-x86_64.AppImage
 
 The downloads are pinned with their SHA-256 and kept in dist/downloads.
 """
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST, PARTS = ROOT / "dist", ROOT / "tools/linux"
-ID = "nhl27-franchise-manager"
+ID = "nhl27-franchise-manager"        # the first name of the app; menus and settings know it by this
 GITHUB = "https://github.com"
 PYTHON = (f"{GITHUB}/astral-sh/python-build-standalone/releases/download/20261215/"
           "cpython-3.14.11%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
@@ -246,7 +246,7 @@ def main():
     image = tool.parent / "app.squashfs"
     subprocess.run([squash, out, image, "-root-owned", "-noappend", "-comp", "zstd", "-Xcompression-level", "19", "-b", "1M", "-quiet", "-no-progress"],
                    check=True, env={**os.environ, "SOURCE_DATE_EPOCH": "0"})
-    target = DIST / f"NHL27-Franchise-Manager-{version}-linux-x86_64.AppImage"
+    target = DIST / f"NHL27-Manager-{version}-linux-x86_64.AppImage"
     target.write_bytes(fetch(*RUNTIME) + image.read_bytes())
     target.chmod(0o755)
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file() and not p.is_symlink())

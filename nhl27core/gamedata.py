@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 SHIPPED = Path(__file__).resolve().parent / "data"
-APP = "nhl27-franchise-manager"
+APP = "nhl27-franchise-manager"            # the first name of the app, kept: the folder with the settings and backups
 unresolved: set[str] = set()                            # files loaded while the game's texts were still missing in them
 
 
