@@ -1,4 +1,4 @@
-"""Club logos and player faces: the game's own pictures, read from the player's copy of NHL 27 when a page needs one.
+"""Club logos, player faces and jerseys: the game's own pictures, read from the player's copy of NHL 27 when a page needs one.
 
 The app ships none. pictures.json in the game data (nhl27core.gamefiles.pictures) says where each one is; `load` reads it,
 and app/pictures.py keeps what was read in the cache folder. The keys:
@@ -74,6 +74,14 @@ def club_mark(team) -> str:
     pal = palette.team_palette(team.primary, team.secondary)
     art = _STATE.get("cat", {}).get("clubs", {}).get(norm(team.full_name))
     return f"club:{team.abbr}:{pal['badge']}:{pal['badgeRing']}:{art if art is not None and _has('logo', art) else ''}"
+
+
+def jersey_url(key, big=False) -> str:
+    """The address of a jersey's menu picture for the pages (`key` = cut_club_variant), or ""."""
+    for kind in ("jerseyxl", "jersey") if big else ("jersey", "jerseyxl"):
+        if _has(kind, key):
+            return f"{URL}{kind}/{key}"
+    return ""
 
 
 def face_url(fs, player) -> str:

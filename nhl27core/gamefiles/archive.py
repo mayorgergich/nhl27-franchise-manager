@@ -238,8 +238,8 @@ class GameFiles:
             name = d[strings + o:d.index(b"\x00", strings + o)].decode("utf-8", "replace")
             self._files[name] = (d[guids + 16 * e[6]:guids + 16 * e[6] + 16], e[4], e[5])
 
-    def bundles(self, superbundle, start):
-        """(name, locations of its parts) of every bundle whose name begins with `start`, the updated game's last."""
+    def _bundle_list(self, superbundle, start):
+        """(archive list, its header, bundle index, name) of the bundles whose name begins with `start`, the updated game's last."""
         for _layer, name, path in self._supers:
             if name.rsplit("/", 1)[-1] != superbundle or not packed.is_file(path):
                 continue
@@ -247,7 +247,31 @@ class GameFiles:
             h = struct.unpack_from(">15I", b, 0)
             entries = struct.unpack_from(f">{4 * h[2]}I", b, h[1])
             for i, n in _Names(b, h).starting(entries[::4], name.split("/")[0].lower() + "/" + start):
-                yield n.split("/", 1)[1], _bundle_locations(b, struct.unpack_from(">Q", b, h[1] + 16 * i + 8)[0])
+                yield b, h, i, n.split("/", 1)[1]
+
+    def bundles(self, superbundle, start):
+        """(name, locations of its parts) of every bundle whose name begins with `start`, the updated game's last."""
+        for b, h, i, name in self._bundle_list(superbundle, start):
+            yield name, _bundle_locations(b, struct.unpack_from(">Q", b, h[1] + 16 * i + 8)[0])
+
+    def names_of(self, superbundle, start):
+        """Only the names of those bundles."""
+        for _b, _h, _i, name in self._bundle_list(superbundle, start):
+            yield name
+
+    def ebx(self, superbundle, ending) -> bytes:
+        """The first asset of the superbundle whose name ends with `ending`; the updated game's wins."""
+        for _layer, name, path in reversed(self._supers):
+            if name.rsplit("/", 1)[-1] != superbundle or not packed.is_file(path):
+                continue
+            b = _signed(path)
+            h = struct.unpack_from(">15I", b, 0)
+            for i in range(h[2]):
+                locs = _bundle_locations(b, struct.unpack_from(">IIQ", b, h[1] + 16 * i)[2])
+                for at, asset in _ebx_names(self._range(locs[0])):
+                    if asset.endswith(ending):
+                        return decompress(self._range(locs[at]), self._zstd)
+        raise GameFilesError(f"{ending.strip('/')} was not found in this game folder")
 
     def archive(self, loc) -> str:
         """The archive a location is in, as a path inside the game folder."""

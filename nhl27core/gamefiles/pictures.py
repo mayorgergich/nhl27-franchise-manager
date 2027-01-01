@@ -1,10 +1,11 @@
-"""The game's own club logos and player faces, read from the player's copy of NHL 27 when a page needs one.
+"""The game's own club logos, player faces and jerseys, read from the player's copy of NHL 27 when a page needs one.
 
 `catalog(files)` notes once where every picture is stored (pictures.json in the game data); `read(root, catalog, kind, id)`
 returns one of them as RGBA pixels. A picture is a small texture description plus its pixels, stored as 4x4 blocks (BC3).
 """
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
@@ -13,23 +14,35 @@ from .archive import GameFilesError, decompress, zstd
 
 KINDS = {"logo": ("contentlaunchsb", "ui/textures/common/teamlogos/large/t"),          # 512 x 512
          "mark": ("contentlaunchsb", "ui/textures/common/teamlogos/small/t"),          # the same logos, 128 x 128
-         "face": ("ui", "ui/textures/common/playerportraits/p")}
+         "face": ("ui", "ui/textures/common/playerportraits/p"),
+         "jersey": ("ui", "ui/textures/common/teamjerseys/jersey_"),                   # 320 x 380
+         "jerseyxl": ("ui", "ui/textures/common/teamjerseysxl/jersey_")}               # 512 x 512, not every jersey has one
+JERSEY = re.compile(r"(\d+)_(\d+)_0_(\d+)_ui_textures_common_brt$")                   # cut, club, 0, variant
 PARTS = 6                                   # a picture's own bundle: list, three descriptions, the texture, its pixels
 BC3 = (0x3C, 0x3D)
 CLEAR = bytes(16)
 
 
+def _number(kind, rest) -> str:
+    """What a picture is filed under: its number, or a jersey's address (cut_club_variant); "" = another kind of picture."""
+    if kind.startswith("jersey"):
+        m = JERSEY.match(rest)
+        return "_".join(m.groups()) if m else ""
+    number = rest.split("_", 1)[0]
+    return number if number.isdigit() else ""
+
+
 def catalog(files) -> dict:
-    """{"archives": [...], "logo": {id: [archive, offset, size, archive, offset, size]}, "mark": {...}, "face": {...}}"""
+    """{"archives": [...], "logo": {id: [archive, offset, size, archive, offset, size]}, "mark": {...}, ...}"""
     archives, out = {}, {}
     for kind, (superbundle, start) in KINDS.items():
         found = out[kind] = {}
         for name, locs in files.bundles(superbundle, start):
-            number = name[len(start):].split("_", 1)[0]
-            if number.isdigit() and len(locs) == PARTS:         # later layers (the game's update) replace earlier ones
+            number = _number(kind, name[len(start):])
+            if number and len(locs) == PARTS:         # later layers (the game's update) replace earlier ones
                 found[number] = [v for at in locs[-2:] for v in (archives.setdefault(files.archive(at), len(archives)), *at[3:])]
     if not all(out.values()):
-        raise GameFilesError("the logos and faces were not found in this game folder")
+        raise GameFilesError("the logos, faces and jerseys were not found in this game folder")
     return {"archives": list(archives), **out}
 
 

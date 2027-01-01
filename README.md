@@ -25,6 +25,8 @@ names and looks, trades, signings and league rules.
 **History** keeps the past seasons together: Cup winners, final standings, awards, every season of your club, what became of each
 draft class, and the trades.
 
+**Jerseys**, on the team page, shows every jersey of a club and its farm team, also the ones the game has but leaves out of its menu.
+
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
 

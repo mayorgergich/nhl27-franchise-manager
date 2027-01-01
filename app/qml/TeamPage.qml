@@ -137,7 +137,7 @@ Item {
     }
 
     Loader { x: tp.x0; y: tp.topY; width: tp.wd; height: tp.ht
-             sourceComponent: !tp.i.ready ? null : ({ overview: overview, roster: roster, schedule: schedule, prospects: prospects })[tp.i.tab] }
+             sourceComponent: !tp.i.ready ? null : ({ overview: overview, roster: roster, schedule: schedule, prospects: prospects, jerseys: jerseys })[tp.i.tab] }
 
     // ------------------------------------------------------------ OVERVIEW
     component Cell: Rectangle {                    // one player of a unit
@@ -465,6 +465,64 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ JERSEYS
+    component Hidden: Rectangle {                  // a jersey no menu of the game offers
+        width: ht.implicitWidth + 14; height: 20; radius: 3; color: "#FF9A3C"
+        Txt { id: ht; anchors.centerIn: parent; text: "HIDDEN"; font.pixelSize: 14; font.weight: Font.Bold; color: "#111" }
+    }
+    component Shirt: Item {                        // the game's picture, or a word where it has none
+        id: sh
+        property string source
+        property int pixels: 380
+        Image { id: shi; anchors.fill: parent; source: sh.source; asynchronous: true; fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true; sourceSize: Qt.size(sh.pixels, sh.pixels) }
+        Empty { visible: sh.source === "" || shi.status === Image.Error; text: "NO PICTURE"; font.pixelSize: 15 }
+    }
+    Component {
+        id: jerseys
+        Item {
+            id: je
+            readonly property var d: Team.jerseys || ({})
+            readonly property var s: Team.jersey || ({})
+            readonly property bool two: (d.clubs || []).length > 1
+            Row { spacing: 8; height: 38; visible: je.two
+                Repeater { model: je.d.clubs || []
+                    Chip { required property var modelData; height: 36; fontSize: 17; text: modelData.label; primary: modelData.on; onClicked: Team.setJerseyClub(modelData.key) } } }
+            Card {
+                id: jc
+                y: je.two ? 46 : 0; width: 1356; height: je.height - y; title: "JERSEYS"; tabs: je.d.tabs || []
+                onPicked: function(k) { Team.setJerseyShow(k) }
+                Empty { visible: (je.d.rows || []).length === 0; text: "NO JERSEYS" }
+                GridView {
+                    id: jg
+                    x: 8; y: 8; width: 1340; height: jc.bodyHeight - 10; clip: true; boundsBehavior: Flickable.StopAtBounds
+                    cellWidth: Math.floor(width / 8); cellHeight: 232; model: je.d.rows || []
+                    delegate: Item {
+                        id: jt
+                        required property var modelData
+                        readonly property bool on: modelData.key === je.s.key
+                        width: jg.cellWidth; height: jg.cellHeight
+                        Rectangle {
+                            anchors.fill: parent; anchors.margins: 4; radius: 3; color: jt.on || jma.containsMouse ? "#1F2531" : "#171B24"
+                            border.width: jt.on ? 2 : 1; border.color: jt.on ? App.header.accent : "#232936"
+                            Shirt { x: 6; y: 6; width: parent.width - 12; height: 164; source: jt.modelData.pic }
+                            Hidden { x: 6; y: 6; visible: jt.modelData.hidden }
+                            Txt { id: jn; x: 8; y: 172; width: parent.width - 16; horizontalAlignment: Text.AlignHCenter; text: jt.modelData.name; font.pixelSize: 16; elide: Text.ElideRight }
+                            Lab { x: 8; y: 194; width: parent.width - 16; horizontalAlignment: Text.AlignHCenter; text: jt.modelData.cut; font.pixelSize: 13 }
+                            MouseArea { id: jma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Team.pickJersey(jt.modelData.key) }
+                            Hint { anchors.fill: parent; tip: jn.truncated ? jt.modelData.name : "" }
+                        }
+                    }
+                }
+            }
+            Card {
+                x: 1366; y: jc.y; width: 480; height: jc.height; title: je.s.name || ""; note: je.s.count || ""
+                Shirt { id: jb; x: 14; y: 6; width: 450; height: Math.min(512, parent.height - 62); source: je.s.big || ""; pixels: 512; visible: !!je.s.key }
+                Lab { x: 16; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; text: je.s.cut || ""; font.pixelSize: 18 }
+                Hidden { anchors.right: parent.right; anchors.rightMargin: 16; anchors.bottom: parent.bottom; anchors.bottomMargin: 16; visible: !!je.s.hidden }
             }
         }
     }

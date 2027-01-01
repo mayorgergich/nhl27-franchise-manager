@@ -21,7 +21,7 @@ from . import beapro, packed, rosters
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
-FORMAT = 6                                  # raise it when a builder changes: the app then reads the game again
+FORMAT = 7                                  # raise it when a builder changes: the app then reads the game again
 SHIPPED = Path(__file__).resolve().parents[1] / "data"
 LOC = "@loc:"
 BUILDERS = {}
@@ -88,6 +88,14 @@ def _pictures(g):
         if str(art) in out["logo"]:
             clubs.setdefault(media.norm(name), art)
     return out
+
+
+@builder("jerseys.json")
+def _jerseys(g):
+    from .. import media, tdb
+    from . import jerseys
+    db = tdb.TDB(g.files.read(g.files.find("t3db/nhl_game.db")))
+    return jerseys.catalog(g.files, g.meta, g.loc, db, media.norm)
 
 
 # ------------------------------------------------------------------------------------------------ contracts, free agency

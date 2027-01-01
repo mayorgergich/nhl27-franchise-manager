@@ -116,7 +116,7 @@ class ShotRunner(QObject):
             print(f"TEAM {'ok  ' if got == expected else 'FAIL'} {what}" + ("" if got == expected else f": {got!r}, expected {expected!r}"), flush=True)
 
         def every():
-            """All clubs through all four tabs, their numbers against the League and Lines boards (a broken list prints
+            """All clubs through its tabs, their numbers against the League and Lines boards (a broken list prints
             `team <name>: ...`)."""
             n, recs, bad = 0, tb.h._records(), []
             for t in s.teams[:tb._n()]:
@@ -137,6 +137,8 @@ class ShotRunner(QObject):
                     n += sum(len(tb.roster[k]) for k in ("forwards", "defense", "goalies"))
                 if sum(len(tb.roster[k]) for k in ("forwards", "defense", "goalies")) != sum(p.team_row == t.row for p in s.players):
                     bad.append((t.abbr, "roster"))
+                if not tb.jerseys["rows"]:
+                    bad.append((t.abbr, "jerseys"))
                 if len(tb.hero["rings"]) != 3 or len(tb.hero["facts"]) != 6:
                     bad.append((t.abbr, "banner"))
                 n += len(tb.scorers["rows"]) + len(tb.last["rows"]) + len(tb.next) + len(tb.prospects) + len(tb.picks)
@@ -167,11 +169,16 @@ class ShotRunner(QObject):
                 ("team-roster-ahl", lambda: tb.setLeague("AHL")),
                 ("team-schedule", lambda: (tb.setLeague("NHL"), tb.setTab("schedule"))),
                 ("team-prospects", lambda: tb.setTab("prospects")),
+                ("team-jerseys", lambda: tb.setTab("jerseys")), ("team-jerseys-pick", lambda: tb.pickJersey(tb.jerseys["rows"][-1]["key"])),
+                ("team-jerseys-hidden", lambda: tb.setJerseyShow("hidden")), ("team-jerseys-no-picture", lambda: tb.select(next(t.row for t in s.teams[:32] if t.abbr == "PIT"))),
+                ("team-jerseys-none", lambda: tb.select(next(t.row for t in s.teams[:32] if t.abbr == "VGK"))),
+                ("team-jerseys-farm", lambda: (tb.select(own), tb.setJerseyShow("all"), tb.setJerseyClub("AHL"))),
+                (".team-jerseys-back", lambda: tb.setJerseyClub("NHL")),
                 ("team-rangers", lambda: (tb.select(other), tb.setTab("overview"))),
                 ("team-longest-club", lambda: tb.select(last)),
                 ("team-longest-prospects", lambda: tb.setTab("prospects")),
                 ("team-longest-roster", lambda: tb.setTab("roster")),
-                ("team-longest-schedule", lambda: tb.setTab("schedule")),
+                ("team-longest-schedule", lambda: tb.setTab("schedule")), ("team-longest-jerseys", lambda: tb.setTab("jerseys")),
                 ("team-scouted", lambda: (tb.setTab("roster"), self._fogged(True))), ("team-scouted-check", scouted),
                 ("team-scouted-lines", lambda: tb.setTab("overview")),
                 ("team-scouted-prospects", lambda: tb.setTab("prospects")), (".team-fog-off", lambda: self._fogged(False)),
@@ -343,6 +350,10 @@ class ShotRunner(QObject):
             (".zh", lambda: click("ROSTER", ymin=316, ymax=370)), (".zi", lambda: want("team tab ROSTER", tb.info["tab"], "roster")),
             (".zj0", lambda: strip(2, press=False)), ("clicks-strip-tip", lambda: None), (".zj", lambda: strip(5)), (".zk", lambda: want("the club strip", tb._row, tb.info["clubs"][5]["row"])),
             (".zl", lambda: click("YOUR CLUB  ›", ymin=316, ymax=370)), ("clicks-team", lambda: want("YOUR CLUB", tb._row, tb.info["own"])),
+            (".zl1", lambda: click("JERSEYS", ymin=316, ymax=370)), (".zl2", lambda: want("team tab JERSEYS", tb.info["tab"], "jerseys")),
+            (".zl3", lambda: click("AWAY", ymin=560)), ("clicks-team-jersey", lambda: want("a jersey", tb.jersey.get("name"), "AWAY")),
+            (".zl4", lambda: click(f"HIDDEN  ·  {sum(j['hidden'] for j in tb.jerseys['rows'])}", ymin=470, ymax=520)),
+            (".zl5", lambda: want("only the hidden jerseys", all(j["hidden"] for j in tb.jerseys["rows"]), True)),
             (".zm", lambda: click("STAFF  ›", ymin=316, ymax=370)), (".zn", lambda: want("STAFF from the team page", page(), "staff")),
             (".zo", lambda: (self.league.setTab("standings"), nav("league"))), (".zp", lambda: None),
             (".zq", lambda: click("BOSTON BRUINS", ymin=150)), (".zr", lambda: want("a club of the standings", (page(), tb.info["name"]), ("team", "BOSTON BRUINS"))),

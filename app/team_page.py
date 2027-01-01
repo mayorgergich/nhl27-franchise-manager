@@ -2,7 +2,7 @@
 
 TeamBoard shows any NHL club, the user's own to begin with: the banner (record, unit strengths, cap, picks), its lines
 with their chemistry, top scorers, results and next games, the NHL and AHL rosters with this season's statistics, the
-whole schedule by month, and its prospects and draft picks. It reads the save once per club and reuses the Home board's
+whole schedule by month, its prospects and draft picks, and its jerseys, also those the game's menu leaves out. It reads the save once per club and reuses the Home board's
 club helpers and the League board's standings. GAME VIEW: other clubs' players carry the scouts' report, and another
 club's morale stays hidden. Registered in QML as `Team`."""
 from __future__ import annotations
@@ -12,6 +12,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 from nhl27core import autolines as AL
 from nhl27core import chemistry as CH
 from nhl27core import frontoffice as FO
+from nhl27core import jerseys as JE
 from nhl27core import league as LG
 from nhl27core import media as MD
 from nhl27core import morale as MO
@@ -24,7 +25,7 @@ from app.league_page import _v
 from app.lines_page import chem_color
 from app.player_page import signed, stat_text, stat_values
 
-TABS = [("overview", "OVERVIEW"), ("roster", "ROSTER"), ("schedule", "SCHEDULE"), ("prospects", "PROSPECTS & PICKS")]
+TABS = [("overview", "OVERVIEW"), ("roster", "ROSTER"), ("schedule", "SCHEDULE"), ("prospects", "PROSPECTS & PICKS"), ("jerseys", "JERSEYS")]
 UNITS = [("F", "FORWARDS"), ("D", "DEFENSE"), ("PP", "POWER PLAY"), ("PK", "PENALTY KILL"), ("G", "GOALIES")]
 # a unit's players on a 6-column grid, (column, width, box row): wingers either side of the centre, as the game shows them
 LAYOUT = {"F": [("LW", 0, 2, 0), ("C", 2, 2, 0), ("RW", 4, 2, 0)],
@@ -38,6 +39,8 @@ STAGE_TAG = {"PRESEASON": "PRE", "REGULAR SEASON": ""}
 
 class TeamBoard(QObject):
     changed = Signal()
+    jerseysChanged = Signal()                                    # the list; a pick alone keeps it (and its scroll position)
+    jerseyChanged = Signal()
 
     def __init__(self, backend, league, home):
         super().__init__()
@@ -45,10 +48,13 @@ class TeamBoard(QObject):
         self._save = None
         self._row, self._own_before = -1, None
         self._tab, self._unit, self._league = "overview", "F", "NHL"
+        self._jclub, self._jshow, self._jersey = "NHL", "all", ""
         self._cache: dict = {}
         self._per_save: dict = {}
         backend.teamsChanged.connect(self._on_save)              # slot load, pending edits, GAME VIEW
         league.changed.connect(self._refresh)
+        self.changed.connect(self.jerseysChanged)
+        self.jerseysChanged.connect(self.jerseyChanged)
 
     # ------------------------------------------------------------------ load
     def _on_save(self):
@@ -437,6 +443,33 @@ class TeamBoard(QObject):
 
     picks = Property("QVariantList", lambda self: self._keep("picks", self._make_picks) or [], notify=changed)
 
+    # ------------------------------------------------------------------ jerseys
+    def _make_jerseys(self):
+        """The jerseys of the club or its farm club: in the game's menu, in no menu, or both."""
+        if self._t is None:
+            return {"rows": [], "clubs": [], "tabs": []}
+        a = self._aff()
+        teams = [("NHL", self._t)] + ([("AHL", self._save.teams[a])] if a is not None else [])
+        lists = {k: JE.club(t.full_name) for k, t in teams}
+        on = self._jclub if lists.get(self._jclub) else "NHL"
+        every = lists[on]
+        groups = {"all": every, "menu": [j for j in every if not j["hidden"]], "hidden": [j for j in every if j["hidden"]]}
+        rows = [{**j, "pic": MD.jersey_url(j["key"])} for j in groups[self._jshow]]
+        return {"clubs": [{"key": k, "label": t.full_name.upper(), "on": k == on} for k, t in teams if lists[k]],
+                "tabs": [{"key": k, "label": f"{n}  ·  {len(groups[k])}", "on": k == self._jshow}
+                         for k, n in (("all", "ALL"), ("menu", "IN THE GAME'S MENU"), ("hidden", "HIDDEN"))],
+                "rows": rows}
+
+    jerseys = Property("QVariantMap", lambda self: self._keep("jerseys", self._make_jerseys) or {}, notify=jerseysChanged)
+
+    def _get_jersey(self):
+        """The jersey shown large: the picked one, or the first of the list."""
+        rows = self.jerseys.get("rows") or []
+        at = next((i for i, j in enumerate(rows) if j["key"] == self._jersey), 0)
+        return {**rows[at], "big": MD.jersey_url(rows[at]["key"], True), "count": f"{at + 1} / {len(rows)}"} if rows else {}
+
+    jersey = Property("QVariantMap", _get_jersey, notify=jerseyChanged)
+
     # ------------------------------------------------------------------ slots
     @Slot(int)
     def select(self, row):
@@ -462,3 +495,24 @@ class TeamBoard(QObject):
         if league in ("NHL", "AHL", "RIGHTS") and league != self._league:
             self._league = league
             self.changed.emit()
+
+    def _list_jerseys(self):
+        self._cache.pop("jerseys", None)
+        self.jerseysChanged.emit()
+
+    @Slot(str)
+    def setJerseyClub(self, league):
+        if league in ("NHL", "AHL") and league != self._jclub:
+            self._jclub = league
+            self._list_jerseys()
+
+    @Slot(str)
+    def setJerseyShow(self, which):
+        if which in ("all", "menu", "hidden") and which != self._jshow:
+            self._jshow = which
+            self._list_jerseys()
+
+    @Slot(str)
+    def pickJersey(self, key):
+        self._jersey = key
+        self.jerseyChanged.emit()
