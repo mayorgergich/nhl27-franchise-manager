@@ -360,3 +360,12 @@ def original(root) -> bytes:
         if NAME not in g._files:
             raise ScorebugError("the score clock was not found in this game folder")
         return g.read(NAME)
+
+
+def others(path) -> int:
+    """How many other files a mod pack changes: only its score clock is taken."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return len(json.loads(z.read("manifest.json")).get("Items") or []) - 1
+    except (zipfile.BadZipFile, KeyError, ValueError, AttributeError, TypeError):
+        return 0

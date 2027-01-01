@@ -427,7 +427,7 @@ class ShotRunner(QObject):
                 if (it.objectName() if name else it.property("text")) != text:
                     continue
                 at = it.mapToScene(QPointF(it.width() / 2, it.height() / 2))
-                if xmin * k <= at.x() <= xmax * k and ymin * k < at.y() < w.height() or (text in ("JERSEYS", "FILES") and not xmin and at.y() < 64 * k):
+                if xmin * k <= at.x() <= xmax * k and ymin * k < at.y() < w.height() or (text in ("JERSEYS", "FILES", "SCOREBUG") and not xmin and at.y() < 64 * k):
                     # through the event queue, as a real mouse: QTest.mouseClick keeps Python locked meanwhile, and the first
                     # picture's thread needs Python too (the page would never open)
                     for what, down in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton), (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
@@ -453,6 +453,8 @@ class ShotRunner(QObject):
             return self._unlock_steps(click, want, keys, left)
         if self.script == "files":
             return self._files_steps(click, want, keys, left)
+        if self.script == "scorebug":
+            return self._scorebug_steps(click, want)
         return [
             (".ja", lambda: click("JERSEYS")),
             ("jerseys-nhl", lambda: want("the page without a franchise", (w.property("page"), self.b.header["ready"], je.info["title"]), ("jerseys", False, "NHL"))),
@@ -505,6 +507,39 @@ class ShotRunner(QObject):
         return [*out, (".fe", lambda: click("PICTURES", **left)), (".ff", lambda: (keys("/"), keys("teamlogos large t27"))), *idle,
                 ("files-search", lambda: want("a search", any(r["id"] == "common/teamlogos/large/t27" for r in fb.info["rows"]), True)),
                 (".fg", lambda: (fb.search(""), keys("zzzz"))), *idle, ("files-none", lambda: want("nothing found", len(fb.info["rows"]), 0))]
+
+    def _scorebug_steps(self, click, want):
+        """SCOREBUG with a real mouse: NHL27FM_TEST_CLOCK is a changed score clock. For a game on a drive where a folder beside it may be made."""
+        import os
+        from nhl27core import emulator, faceoff as FO
+        from nhl27core.gamefiles import gamefolder as GF, scorebug as SB
+        emulator.find_emulators = lambda *a: []              # the owner may be playing: nothing of that game is touched here
+        sb, pr, clock, went, real = self.scorebug, self.presets, os.environ["NHL27FM_TEST_CLOCK"], [], FO.start
+        idle = [(".sw", lambda: None)]                       # the runner waits while the page works
+        own = sb.game()
+
+        def state():
+            i = sb.info
+            return i["name"], i["inUse"], i["ok"], i["msg"]
+
+        def start():
+            FO.start, pr.allow_start = lambda fo, game, patch: went.append(game), True
+            click("scorebugStart", name=True)
+        return [
+            (".sa", lambda: click("SCOREBUG")), ("scorebug-empty", lambda: want("the game's own", (state()[:2], len(sb.info["rows"]), sb.root()), (("NHL 27", True), 1, own))),
+            (".sb", lambda: sb.importFile(__file__)), *idle, ("scorebug-refused", lambda: want("another file is refused", (sb.info["ok"], len(sb.info["rows"])), (False, 1))),
+            (".sc", lambda: sb.importFile(clock)), *idle, ("scorebug-imported", lambda: want("imported, not used yet", (state()[1:], len(sb.info["rows"]), sb.root()), ((False, True, "IMPORTED"), 2, own))),
+            (".sd", lambda: sb.importFile(clock)), *idle, (".se", lambda: want("the same once more", (state()[3], len(sb.info["rows"])), ("ALREADY HERE", 2))),
+            (".sf", lambda: click("scorebugUse", name=True)), *idle,
+            ("scorebug-used", lambda: want("in use, in its own folder", (state()[1:], sb.root() == sb.folder() != own, SB.unpack(SB.original(sb.root()))[1] != SB.unpack(SB.original(own))[1]), ((True, True, ""), True, True))),
+            (".sg", lambda: pr.refresh()), *idle, (".sg2", start), (".sg3", lambda: None), (".sg4", lambda: None),
+            ("scorebug-start", lambda: want("START starts that folder", went, [sb.folder()])),
+            (".sh", lambda: (setattr(FO, "start", real), setattr(pr, "allow_start", False))),
+            (".si", lambda: click("NHL 27", ymin=130, xmax=600)), (".sj", lambda: click("scorebugUse", name=True)), *idle,
+            ("scorebug-back", lambda: want("the game's own back, the folder gone", (state()[:2], sb.root(), GF.state(sb.folder()), sb.folder().parent.exists()), (("NHL 27", True), own, None, False))),
+            (".sk", lambda: sb.pick(sb.info["rows"][1]["key"])), (".sl", lambda: click("scorebugRemove", name=True)),
+            ("scorebug-removed", lambda: want("removed", (len(sb.info["rows"]), state()[3]), (1, "REMOVED"))),
+        ]
 
     def _unlock_steps(self, click, want, keys, left):
         """UNLOCK with a real mouse, and SAVE: for copies of the saves only."""
@@ -1105,7 +1140,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1129,7 +1164,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
-            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files") else \
+            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug") else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -1982,7 +2017,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock", "files") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -1999,7 +2034,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
-                (self.script == "files" and self.files._busy) or \
+                (self.script == "files" and self.files._busy) or (self.script == "scorebug" and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

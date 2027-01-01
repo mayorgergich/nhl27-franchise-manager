@@ -19,18 +19,18 @@ Window {
     property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves) | mods (gameplay presets) | music
     readonly property var rosterPages: ["rlibrary", "rplayers", "rsave"]
     readonly property var bapPages: ["bhome", "bpro", "bedit", "bskill", "bconvo", "bline", "benergy", "bsim", "bcareer"]
-    readonly property var modPages: ["presets", "tuning", "jerseys", "files", "soundtrack", "mteams", "mplayers", "msongs"]
+    readonly property var modPages: ["presets", "tuning", "jerseys", "scorebug", "files", "soundtrack", "mteams", "mplayers", "msongs"]
     property var history: []
     property string dashMode: "proj"     // Trends page's projections panel: proj = the game's projections, watch = season end
     readonly property real stageH: Math.round(Math.max(1080, Math.min(1440, 1920 * height / Math.max(1, width))))
     readonly property real extra: stageH - 1080 + 50          // the room the pages below the top menu gain over their 1080 design
-    readonly property var fullPages: ["dashboard", "player", "team", "history", "bhome", "jerseys", "files"]  // the whole stage under the menu, no title or key hints
+    readonly property var fullPages: ["dashboard", "player", "team", "history", "bhome", "jerseys", "scorebug", "files"]  // the whole stage under the menu, no title or key hints
     readonly property bool full: fullPages.indexOf(page) >= 0
     readonly property real k: Math.min(width / 1920, height / stageH)
     property int identityRec: -1               // the player whose identity editor is open
     readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", history: "HISTORY", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
-                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING", jerseys: "JERSEYS", files: "FILES", soundtrack: "SOUNDTRACK", mteams: "TEAMS", mplayers: "PLAYERS", msongs: "GAME SONGS",
+                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING", jerseys: "JERSEYS", scorebug: "SCOREBUG", files: "FILES", soundtrack: "SOUNDTRACK", mteams: "TEAMS", mplayers: "PLAYERS", msongs: "GAME SONGS",
                                         bhome: "HOME", bpro: "RATINGS", bedit: "EDIT PRO", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
                                         bsim: "SIM CHECK", bcareer: "CAREER" })
     // The top menu, per mode. A menu's `tabs` are its pages (the drop-down, and the tab row under the bar); `tab` opens
@@ -60,7 +60,7 @@ Window {
           tabs: [{ page: "review", label: "REVIEW CHANGES", hint: "CTRL+4" }, { page: "rules", label: "LEAGUE RULES", hint: "CTRL+U" },
                  { page: "saves", label: "SAVES & BACKUPS", hint: "CTRL+5" }] }]
     function single(pages) { return pages.map(p => ({ key: p, label: ({ benergy: "ENERGY", bedit: "EDIT", bconvo: "TALKS" })[p] || pageNames[p], tabs: [{ page: p, label: pageNames[p] }] })) }
-    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : mode === "mods" ? ["presets", "tuning", "jerseys", "files"] : mode === "music" ? ["soundtrack", "mteams", "mplayers", "msongs"] : rosterPages)
+    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : mode === "mods" ? ["presets", "tuning", "jerseys", "scorebug", "files"] : mode === "music" ? ["soundtrack", "mteams", "mplayers", "msongs"] : rosterPages)
     property var groupLast: ({})             // menu key -> the tab index last open in it
     function tabShown(t) { return t.show !== "owner" || !!(Owner.info && Owner.info.ownerOn) || win.page === "owner" }
     function tabOn(t) { return t.page === win.page && (!t.tab || (Talks.info && Talks.info.tab === t.tab)) && (!t.lt || (League.info && League.info.tab === t.lt)) && (!t.ht || (Seasons.info && (Seasons.info.tab === t.ht || t.ht === "book" && Seasons.info.tab === "standings"))) }
@@ -250,7 +250,7 @@ Window {
             source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 || win.modPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", history: "HistoryPage.qml", trends: "DashboardPage.qml",
                        bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bedit: "beapro/BapEditPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
                        bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml", bsim: "beapro/BapSimPage.qml", bcareer: "beapro/BapCareerPage.qml",
-                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml", presets: "PresetsPage.qml", soundtrack: "MusicPage.qml", mteams: "MusicTeamsPage.qml", mplayers: "MusicPlayersPage.qml", msongs: "MusicSongsPage.qml", tuning: "TuningPage.qml", jerseys: "JerseysPage.qml", files: "FilesPage.qml",
+                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml", presets: "PresetsPage.qml", soundtrack: "MusicPage.qml", mteams: "MusicTeamsPage.qml", mplayers: "MusicPlayersPage.qml", msongs: "MusicSongsPage.qml", tuning: "TuningPage.qml", jerseys: "JerseysPage.qml", scorebug: "ScorebugPage.qml", files: "FilesPage.qml",
                        players: "PlayersPage.qml", teams: "TeamsPage.qml", draft: "DraftPage.qml", contracts: "ContractsPage.qml", trades: "TradesPage.qml", freeagents: "FreeAgentsPage.qml", roster: "RosterPage.qml", morale: "MoralePage.qml", lines: "LinesPage.qml", staff: "StaffPage.qml", owner: "OwnerPage.qml", awards: "AwardsPage.qml", league: "LeaguePage.qml", expansion: "ExpansionPage.qml", rules: "RulesPage.qml", calendar: "CalendarPage.qml", talks: "TalksPage.qml", review: "ReviewPage.qml",
                        saves: "SavesPage.qml", picker: "PickerPage.qml" })[win.page] : ""
         }
