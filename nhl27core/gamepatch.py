@@ -49,7 +49,14 @@ class Game:
             self.title, self.version = like.title, like.version
         with open(os.path.join(root, "eboot.bin"), "rb") as f:
             self.m = m = f.read()
-        if m[:4] != b"\x54\x14\xf5\xee":
+        self._types = None
+        if m[:4] == b"\x7fELF":                              # on its own, not in a container
+            phoff, = struct.unpack_from("<Q", m, 32)
+            heads = [struct.unpack_from("<IIQQQQ", m, phoff + 56 * i) for i in range(struct.unpack_from("<H", m, 56)[0])]
+            self.segments = [(va, size, place, rights) for kind, rights, place, va, _, size in heads if kind == 1 and size]
+            self.code = next(s for s in self.segments if s[3] & 1)
+            return
+        if m[:4] not in (b"\x54\x14\xf5\xee", b"\x4f\x15\x3d\x1d"):     # two kinds of container with the same layout
             raise Refused("eboot.bin is not a decrypted PS5 program")
         count, = struct.unpack_from("<H", m, 0x18)
         elf = 0x20 + 32 * count
@@ -66,7 +73,6 @@ class Game:
                 if stored != size or size != filesz:
                     raise Refused("eboot.bin is compressed")
                 self.segments.append((va, filesz, place, rights))
-        self._types = None
         self.code = next(s for s in self.segments if s[3] & 1)
 
     def place(self, va, size):
