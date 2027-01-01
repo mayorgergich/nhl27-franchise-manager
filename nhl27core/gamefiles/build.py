@@ -17,7 +17,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from . import beapro, rosters
+from . import beapro, packed, rosters
 from .archive import GameFiles, GameFilesError
 from .tables import read_brk, read_meta, read_strings, s16
 
@@ -359,8 +359,8 @@ def signature(game_folder) -> list:
     out = []
     for name in ("Data", "Patch"):
         try:
-            st = (Path(game_folder) / name / "layout.toc").stat()
-            out.append([name, st.st_size, int(st.st_mtime)])
+            size, changed = packed.stamp(Path(game_folder) / name / "layout.toc")
+            out.append([name, size, changed // 10**9])
         except OSError:
             pass
     return out

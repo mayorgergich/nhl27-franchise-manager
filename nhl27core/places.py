@@ -12,6 +12,8 @@ import string
 import sys
 from pathlib import Path
 
+from nhl27core.gamefiles import packed
+
 TITLE = re.compile(r"PPSA\d{5}$")
 ROSTER = re.compile(r"(UGC)?Roster(Custom|Download|Online|Save)\d+$")
 SLOT = re.compile(rf"(BeAGM|BeAPro)\d+$|Profile0$|{ROSTER.pattern}")
@@ -59,14 +61,14 @@ def game_in(folder) -> Path | None:
     """The game folder that is, holds, or is named by `folder` (Faceoff writes the game's path into game_path.txt)."""
     p = Path(folder)
     for d in (p, p.parent, *_dirs(p)):
-        if (d / "Data" / "layout.toc").is_file():
+        if packed.is_file(d / "Data" / "layout.toc"):
             return d
     for d in (p, p.parent, p.parent.parent):
         try:
             named = Path((d / "game_path.txt").read_text(encoding="utf-8-sig").strip())
         except (OSError, ValueError):
             continue
-        if (named / "Data" / "layout.toc").is_file():
+        if packed.is_file(named / "Data" / "layout.toc"):
             return named
     return None
 
@@ -91,7 +93,7 @@ def guess() -> tuple[Path | None, Path | None]:
                 if not saves and (cand / "_SaveData").is_dir():
                     saves = saves_in(cand)
                     game = game or (game_in(cand) if saves else None)
-            if not game and (d / "Data" / "layout.toc").is_file() and (d / "eboot.bin").is_file():
+            if not game and packed.is_file(d / "Data" / "layout.toc") and (d / "eboot.bin").is_file():
                 game = d
         if saves and game:
             break

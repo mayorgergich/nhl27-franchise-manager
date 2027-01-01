@@ -12,6 +12,7 @@ from PySide6.QtCore import Property, QObject, Qt, QUrl, Signal, Slot
 from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
 
 from nhl27core import gamedata, places
+from nhl27core.gamefiles import packed
 from nhl27core.gamefiles.archive import GameFilesError
 from nhl27core.gamefiles.build import build
 
@@ -72,6 +73,9 @@ class SetupBoard(QObject):
             self._ended.emit("")
         except GameFilesError as e:
             self._ended.emit(str(e))
+        except OSError as e:
+            self._ended.emit("this packed game is incomplete: ampr_zstd files are missing or damaged, copy it again"
+                             if packed.is_packed(self.game) else f"{type(e).__name__}: {e}")
         except Exception as e:                                       # noqa: BLE001 (shown to the player)
             self._ended.emit(f"{type(e).__name__}: {e}")
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
+from . import packed
 from .archive import GameFilesError, decompress, zstd
 
 KINDS = {"logo": ("contentlaunchsb", "ui/textures/common/teamlogos/large/t"),          # 512 x 512
@@ -39,7 +40,7 @@ def read(root, cat, kind, number) -> tuple[int, int, bytes] | None:
         return None
     parts = []
     for archive, offset, size in (at[:3], at[3:]):
-        with open(Path(root) / cat["archives"][archive], "rb") as f:
+        with packed.open_file(Path(root) / cat["archives"][archive]) as f:
             f.seek(offset)
             parts.append(decompress(f.read(size), zstd()))
     info, pixels = parts

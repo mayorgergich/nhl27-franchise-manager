@@ -14,6 +14,8 @@ import zlib
 from array import array
 from pathlib import Path
 
+from . import packed
+
 SIGNED_MAGIC = b"\x00\xd1\xce\x01"
 SIGNED_HEADER = 0x22C
 BUNDLE_MAGIC = 0x9D798ED6
@@ -87,7 +89,8 @@ def _db_entry(b, p):
 
 
 def _signed(path: Path) -> bytes:
-    b = path.read_bytes()
+    with packed.open_file(path) as f:
+        b = f.read()
     return b[SIGNED_HEADER:] if b[:4] == SIGNED_MAGIC else b
 
 
@@ -193,7 +196,7 @@ class GameFiles:
         self._folders, supers = {}, []
         for layer, name in LAYERS:
             f = self.root / name / "layout.toc"
-            if not f.is_file():
+            if not packed.is_file(f):
                 continue
             lay = _db_entry(_signed(f), 0)[1]
             for c in lay["installManifest"]["installChunks"]:
@@ -204,7 +207,7 @@ class GameFiles:
         self._supers = supers
         chunks, collector = {}, None
         for layer, name, path in supers:
-            if not path.is_file():
+            if not packed.is_file(path):
                 continue
             b = _signed(path)
             h = struct.unpack_from(">15I", b, 0)
@@ -238,7 +241,7 @@ class GameFiles:
     def bundles(self, superbundle, start):
         """(name, locations of its parts) of every bundle whose name begins with `start`, the updated game's last."""
         for _layer, name, path in self._supers:
-            if name.rsplit("/", 1)[-1] != superbundle or not path.is_file():
+            if name.rsplit("/", 1)[-1] != superbundle or not packed.is_file(path):
                 continue
             b = _signed(path)
             h = struct.unpack_from(">15I", b, 0)
@@ -255,7 +258,7 @@ class GameFiles:
         path = self.root / self.archive(loc)
         f = self._handles.get(path)
         if f is None:
-            f = self._handles[path] = open(path, "rb")
+            f = self._handles[path] = packed.open_file(path)
         f.seek(offset)
         return f.read(size)
 
