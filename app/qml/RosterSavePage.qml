@@ -13,11 +13,11 @@ Item {
         x: 96; y: 200; width: 1100; height: 760 + rs.ex
         Hdr { x: 24; y: 22; text: "PENDING EDITS · " + (rs.i.editedPlayers || 0) + " PLAYER" + (rs.i.editedPlayers === 1 ? "" : "S") + " · " + (rs.i.editedFields || 0) + " FIELD" + (rs.i.editedFields === 1 ? "" : "S") }
         Chip { anchors.right: parent.right; anchors.rightMargin: 20; y: 12; visible: (rs.i.editedPlayers || 0) > 0; text: "DISCARD ALL"; height: 32; fontSize: 15; onClicked: Rosters.discard() }
-        Small { x: 24; y: 44; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12; text: rs.i.ready ? "ON TOP OF " + rs.i.title : "NO ROSTER OPEN" }
+        Small { x: 24; y: 48; width: parent.width - 48; elide: Text.ElideRight; font.pixelSize: 12; text: rs.i.ready ? "ON TOP OF " + rs.i.title : "NO ROSTER OPEN" }
         Txt { x: 24; y: 92; visible: (rs.i.editedPlayers || 0) === 0; text: "NOTHING EDITED YET"; color: "#B9B9C0"; font.pixelSize: 19 }
         ListView {
             id: chL
-            x: 0; y: 70; width: parent.width; height: parent.height - 80; clip: true
+            x: 0; y: 74; width: parent.width; height: parent.height - 84; clip: true
             model: Rosters.changes
             boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
@@ -26,10 +26,12 @@ Item {
                 width: chL.width; height: ct.implicitHeight + 46
                 Rectangle { x: 16; y: parent.height - 1; width: parent.width - 32; height: 1; color: "#18FFFFFF" }
                 Txt { x: 24; y: 8; width: 520; elide: Text.ElideRight; text: cr.modelData.name; font.pixelSize: 21 }
-                Small { x: 560; y: 13; width: 380; elide: Text.ElideRight; text: cr.modelData.team; font.pixelSize: 14 }
+                Logo { visible: !!cr.modelData.logo; x: 556; y: 8; size: 26; letters: false; source: cr.modelData.logo || "" }
+                Small { x: 590; y: 13; width: 350; elide: Text.ElideRight; text: cr.modelData.team; font.pixelSize: 14 }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 24; y: 8; text: cr.modelData.ovr ? "OVR " + cr.modelData.ovr : ""; font.pixelSize: 19 }
                 Txt { id: ct; x: 24; y: 38; width: parent.width - 48; wrapMode: Text.WordWrap; text: cr.modelData.text; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 15 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Rosters.select(cr.modelData.pid); win.go("rplayers") } }
+                Rectangle { z: -1; anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; radius: 3; color: crma.containsMouse ? "#14FFFFFF" : "transparent" }
+                MouseArea { id: crma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Rosters.select(cr.modelData.pid); win.go("rplayers") } }
                 Chip { anchors.right: parent.right; anchors.rightMargin: 120; y: 6; visible: cr.modelData.op !== undefined; text: "REMOVE"; height: 28; fontSize: 13
                        onClicked: Rosters.removeOp(cr.modelData.op) }
             }
@@ -43,7 +45,7 @@ Item {
         Column {
             x: 24; y: 56; width: parent.width - 48; spacing: 14
             Row { spacing: 8
-                  Small { anchors.verticalCenter: parent.verticalCenter; text: "NAME" + (rs.i.targetGame ? "  ·  IN THE GAME: " + rs.i.targetGame : ""); color: App.header.accent; font.pixelSize: 13 }
+                  Small { anchors.verticalCenter: parent.verticalCenter; text: "NAME" + (rs.i.targetGame ? "  ·  IN THE GAME: " + rs.i.targetGame : ""); color: "#8D95A6"; font.pixelSize: 13 }
                   Info { anchors.verticalCenter: parent.verticalCenter
                          tip: "Saved as a new roster" + (rs.i.target ? " (" + rs.i.target + ")" : "") + ": the one you opened and every other save stay as they are. The game shows only \"Custom Roster N\"; your name shows here. To play with it, load it in the game." } }
             Rectangle {
@@ -69,7 +71,7 @@ Item {
         Column {                                 // the headshots: into the game after saving
             readonly property var h: Heads.info || ({})
             id: hs; visible: !!h.any; x: 24; y: 420; width: parent.width - 48; spacing: 10
-            Small { text: "PICTURES"; color: App.header.accent; font.pixelSize: 13 }
+            Small { text: "PICTURES"; color: "#8D95A6"; font.pixelSize: 13 }
             Txt { objectName: "headsText"; width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16
                   text: hs.h.working || (hs.h.inGame ? (hs.h.choose ? "CHOOSE THIS GAME IN FACEOFF:  " + hs.h.choose : "IN THE GAME · START IT FROM NHL 27 MANAGER") : hs.h.error || "NOT IN THE GAME YET")
                   color: hs.h.working ? "#C6CCD8" : hs.h.inGame && !hs.h.choose ? "#3DDC5A" : "#FFB547" }

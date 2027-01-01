@@ -2056,6 +2056,8 @@ class ShotRunner(QObject):
                 (".n", lambda: click("LAST NAME")), (".n", lambda: typed("Van Skater")), (".n", lambda: want("a name with a space", rm.card["newLast"], "Van Skater")),
                 (".n", lambda: click("ADD NEW PLAYER")), ("rosterclicks-new", lambda: want("three edited", rm.info["editedPlayers"], 3)),
                 (".l", lambda: click("ROSTERS", ymax=60, nth=1)), (".l", lambda: want("menu ROSTERS", page(), "rlibrary")),
+                (".g", lambda: click("AHL", xmin=1000)), (".g", lambda: want("a league leads to its players", (page(), rm.info["league"], rm.info["matches"]), ("rplayers", "AHL", next(x["count"] for x in rm.leagues if x["name"] == "AHL")))),
+                (".g", lambda: want("clubs have their logos", all(r["logo"] for r in rm.rows), True)), (".g", lambda: (rm.setLeague("ALL LEAGUES"), nav("rlibrary"))),
                 (".c", lambda: click("SORTED BY", ymin=400)), (".c", lambda: click("NAME A TO Z", ymin=400)), (".c", lambda: want("sorted by name", rm.csv["order"], "NAME A TO Z")),
                 (".c", lambda: click("EXPORT CSV")), *[(".c", lambda: None)] * 12, ("rosterclicks-csv", lambda: want("exported", (rm.csv["ok"], rm.csv["exported"]), (True, True))),
                 (".c", lambda: to_csv()), (".c", lambda: rm.importCsv([keep["csv"]])), *[(".c", lambda: None)] * 16,

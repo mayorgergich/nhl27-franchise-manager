@@ -12,6 +12,7 @@ Item {
     readonly property var o: Rosters.org || ({})
     readonly property bool orgView: !!rp.i.orgAvail && rp.i.view === "org" && !!rp.o.ready
     readonly property real ex: win.extra
+    function n(x) { return (x || 0).toLocaleString(Qt.locale("en_US"), "f", 0) }
     function focusSearch() { search.forceActiveFocus(); search.selectAll() }
 
     Row {
@@ -49,15 +50,16 @@ Item {
         visible: !rp.orgView
         x: 96; y: 200; width: 900; height: 760 + rp.ex
         //                      PLAYER TEAM POS TYPE  OVR  POTENTIAL
-        readonly property var cx: [24,  262, 474, 514, 630, 680]
-        Hdr { x: 24; y: 22; text: !rp.i.ready ? "NO ROSTER OPEN" : rp.i.title + " · " + rp.i.matches + " PLAYERS" + ((rp.i.matches || 0) > (rp.i.shown || 0) ? " (FIRST " + rp.i.shown + ")" : "") }
+        readonly property var cx: [24,  244, 474, 512, 640, 688]
+        Hdr { x: 24; y: 22; text: !rp.i.ready ? "NO ROSTER OPEN" : "PLAYERS  ·  " + rp.n(rp.i.matches) }
+        Small { anchors.right: parent.right; anchors.rightMargin: 24; y: 24; visible: (rp.i.matches || 0) > (rp.i.shown || 0); text: "FIRST " + rp.i.shown + " SHOWN"; color: "#8D95A6" }
         Repeater {
             model: [["PLAYER", "name"], ["TEAM", "team"], ["POS", ""], ["TYPE", ""], ["OVR", "ovr"], ["POTENTIAL", "tier"]]
             Small {
                 required property var modelData; required property int index
                 x: listP.cx[index]; y: 54; text: modelData[0] + (rp.i.sort === modelData[1] ? " ▾" : "")
-                color: modelData[1] ? App.header.accent : "#B9B9C0"
-                MouseArea { anchors.fill: parent; enabled: parent.modelData[1] !== ""; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                color: hma.containsMouse || rp.i.sort === modelData[1] ? "white" : "#8D95A6"
+                MouseArea { id: hma; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; enabled: parent.modelData[1] !== ""; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onClicked: Rosters.sortBy(parent.modelData[1]) }
             }
         }
@@ -70,18 +72,20 @@ Item {
                 id: pr
                 required property var modelData
                 width: list.width; height: 34
-                Rectangle { anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; radius: 3; visible: pr.modelData.sel; color: "#22FFFFFF" }
+                Rectangle { anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; radius: 3; color: pr.modelData.sel ? "#22FFFFFF" : pma2.containsMouse ? "#14FFFFFF" : "transparent" }
                 Rectangle { x: 12; y: 6; width: 4; height: 22; visible: pr.modelData.edited; color: "#3DDC5A" }
-                Txt { x: listP.cx[0]; width: 228; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.name; font.pixelSize: 20 }
-                Txt { x: listP.cx[1]; width: 200; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.team || "–"
+                Txt { x: listP.cx[0]; width: 216; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.name; font.pixelSize: 20 }
+                Logo { visible: !!pr.modelData.logo; x: listP.cx[1]; anchors.verticalCenter: parent.verticalCenter; size: 24; letters: false; source: pr.modelData.logo || "" }
+                Txt { x: listP.cx[1] + 30; width: 188; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.team || "–"
                       color: pr.modelData.league === "NHL" ? "white" : "#B9B9C0"; font.weight: Font.DemiBold; font.pixelSize: 17 }
                 Txt { x: listP.cx[2]; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.pos; font.weight: Font.DemiBold; font.pixelSize: 18 }
-                Txt { x: listP.cx[3]; width: 108; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.type; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 16 }
+                Txt { x: listP.cx[3]; width: 124; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.type; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 16 }
                 Txt { x: listP.cx[4]; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.ovr; font.weight: Font.ExtraBold; font.pixelSize: 20 }
                 Txt { x: listP.cx[5]; width: list.width - listP.cx[5] - 30; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.pot
                       color: pr.modelData.potSeen ? "#C9C9D0" : "#8A8A92"; font.weight: Font.DemiBold; font.pixelSize: 17 }
                 Rectangle { x: list.width - 24; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: "#FFB547"; visible: !!pr.modelData.potFr }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Rosters.select(pr.modelData.pid) }
+                MouseArea { id: pma2; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Rosters.select(pr.modelData.pid) }
+                Hint { x: list.width - 34; width: 28; height: parent.height; tip: pr.modelData.potFr ? "IN A NEW FRANCHISE: " + pr.modelData.potFr + (pr.modelData.potFrNote ? " (" + pr.modelData.potFrNote + ")" : "") : "" }
             }
         }
     }
@@ -106,9 +110,10 @@ Item {
                 required property var modelData
                 required property int index
                 x: 16 + index * 292; y: 60; width: 280; height: orgP.height - 70
-                Small { x: 4; y: 0; width: parent.width - 44; elide: Text.ElideRight; text: oc.modelData.title; color: App.header.accent; font.pixelSize: 14 }
+                Logo { visible: !!oc.modelData.logo; x: 4; y: 0; size: 34; letters: false; source: oc.modelData.logo || "" }
+                Small { x: oc.modelData.logo ? 46 : 4; y: 0; width: parent.width - x - 44; elide: Text.ElideRight; text: oc.modelData.title; color: "white"; font.pixelSize: 16 }
                 Txt { anchors.right: parent.right; anchors.rightMargin: 6; y: -4; text: oc.modelData.n; font.weight: Font.ExtraBold; font.pixelSize: 20 }
-                Small { x: 4; y: 20; font.pixelSize: 12
+                Small { x: oc.modelData.logo ? 46 : 4; y: 20; font.pixelSize: 12
                         text: "F " + oc.modelData.counts.F + "  ·  D " + oc.modelData.counts.D + "  ·  G " + oc.modelData.counts.G }
                 ListView {
                     id: ol
@@ -128,7 +133,7 @@ Item {
                         required property var modelData
                         readonly property bool two: oc.modelData.key === "rights"
                         width: ol.width; height: two ? 44 : 32
-                        Rectangle { anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: 3; visible: orr.modelData.sel; color: "#22FFFFFF" }
+                        Rectangle { anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: 3; color: orr.modelData.sel ? "#22FFFFFF" : orma.containsMouse ? "#14FFFFFF" : "transparent" }
                         Rectangle { x: 2; y: 6; width: 3; height: parent.height - 12; visible: orr.modelData.edited; color: "#3DDC5A" }
                         Txt { x: 10; y: orr.two ? 3 : 0; height: 30; verticalAlignment: Text.AlignVCenter; width: 32; text: orr.modelData.pos; color: "#C9C9D0"; font.weight: Font.DemiBold; font.pixelSize: 15 }
                         Txt { x: 44; y: orr.two ? 3 : 0; height: 30; verticalAlignment: Text.AlignVCenter; width: parent.width - 44 - 46; elide: Text.ElideRight
@@ -138,7 +143,7 @@ Item {
                                 text: (orr.modelData.club || "NO CLUB") + (orr.modelData.league ? " · " + orr.modelData.league : "") }
                         Txt { anchors.right: parent.right; anchors.rightMargin: 8; y: orr.two ? 3 : 0; height: 30; verticalAlignment: Text.AlignVCenter
                               text: orr.modelData.ovr; font.weight: Font.ExtraBold; font.pixelSize: 18 }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Rosters.select(orr.modelData.pid)
+                        MouseArea { id: orma; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Rosters.select(orr.modelData.pid)
                                     hoverEnabled: true; ToolTip.visible: containsMouse; ToolTip.delay: 600
                                     ToolTip.text: orr.modelData.pot + (orr.modelData.age !== "" ? " · AGE " + orr.modelData.age : "")
                                                   + (orr.modelData.moved ? " · → " + orr.modelData.moved : "") }
@@ -180,7 +185,7 @@ Item {
         Row {
             id: ovrRow
             x: 24; y: 146; spacing: 6; visible: rp.i.tab === "ratings"
-            Small { anchors.verticalCenter: parent.verticalCenter; text: "OVR"; color: App.header.accent; font.pixelSize: 13 }
+            Small { anchors.verticalCenter: parent.verticalCenter; text: "OVR"; color: "#8D95A6"; font.pixelSize: 13 }
             Chip { text: "−"; width: 36; height: 38; fontSize: 20; enabled_: !!rp.c.ovrOk && rp.c.ovr > 0; onClicked: Rosters.bumpOverall(-1) }
             Rectangle {
                 width: 58; height: 38; radius: 3
@@ -210,6 +215,8 @@ Item {
                     + ((rp.c.ovr !== rp.c.ovr0 || rp.c.tierText !== rp.c.tierText0 || rp.c.confText !== rp.c.confText0)
                        ? "WAS " + rp.c.ovr0 + (rp.c.hasPot ? " · " + rp.c.tierText0 + " · " + rp.c.confText0 : "") + "  ·  " : "")
                     + ((rp.c.levers || []).length ? "PER +1: " + rp.c.levers.map(l => l.label + " " + l.gain).join("  ·  ") : "")
+            id: lever
+            Hint { anchors.fill: parent; tip: lever.truncated ? lever.text : "" }
         }
         // next season, rolled at franchise creation: odds now; a target -> the solver's choices
         Item {
@@ -220,7 +227,7 @@ Item {
             Row {
                 id: groL
                 spacing: 6; anchors.verticalCenter: parent.verticalCenter
-                Small { anchors.verticalCenter: parent.verticalCenter; text: "NEXT SEASON"; color: App.header.accent; font.pixelSize: 13 }
+                Small { anchors.verticalCenter: parent.verticalCenter; text: "NEXT SEASON"; color: "#8D95A6"; font.pixelSize: 13 }
                 Info { anchors.verticalCenter: parent.verticalCenter
                        tip: "A new franchise rolls one year of growth for every player from overall, potential, confidence and a hidden growth curve: the roster sets the odds, not the value. Set a target to see which change makes it likeliest. Shown only: it has not been tried in the game yet." }
                 Chip { visible: !!gro.g.ok; text: "−"; width: 32; height: 34; fontSize: 18; enabled_: !!gro.g.ok && gro.g.target > gro.g.now.lo; onClicked: Rosters.bumpGrowth(-1) }
@@ -281,7 +288,7 @@ Item {
                             width: col.width; spacing: 1
                             Item {
                                 width: parent.width; height: 26
-                                Small { anchors.verticalCenter: parent.verticalCenter; text: blk.modelData.label; color: App.header.accent; font.pixelSize: 13 }
+                                Small { anchors.verticalCenter: parent.verticalCenter; text: blk.modelData.label; color: "#8D95A6"; font.pixelSize: 13 }
                                 Txt { anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; text: blk.modelData.value; font.pixelSize: 18 }
                             }
                             Repeater {
@@ -356,7 +363,7 @@ Item {
             }
             Row {
                 spacing: 10
-                Small { anchors.verticalCenter: parent.verticalCenter; width: 120; text: "X-FACTORS"; color: App.header.accent; font.pixelSize: 13 }
+                Small { anchors.verticalCenter: parent.verticalCenter; width: 120; text: "X-FACTORS"; color: "#8D95A6"; font.pixelSize: 13 }
                 Chip { text: "KEEP"; primary: !rp.c.clearXf; height: 32; fontSize: 14; onClicked: Rosters.setNew("clearXf", "0") }
                 Chip { text: "CLEAR"; primary: !!rp.c.clearXf; height: 32; fontSize: 14; onClicked: Rosters.setNew("clearXf", "1") }
             }
@@ -399,7 +406,7 @@ Item {
                   text: rp.i.opMsg || ""; color: rp.i.opOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 15 }
             Repeater {
                 model: ["FIELD", "WHERE", "VALUE", "RANGE", "STATUS"]
-                Small { required property string modelData; required property int index; x: fieldsBox.cx[index]; y: 66; text: modelData; color: App.header.accent }
+                Small { required property string modelData; required property int index; x: fieldsBox.cx[index]; y: 66; text: modelData; color: "#8D95A6" }
             }
             ListView {
                 id: fl

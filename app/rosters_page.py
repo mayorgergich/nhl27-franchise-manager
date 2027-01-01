@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections import Counter
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
@@ -240,7 +241,7 @@ class RosterManagerBoard(QObject):
                 continue
             pot = self._pot(p)
             mv = self._move_of(p.pid)
-            out.append({"pid": p.pid, "name": p.name.upper(),
+            out.append({"pid": p.pid, "name": p.name.strip().upper(),
                         "team": ("→ " + self._team_name(mv["dst"])) if mv else p.team.upper(), "league": p.league,
                         "pos": self._posn(p), "ovr": self._ovr(p), "tier": pot[0] if pot else 99,
                         "edited": p.pid in self._edits or bool(mv),
@@ -348,6 +349,21 @@ class RosterManagerBoard(QObject):
     def _leagues(self) -> list[str]:
         return ["ALL LEAGUES", *sorted({x.upper() for p in (self._r.players if self._r else ()) if (x := p.extra.get("leagueName"))})]
 
+    def _league_counts(self) -> list[dict]:
+        """The open roster's leagues, NHL and AHL first, then the biggest."""
+        n = Counter(x.upper() for p in (self._r.players if self._r else ()) if (x := p.extra.get("leagueName")) and not p.first.startswith("SDB_CLASS"))
+        first = {"NHL": 0, "AHL": 1}
+        return [{"name": k, "count": v} for k, v in sorted(n.items(), key=lambda kv: (first.get(kv[0], 2), -kv[1], kv[0]))]
+
+    leagues = Property("QVariantList", _league_counts, notify=changed)
+
+    @Slot(str)
+    def showLeague(self, name):
+        """All players of a league, whatever was looked for before."""
+        self._search, self._group, self._league, self._team = "", "ALL", name, "ALL TEAMS"
+        self._rows_cache = None
+        self.changed.emit()
+
     def _get_library(self):
         a = self._active.get("name", "")
         return [{**{k: v for k, v in x.items() if k != "stamp"}, "active": bool(a) and x["slot"] == a,
@@ -356,7 +372,7 @@ class RosterManagerBoard(QObject):
     library = Property("QVariantList", _get_library, notify=changed)
 
     def _get_rows(self):
-        return [{**r, "sel": r["pid"] == self._sel} for r in self._rows()[:MAX_ROWS]]
+        return [{**r, "sel": r["pid"] == self._sel, "logo": MD.club_logo(r["team"].removeprefix("→ "))} for r in self._rows()[:MAX_ROWS]]
 
     rows = Property("QVariantList", _get_rows, notify=changed)
 
@@ -383,7 +399,7 @@ class RosterManagerBoard(QObject):
         art, has = (ed.get(k, v) for k, v in zip((ART, HAS), self.portrait(p)))
         return {
             "face": MD.face(art) if has else "",
-            "pid": p.pid, "name": p.name.upper(), "team": (p.team or "NO TEAM").upper(), "pos": self._posn(p),
+            "pid": p.pid, "name": p.name.strip().upper(), "team": (p.team or "NO TEAM").upper(), "pos": self._posn(p),
             "age": r.age(p) if r.age(p) is not None else "", "ovrOk": ok, "ovrMsg": self._ovr_msg,
             "levers": [{"label": R.label(p.kind, k).upper(), "gain": f"+{v:.2f}"} for k, v in lev],
             "tierShown": sh["tier"], "confShown": sh["acc"], **{k: v for k, v in self._pot_view(p).items()},
@@ -514,7 +530,7 @@ class RosterManagerBoard(QObject):
         def ent(e):
             p = self._player(e["pid"])
             mv = self._move_of(e["pid"])
-            return {"pid": e["pid"], "pos": e["pos"], "group": e["group"], "name": e["name"].upper(),
+            return {"pid": e["pid"], "pos": e["pos"], "group": e["group"], "name": e["name"].strip().upper(),
                     "ovr": self._ovr(p), "age": e["age"] if e["age"] is not None else "", "signed": e["signed"],
                     "sel": e["pid"] == self._sel, "edited": e["pid"] in self._edits or bool(mv),
                     "moved": self._team_name(mv["dst"]) if mv else "", "pot": self._pot_view(p)["pot"],
@@ -523,7 +539,7 @@ class RosterManagerBoard(QObject):
         cols = []
         for key, title in (("nhl", d["name"]), ("ahl", d["ahlName"] or "AHL"), ("rights", "RIGHTS ELSEWHERE")):
             pl = [ent(e) for e in d[key]]
-            cols.append({"key": key, "title": title.upper(), "n": len(pl), "players": pl,
+            cols.append({"key": key, "title": title.upper(), "n": len(pl), "players": pl, "logo": MD.club_logo(title),
                          "counts": {g: sum(1 for e in pl if e["group"] == g) for g in "FDG"}})
         return {"ready": True, "name": d["name"].upper(), "abbr": d["abbr"], "contracts": d["contracts"],
                 "max": d["max"], "cols": cols}
@@ -584,7 +600,7 @@ class RosterManagerBoard(QObject):
 
     def _get_changes(self):
         out = []
-        shown = sorted(self._edits, key=lambda x: p.name.upper() if (p := self._player(x)) else "")[:self.CHANGES_MAX]
+        shown = sorted(self._edits, key=lambda x: p.name.strip().upper() if (p := self._player(x)) else "")[:self.CHANGES_MAX]
         for pid, ch in ((x, self._edits[x]) for x in shown):
             p = self._player(pid)
             if p is None:
@@ -607,7 +623,7 @@ class RosterManagerBoard(QObject):
                 else:
                     parts.append(f"{R.label(p.kind, k).upper()} {base[k]} → {v}")
             o0, o1 = self._r.overall(p), self._ovr(p)
-            out.append({"pid": pid, "name": p.name.upper(), "team": p.team.upper(),
+            out.append({"pid": pid, "name": p.name.strip().upper(), "team": p.team.upper(), "logo": MD.club_logo(p.team),
                         "ovr": f"{o0} → {o1}" if o0 != o1 else str(o1), "text": " · ".join([x for x in parts if x][:40]) + (f" · AND {len(parts) - 40} MORE" if len(parts) > 40 else "")})
         for i, o in enumerate(self._ops[:self.CHANGES_MAX]):
             if o.get("fields") is not None:
@@ -617,13 +633,13 @@ class RosterManagerBoard(QObject):
                             "text": f"{o['pos']} · {R.type_name(kind, typ).upper()} · {self._team_name(o.get('team'))}"})
             elif o["op"] == "move":
                 p = self._player(o["pid"])
-                out.append({"pid": o["pid"], "name": p.name.upper() if p else str(o["pid"]), "team": p.team.upper() if p else "",
+                out.append({"pid": o["pid"], "name": p.name.strip().upper() if p else str(o["pid"]), "team": p.team.upper() if p else "", "logo": MD.club_logo(p.team) if p else "",
                             "ovr": "", "text": self._move_text(o), "op": i})
             else:
                 tp = self._player(o["template"])
                 out.append({"pid": o["template"], "name": f"{o['first']} {o['last']}".upper(), "team": "NEW PLAYER",
                             "ovr": str(self._r.overall(tp)) if tp else "", "op": i,
-                            "text": f"COPY OF {tp.name.upper() if tp else '?'} · "
+                            "text": f"COPY OF {tp.name.strip().upper() if tp else '?'} · "
                                     + self._team_name(o.get("team"))
                                     + (" · X-FACTORS CLEARED" if o.get("clearXf") else "")})
         out.sort(key=lambda x: (x.get("op", -1) >= 0, x["name"]))

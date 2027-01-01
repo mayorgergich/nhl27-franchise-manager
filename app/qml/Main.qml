@@ -141,6 +141,7 @@ Window {
     readonly property bool fr: mode === "franchise"
     readonly property bool bp: mode === "beapro"
     readonly property bool mus: mode === "music"
+    readonly property bool ros: mode === "rosters"
     readonly property bool mods: mode === "mods" || mus        // both: no save is open
     Shortcut { sequence: "Ctrl+1"; enabled: !win.mods; onActivated: win.go(win.fr ? "dashboard" : win.bp ? "bhome" : "rlibrary") }
     Shortcut { sequence: "Ctrl+2"; enabled: !win.mods; onActivated: win.go(win.fr ? "players" : win.bp ? "bpro" : "rplayers") }
@@ -190,7 +191,7 @@ Window {
     // full-stage pages sit on plain dark)
     Image {
         anchors.fill: parent; source: win.bp ? (BeAPro.info.bg || "") : App.header.bg; fillMode: Image.PreserveAspectCrop; smooth: true
-        visible: source != "" && !win.full && !win.bp && (!win.fr || win.page === "picker"); asynchronous: true
+        visible: source != "" && !win.full && !win.bp && !win.ros && (!win.fr || win.page === "picker"); asynchronous: true
     }
 
     Item {
@@ -224,7 +225,7 @@ Window {
                       text: win.bp ? (BeAPro.info.ready ? BeAPro.info.name : BeAPro.info.loading ? "LOADING…" : "NO BE A PRO SAVE") : (Rosters.info.title || "NO ROSTER OPEN") }
                 Txt { anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 16; font.weight: Font.DemiBold; color: "#8D95A6"
                       text: win.bp ? (BeAPro.info.ready ? BeAPro.info.sub + "  ·  " + BeAPro.info.date + "  ·  " + (BeAPro.info.title || "") + "  ·  " + (BeAPro.info.slot || "") + (BeAPro.info.backup ? "  ·  GAME BACKUP" : "") : (BeAPro.info.error || ""))
-                                   : (Rosters.info.players || 0) + " PLAYERS  ·  ACTIVE IN THE GAME: " + (Rosters.info.active || "") }
+                                   : (Rosters.info.players || 0).toLocaleString(Qt.locale("en_US"), "f", 0) + " PLAYERS  ·  ACTIVE IN THE GAME: " + (Rosters.info.active || "") }
             }
             Chip {         // the event card's way back
                 visible: win.fr && !!Events.info.has && !Events.info.show; anchors.right: parent.right; anchors.rightMargin: 65; y: 8; height: 28; fontSize: 14
@@ -236,7 +237,7 @@ Window {
         Text {
             id: pageTitle
             x: 65; y: 124; text: win.full ? "" : win.pageNames[win.page] || ""; color: "white"
-            font.family: (win.fr && win.page !== "picker") || win.bp || win.mus ? "Barlow Condensed" : "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
+            font.family: (win.fr && win.page !== "picker") || win.bp || win.mus || win.ros ? "Barlow Condensed" : "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
         }
         Tag {          // this page's numbers rest on a setting value nobody has proven yet
             readonly property var lines: (App.settingsStrip.flags || {})[win.page] || []

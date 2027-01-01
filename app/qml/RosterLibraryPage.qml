@@ -9,8 +9,8 @@ Item {
     readonly property real ex: win.extra
 
     Txt {
-        x: 560; y: 156; width: 1320; elide: Text.ElideRight; color: "#B9B9C0"; font.weight: Font.DemiBold; font.pixelSize: 20
-        text: rl.i.error ? "COULD NOT OPEN THE ROSTER: " + rl.i.error : (rl.i.ready ? "OPEN: " + rl.i.title + "  ·  " + rl.i.players + " PLAYERS" : "")
+        x: 560; y: 146; width: 1320; elide: Text.ElideRight; color: "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 20
+        text: rl.i.error ? "COULD NOT OPEN THE ROSTER: " + rl.i.error : ""
     }
 
     Panel {
@@ -25,7 +25,7 @@ Item {
               color: "#B9B9C0"; font.pixelSize: 18 }
         ListView {
             id: libL
-            x: 0; y: 70; width: parent.width; height: parent.height - 80; clip: true
+            x: 0; y: 58; width: parent.width; height: parent.height - 68; clip: true
             model: Rosters.library
             boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
@@ -59,21 +59,45 @@ Item {
 
     Panel {
         id: actP
-        x: 996; y: 200; width: 900; height: 760 + rl.ex
-        Hdr { x: 24; y: 22; text: "WHICH ROSTER THE GAME USES" }
+        x: 996; y: 200; width: 900; height: actC.y + actC.height + 20
+        Hdr { x: 24; y: 22; text: "ACTIVE IN THE GAME" }
         Column {
-            x: 24; y: 54; width: parent.width - 48; spacing: 14
-            Txt { width: parent.width; wrapMode: Text.WordWrap; text: rl.i.active || ""; font.weight: Font.ExtraBold; font.pixelSize: 30
+            id: actC
+            x: 24; y: 52; width: parent.width - 48; spacing: 6
+            Txt { width: parent.width; elide: Text.ElideRight; text: rl.i.active || ""; font.weight: Font.ExtraBold; font.pixelSize: 30
                   color: rl.i.activeSlot ? "#FFB547" : "white" }
             Row {
                 spacing: 8
-                Txt { text: rl.i.activeWarn || ""; color: rl.i.activeSlot ? "#FFB547" : "#C9C9D0"; font.weight: Font.Bold; font.pixelSize: 20 }
+                Txt { text: rl.i.activeWarn || ""; color: "#C6CCD8"; font.weight: Font.DemiBold; font.pixelSize: 18 }
                 Info { anchors.verticalCenter: parent.verticalCenter
                        tip: "Creating a franchise asks for the Default or a Custom roster; Custom copies the active custom roster. The game also loads the active roster at every boot. Load a custom roster in the game to make it active." }
             }
             Txt { width: parent.width; wrapMode: Text.WordWrap; visible: !!rl.i.baseMissing; color: "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16
                   text: "NO DEFAULT ROSTER FROM YOUR GAME: SAVE IT ONCE IN THE GAME AS A CUSTOM ROSTER" }
         }
-        RosterCsv { x: 24; y: 300; width: parent.width - 48 }
+    }
+    Panel {                                      // the open roster's leagues: a click shows the players
+        x: 996; y: actP.y + actP.height + 16; width: 900; height: csvP.y - 16 - y; visible: !!rl.i.ready
+        Hdr { x: 24; y: 22; text: "PLAYERS BY LEAGUE" }
+        GridView {
+            id: lgs; objectName: "rosterLeagues"
+            x: 16; y: 54; width: parent.width - 32; height: Math.floor((parent.height - 64) / 32) * 32; clip: true; boundsBehavior: Flickable.StopAtBounds
+            cellWidth: width / 2; cellHeight: 32; model: Rosters.leagues
+            delegate: Item {
+                id: lg
+                required property var modelData
+                width: lgs.cellWidth; height: 32
+                Rectangle { anchors.fill: parent; anchors.rightMargin: 8; radius: 3; color: gma.containsMouse ? "#14FFFFFF" : "transparent" }
+                Txt { id: lgn; x: 8; width: parent.width - 90; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: lg.modelData.name; font.weight: Font.DemiBold; font.pixelSize: 17 }
+                Num { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; text: String(lg.modelData.count); font.pixelSize: 16; color: "#C6CCD8" }
+                MouseArea { id: gma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Rosters.showLeague(lg.modelData.name); win.go("rplayers") } }
+                Hint { anchors.fill: parent; tip: lgn.truncated ? lg.modelData.name : "" }
+            }
+        }
+    }
+    Panel {
+        id: csvP
+        x: 996; y: 960 + rl.ex - height; width: 900; height: csv.height + 44
+        RosterCsv { id: csv; x: 24; y: 22; width: parent.width - 48 }
     }
 }
