@@ -147,7 +147,7 @@ class SwapLinux(Base):
         self.assertEqual((self.f.read_text(), len(list(self.d.iterdir()))), ("old", 1))
 
     def test_try(self):
-        self.new('echo "NHL 27 Manager 1.2.3"\n')
+        self.new('printf "\\201\\377\\n"; printf "\\201" >&2; echo "NHL 27 Manager 1.2.3"\n')      # letters that are none
         SU.prepare("linux", "1.2.3", SU.target("linux"))
         with mock.patch("sys.stderr"), self.assertRaises(SU.UpdateError):
             SU.prepare("linux", "1.2.4", SU.target("linux"))

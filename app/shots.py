@@ -11,6 +11,10 @@ from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QTimer
 from nhl27core import ratings as R
 
 
+if sys.stdout:
+    sys.stdout.reconfigure(errors="backslashreplace")       # a Windows console without our signs
+
+
 class ShotRunner(QObject):
     """Drives the window through the screens and saves window grabs (offscreen tests)."""
 

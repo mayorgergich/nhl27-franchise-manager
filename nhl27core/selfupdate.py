@@ -95,7 +95,7 @@ def download(opened, target: Path, size: int, sha256: str, progress=lambda done:
 def _try(command, version: str) -> None:
     """The new version has to start here, without a window, and to name itself."""
     try:
-        r = subprocess.run([*map(str, command), "--check-start"], capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL, **QUIET)
+        r = subprocess.run([*map(str, command), "--check-start"], capture_output=True, text=True, errors="replace", timeout=180, stdin=subprocess.DEVNULL, **QUIET)
     except (OSError, subprocess.SubprocessError) as e:
         raise UpdateError("the new version does not start here") from e
     if r.returncode or f"NHL 27 Manager {version}" not in r.stdout.splitlines():
