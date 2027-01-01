@@ -214,6 +214,13 @@ class Code:
             raise SB.ScorebugError("this score clock cannot take pictures")
         self.put.append((start + size - 1,) * 2 + (code,))
 
+    def first(self, method: str, code: bytes) -> None:
+        """`code` at the beginning of a method."""
+        _, _, _, start, _ = self.bodies[self.methods[method]]
+        if self.b[start:start + 2] != b"\xd0\x30":
+            raise SB.ScorebugError("this score clock cannot take pictures")
+        self.put.append((start + 2,) * 2 + (code,))
+
     def part(self, name: str) -> bytes:
         """Puts a part of the class at hand."""
         return b"\xd0\x66" + _num(self.named(name, name))
@@ -277,6 +284,19 @@ def _places(code: Code, x: int, y: int) -> None:
             code.put.append((s[0], s[1], _push(v)))
     size = b"\x2c" + _num(code.text("width")) + _push(SIZE[0]) + b"\x2c" + _num(code.text("height")) + _push(SIZE[1]) + b"\x55\2"
     code.put += [(s[0], s[1], size) for s in empty]
+
+
+def _aside(code: Code, x: int) -> None:
+    """ScoreclockWdgt: the panel of a faceoff (two players) comes over the clock, which stays below it. The layers would lie over the
+    panel: it goes on top, and the clock with its layers is away while the panel is there."""
+    left, add = _num(code.named("x", space="")), _num(code.named("addChild", space=""))
+
+    def put(away):
+        return b"".join(code.part(n) + _push(-3000 if away else v) + b"\x61" + left for n, v in (("_customBackgroundImageMount", x), ("_customForegroundImageMount", x), ("_mainTimerMount", 0)))
+    code.last("_configUI", code.part("_mainMount") + code.part("_faceoffMount") + b"\x46" + add + b"\1\x29")
+    code.first("_animInFaceoff", put(True))
+    for method in ("_animOutFaceoff", "hideFaceoffProbabilities", "_animInTimer"):
+        code.first(method, put(False))
 
 
 def _move(code: Code, places: dict[str, tuple[int, int]]) -> None:
@@ -362,7 +382,7 @@ def skin(swf: bytes, front=False, back=False, at=(-20, -34), logos=False, styles
         plan(f"Scoreclock{k}SubwdgtStyle", *(lambda c, p=p, x=x, key=key: c.add(p, x) if key == "+" else c.set(p, key, x) for p, d in v.items() for key, x in d.items()))
     if front or back:
         plan("ScoreclockWdgtData", lambda c: _layers(c, {"front": front, "back": back}))
-        plan("ScoreclockWdgt", lambda c: _places(c, *at))
+        plan("ScoreclockWdgt", lambda c: _places(c, *at), lambda c: _aside(c, at[0]))
     if logos:
         plan("ScoreclockTeamSubwdgt", _logos)
     if inks:

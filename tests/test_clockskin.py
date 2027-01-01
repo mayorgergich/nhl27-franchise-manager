@@ -102,6 +102,8 @@ class Clock(unittest.TestCase):
             self.assertEqual((c.b[steps[at - 1][1] - 1], steps[at - 2][2]), (2, 0x55))
             return [s[3] for s in steps[at - 2 - 2 * steps[at - 2][3]:at - 2] if s[2] in (0x24, 0x25)]
         clock = code["ScoreclockWdgt"]
+        sets = lambda m: [s[3] - (1 << 32 if s[3] >> 31 else 0) for s in clock.steps(m)[2:14] if s[2] in (0x24, 0x25)]                # noqa: E731
+        self.assertEqual([sets(m)[:3] for m in ("_animInFaceoff", "_animOutFaceoff", "_animInTimer")], [[-3000] * 3, [236, 236, 0], [236, 236, 0]])   # away while a faceoff's panel is there
         self.assertEqual([hangs(clock, n) for n in ("_homeTeamMount", "_mainPostGoalMount", "_logoMount", "_awayTeamMount")], [[199, 0], [80, 48], [0, 48], [80, 0]])
         self.assertEqual(hangs(code["ScoreclockMessageSubwdgt"], "_homeMessageMount"), [199, 46])
         for name, method in (("ScoreclockTeamSubwdgt", "setData"), ("ScoreclockTimeSubwdgt", "setData")):

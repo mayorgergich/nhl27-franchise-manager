@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QImage, Q
 from nhl27core.gamefiles import clockskin as C, pictures as P
 from nhl27core.gamefiles.archive import GameFiles, decompress, zstd
 
-NEW = {"name": "MY SCOREBUG", "left": "STANLEY CUP PLAYOFFS", "right": "", "strip": "#28629E", "box": "#0E0F12", "top": True, "clubs": True, "cut": True, "whole": False, "corner": 5, "solid": 100, "team": "full", "layout": "rows", "score": "white"}
+NEW = {"name": "MY SCOREBUG", "left": "STANLEY CUP PLAYOFFS", "right": "", "strip": "#28629E", "box": "#0E0F12", "top": True, "clubs": True, "cut": True, "whole": False, "corner": 5, "solid": 100, "team": "full", "layout": "rows", "score": "white", "frame": True}
 CHOICES = {"corner": (0, 5, 14), "solid": (100, 85, 65), "team": ("full", "fade", "bar"), "layout": ("rows", "line"), "score": ("white", "gold")}
 STRIPS = ("#28629E", "#14305C", "#C8102E", "#7A1C2B", "#E8590C", "#F2B705", "#1E7A46", "#0F7C86", "#5B2A86", "#3A3F4A", "#0E0F12", "#B9BEC6", "#E9EBEF")
 BOXES = ("#0E0F12", "#1C1F26", "#2E323C", "#0E1E3C", "#123322", "#3A0F16", "#2A1440", "#3B2A12")
@@ -175,7 +175,8 @@ def _line(q: QPainter, d: dict, art: QImage) -> None:
     """On one line: a bar with a shine, open where the clock's parts show through."""
     r, bar = min(d["corner"], 5), QColor(colour(d["strip"], SILVER))
     way = _shape(*BAR, d["corner"], True, True, True, True)
-    for box in (*HOLES, PERIOD, CLOCK, END):
+    boxes = (*HOLES, PERIOD, CLOCK, *([END] if d["frame"] else []))
+    for box in boxes:
         way = way.subtracted(_shape(*box, r, True, True, True, True))
     fill = QLinearGradient(0, BAR[1], 0, BAR[1] + BAR[3])
     for to, c in ((0, bar.lighter(118)), (.12, bar.lighter(108)), (.5, bar.darker(112)), (1, bar.darker(175))):
@@ -184,10 +185,11 @@ def _line(q: QPainter, d: dict, art: QImage) -> None:
     q.setPen(QPen(bar.darker(190), 1))
     q.drawPath(_shape(BAR[0] + .5, BAR[1] + .5, BAR[2] - 1, BAR[3] - 1, d["corner"], True, True, True, True))
     q.setPen(Qt.PenStyle.NoPen)
-    q.fillPath(_shape(*END, r, True, True, True, True), _seen(d))
-    for x, y, w, h in (*HOLES, PERIOD, CLOCK, END):         # glass: a light upper half
+    if d["frame"]:
+        q.fillPath(_shape(*END, r, True, True, True, True), _seen(d))
+    for x, y, w, h in boxes:         # glass: a light upper half
         q.fillPath(_shape(x, y, w, h / 2, r, lt=True, rt=True), QColor(255, 255, 255, 26))
-    _put_logo(q, art, END[0] + END[2] / 2, 20, 52, 34)
+    _put_logo(q, art, 558, 20, *((52, 34) if d["frame"] else (64, 42)))
 
 
 def _front(q: QPainter, d: dict, art: QImage, kit: Kit) -> None:

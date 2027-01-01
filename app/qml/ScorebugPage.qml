@@ -75,6 +75,7 @@ Item {
                 visible: sp.parts; label: "LOGO"
                 Chip { objectName: "scorebugLogo"; text: sp.d.art ? "CHANGE" : "CHOOSE A PICTURE"; primary: !sp.d.art; onClicked: logoDialog.open() }
                 Chip { objectName: "scorebugCut"; visible: !!sp.d.art; text: "CUT OUT BACKGROUND"; primary: !!sp.d.cut; onClicked: Scorebug.set("cut", !sp.d.cut) }
+                Chip { objectName: "scorebugFrame"; visible: sp.line; text: "BOX"; primary: !!sp.d.frame; onClicked: Scorebug.set("frame", !sp.d.frame) }
             }
             Line {
                 visible: sp.parts; label: sp.line ? "BAR" : "STRIP"
