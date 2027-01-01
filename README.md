@@ -137,7 +137,7 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
   [HMS (HockeyModdingSuite)](https://github.com/SonkuModz/HockeyModdingSuite), and are included with permission. When two
   presets set the same value differently, the page says so.
 - **Tuning:** make your own. Drag a slider or type a value; the game's normal value is in the middle. **BASICS** has about 250 settings with clear names, from puck bounce to line changes; hover over one to see
-  what it changes. **ALL SETTINGS** lists about 15,000 from your copy of the game, by area, with a search and favourites; a button adds
+  what it changes. **ALL SETTINGS** lists about 16,000 from your copy of the game, by area, with a search and favourites; a button adds
   about 4,000 that have nothing to do with match play. You see the normal value and the allowed range, and values outside it can't be saved.
 - **Share:** **EXPORT** saves a preset as one small `.nhl27preset` file with names and numbers, nothing of the game. **IMPORT PRESET**
   shows what a file changes before you add it, and adds it switched off.
@@ -159,7 +159,8 @@ Good to know:
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.
 - A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.
-- Settings that are 0 or off in the normal game can't be changed yet.
+- On/off settings work both ways, also the ones that are off in the normal game, such as **Puck hops**. Numbers that are 0 in the normal game
+  can't be changed yet.
 - Your own music from the [Music](#music) mode starts together with the presets.
 - On Windows the app adds one option to Faceoff's settings for NHL 27 while it waits for **PLAY**, and takes it out again when the game runs.
 - Played with so far, on Linux: both included presets, decimals made on the Tuning page, and **Bouncy puck** together with own music. They were
