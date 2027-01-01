@@ -38,4 +38,4 @@ change(8); time.sleep(11); v = following("the stock ran out during the song", v,
 change(8); time.sleep(7.9); v = following("the game's song ends while the player is silent", v, 3, most=2)
 B.playing = False; time.sleep(3.5); v = following("paused by hand", v, 4, want=False)
 g.s.close(); time.sleep(.3)
-print(len(standin.failed), "failed"); os._exit(bool(standin.failed))
+print(len(standin.failed), "failed", flush=True); os._exit(bool(standin.failed))
