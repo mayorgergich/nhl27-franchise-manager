@@ -236,7 +236,7 @@ Window {
         Text {
             id: pageTitle
             x: 65; y: 124; text: win.full ? "" : win.pageNames[win.page] || ""; color: "white"
-            font.family: (win.fr && win.page !== "picker") || win.bp ? "Barlow Condensed" : "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
+            font.family: (win.fr && win.page !== "picker") || win.bp || win.mus ? "Barlow Condensed" : "Archivo W125"; font.weight: Font.Black; font.pixelSize: 50
         }
         Tag {          // this page's numbers rest on a setting value nobody has proven yet
             readonly property var lines: (App.settingsStrip.flags || {})[win.page] || []

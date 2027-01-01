@@ -195,7 +195,7 @@ class Engine(unittest.TestCase):
     def test_teams_players_and_single_songs(self):
         self.songs()
         ask, me = self.link.ask, "player-goal:Alex Example"
-        self.assertEqual(ask("teams"), dict(ok=True, leagues=[dict(name="NHL", teams=[["vancouver", "Vancouver"]])], men=[["Alex Example", "Vancouver"]]))
+        self.assertEqual(ask("teams"), dict(ok=True, leagues=[dict(name="NHL", teams=[["vancouver", "Vancouver", "Vancouver"]])], men=[["Alex Example", "Vancouver"]]))
         ask("set", key=me, source="song", path=str(self.d / "horn.wav"), start=3)
         ask("set", key="win:vancouver", source="silent")
         p = ask("page", team="vancouver")

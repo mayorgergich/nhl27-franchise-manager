@@ -34,12 +34,13 @@ Item {
                 Keys.onSpacePressed: Music.select(modelData)
                 Rectangle { anchors.fill: parent; radius: 4; color: r.sel ? "#26FFFFFF" : rma.containsMouse ? "#1AFFFFFF" : "#0CFFFFFF"; border.color: r.activeFocus ? App.header.accent : r.sel ? "#EDEDED" : "transparent"; border.width: r.activeFocus ? 2 : 1 }
                 MouseArea { id: rma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Music.select(r.modelData) }
-                Rectangle { x: 14; y: 11; width: 48; height: 48; radius: 24; color: "#1C2230"; Txt { anchors.centerIn: parent; text: r.pro ? "PRO" : (r.v.name || "").split(" ").map(x => x[0]).join("").slice(0, 2); color: r.pro ? "#6FB7FF" : "#A9B0BF"; font.pixelSize: 18 } }
+                Face { visible: !!face; readonly property string face: Music.menFaces[r.modelData] || ""; source: face; x: 4; width: 70; y: r.height - height - 1 }
+                Rectangle { visible: !Music.menFaces[r.modelData]; x: 14; y: 11; width: 48; height: 48; radius: 24; color: "#1C2230"; Txt { anchors.centerIn: parent; text: r.pro ? "PRO" : (r.v.name || "").split(" ").map(x => x[0]).join("").slice(0, 2); color: r.pro ? "#6FB7FF" : "#A9B0BF"; font.pixelSize: 18 } }
                 Txt { x: 80; y: 10; width: 340; elide: Text.ElideRight; text: r.pro ? "MY PRO" : r.v.name || ""; font.pixelSize: 24 }
                 Txt { x: 80; y: 41; width: 340; elide: Text.ElideRight; text: r.pro ? "BE A PRO" : (Music.menTeams[r.modelData] || "").toUpperCase(); font.pixelSize: 16; color: "#8D95A6" }
                 Rectangle { x: 440; y: 21; width: 9; height: 9; radius: 5; color: r.v.problem ? "#FF8A8A" : r.v.source === "silent" ? "#FFB547" : r.file ? "#6FB7FF" : "#8D95A6" }
                 Txt { x: 458; y: 14; width: 440; elide: Text.ElideMiddle; text: r.v.what || ""; font.pixelSize: 19; font.weight: Font.DemiBold; color: r.v.problem ? "#FF8A8A" : r.file || r.v.source === "silent" ? "white" : "#8D95A6" }
-                Txt { x: 458; y: 41; text: r.v.source === "song" ? "FROM " + (r.v.at || "0:00") : ""; font.pixelSize: 16; color: "#8D95A6" }
+                Txt { x: 458; y: 41; text: r.v.source === "song" && r.v.start ? "FROM " + r.v.at : ""; font.pixelSize: 16; color: "#8D95A6" }
                 Row { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                       Chip { visible: r.file; height: 34; fontSize: 15; text: pp.i.listening === r.modelData ? "STOP" : "LISTEN"; onClicked: Music.listenTo(r.modelData) }
                       Chip { visible: !r.pro; objectName: "remove-" + r.modelData; height: 34; fontSize: 15; text: "REMOVE"; enabled_: !!pp.i.can; onClicked: Music.removeMan(r.modelData) } }

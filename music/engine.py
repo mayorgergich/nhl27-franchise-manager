@@ -277,6 +277,7 @@ class Engine:
     def do_teams(self):
         """Every team of the game by league, and the names of its players. Long, so it is asked for only when "list" in do_page is new."""
         m, leagues, own = self.m, {}, {}
+        full = {t["key"]: t["name"] for t in m.teams}          # as the game has it: the window finds the logo by it
         for t in m.teams:
             leagues.setdefault(t["league"], []).append(t["key"])
         if not leagues:                         # a list without teams: the clubs with a goal song and an intro
@@ -284,7 +285,7 @@ class Engine:
                 for k in keys[:-1]:
                     own.setdefault(k.split(":")[1], set()).add(k.split(":")[0])
             leagues["NHL"] = sorted((t for t, e in own.items() if len(e) > 1), key=team_name)
-        return dict(leagues=[dict(name=n, teams=[[t, team_name(t)] for t in teams]) for n, teams in leagues.items() if teams], men=[x for x in m.men if not x[0].startswith("SDB_")])
+        return dict(leagues=[dict(name=n, teams=[[t, team_name(t), full.get(t, "")] for t in teams]) for n, teams in leagues.items() if teams], men=[x for x in m.men if not x[0].startswith("SDB_")])
 
     def do_songs(self, key="", mine=False):
         """The songs of a line: [place or path, title, artist, seconds, is on]. mine: of the folder or playlist that plays there. No key: all of the game."""

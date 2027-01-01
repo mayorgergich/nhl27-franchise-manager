@@ -16,10 +16,11 @@ Panel {
     readonly property bool ofTeam: !!d.l.team && d.l.moment !== "player-goal"
     readonly property bool own: kind === "player" || kind === "song" || kind === "list"
     x: 1296; y: under + 14; width: 600; height: 960 + win.extra - y
-    component Line: Item { property string label; x: 24; width: 552; height: 35; Txt { anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: "#A9B0BF" } }
+    component Line: Item { property string label; x: 24; width: 552; height: d.lineH; Txt { anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: "#A9B0BF" } }
     visible: !!d.l.key
-    Hdr { x: 24; y: 18; text: "SELECTED LINE" }
-    Txt { objectName: "musicSelected"; x: 24; y: 38; width: 552; elide: Text.ElideRight; text: (d.l.moment === "player-goal" ? d.l.name + "'S GOAL" : d.l.name || "") + (d.ofTeam ? "  ·  " + Music.teamInfo.name : ""); font.pixelSize: 30 }
+    readonly property int lineH: Math.max(35, Math.min(44, Math.floor((height - 146) / Math.max(1, lines.visibleChildren.length)) - 2))      // as much room as there is
+    Hdr { x: 24; y: 14; text: "SELECTED LINE" }
+    Txt { objectName: "musicSelected"; x: 24; y: 40; width: 552; elide: Text.ElideRight; text: (d.l.moment === "player-goal" ? d.l.name + "'S GOAL" : d.l.name || "") + (d.ofTeam ? "  ·  " + Music.teamInfo.name : ""); font.pixelSize: 30 }
     Row {
         x: 24; y: 82; spacing: 5
         Repeater {
@@ -38,7 +39,7 @@ Panel {
         Row { objectName: "musicChanged"; visible: !!d.l.changed; x: 24; height: 34; spacing: 10
               Txt { anchors.verticalCenter: parent.verticalCenter; text: "CHANGED BY ANOTHER MOD" + (d.ofTeam ? "" : ": " + d.l.changed); color: "#FFB547"; font.pixelSize: 18 }
               Info { anchors.verticalCenter: parent.verticalCenter; tip: "Another mod put its own sound in the game here. This app doesn't know that sound, so it may be heard whatever you choose." } }
-        Item { visible: d.kind === "song" || d.kind === "list"; x: 24; width: 552; height: 38
+        Item { visible: d.kind === "song" || d.kind === "list"; x: 24; width: 552; height: Math.max(38, d.lineH)
                Txt { objectName: "musicFile"; anchors.verticalCenter: parent.verticalCenter; width: parent.width - fr.width - 16; elide: Text.ElideMiddle; text: d.l.file || ""; color: "#6FB7FF"; font.pixelSize: 21
                      MouseArea { id: fma; anchors.fill: parent; hoverEnabled: true } Tip { visible: fma.containsMouse; text: d.l.path || "" } }
                Row { id: fr; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
