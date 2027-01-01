@@ -129,14 +129,14 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 <!-- pictures -->
 | | |
 |---|---|
-| ![Presets: two gameplay presets with their switches, and the start of the game](docs/mods-presets.jpg) | ![Tuning: the puck settings of BASICS with a tip, the normal values and the allowed ranges](docs/mods-tuning.jpg) |
+| ![Presets: two gameplay presets with their switches, and the start of the game](docs/mods-presets.jpg) | ![Tuning: the puck settings of BASICS with their sliders, and a new preset with three changed values](docs/mods-tuning.jpg) |
 
 <!-- /pictures -->
 
 - **Presets:** two are included, **Bounce only** and **Bouncy puck**. Their values come from SonkuModz, the creator of
   [HMS (HockeyModdingSuite)](https://github.com/SonkuModz/HockeyModdingSuite), and are included with permission. When two
   presets set the same value differently, the page says so.
-- **Tuning:** make your own. **BASICS** has about 250 settings with clear names, from puck bounce to line changes; hover over one to see
+- **Tuning:** make your own. Drag a slider or type a value; the game's normal value is in the middle. **BASICS** has about 250 settings with clear names, from puck bounce to line changes; hover over one to see
   what it changes. **ALL SETTINGS** lists about 15,000 from your copy of the game, by area, with a search and favourites; a button adds
   about 4,000 that have nothing to do with match play. You see the normal value and the allowed range, and values outside it can't be saved.
 - **Share:** **EXPORT** saves a preset as one small `.nhl27preset` file with names and numbers, nothing of the game. **IMPORT PRESET**
