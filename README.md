@@ -49,7 +49,7 @@ Save in the game, press **REFRESH** in the app, and see where your career stands
 | **Ratings** | Every rating: at the start, now and projected, with its EXP and how much is missing for the next point |
 | **Edit** | Change your pro: ratings, X-Factors and their tiers, trait points, X-Factor points, energy and trait nodes |
 | **Skill Points** | Every node you can buy now, which ratings it raises and how much it helps per point, and a plan for 3 to 40 trait points |
-| **Conversations** | What each tone usually brings, and what every answer does in the talks with your coach, GM, agent, teammates and the media |
+| **Talks** | What each tone usually brings, and what every answer does in the talks with your coach, GM, agent, teammates and the media |
 | **Line & Grades** | Your line score, how far the next line or the NHL is, how close you are to moving down, and the EXP for each game grade |
 | **Energy** | A weekly plan: choose how you spend your energy and see the trait points, X-Factor points and health after some weeks. Also what each X-Factor costs |
 | **Sim Check** | What to settle before you simulate, and how far you can sim before weekly energy is lost |
