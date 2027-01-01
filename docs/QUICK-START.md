@@ -41,9 +41,17 @@ from then on.
 
 On Windows the button opens Faceoff: press **Play NHL 27** there, and keep the app open until the game runs. On Linux the game starts at once.
 
-A new roster is not used by itself: load it in the game. A new franchise can start with it (choose **Custom**).
+A new roster is not used by itself: choose it in the game under **Customize > Active Roster**. A new franchise can start with it (choose **Custom**).
 
-## 5. Is it working?
+## 5. Unlock hidden jerseys
+
+1. Close the game. Open **Mods**, then **Jerseys**, and click **HIDDEN** to see the jerseys the game leaves out of its menus.
+2. Pick one, choose the team that gets it, and click **UNLOCK**. Add as many as you like.
+3. Click **SAVE NEW ROSTER**. In the game choose that roster under **Customize > Active Roster**.
+
+The jerseys are at the end of the team's list and are called **ALTERNATE**. For offline play only.
+
+## 6. Is it working?
 
 - **Music:** the dot at the top right turns green when the game is connected.
 - **Presets:** the Mods page shows what Faceoff loaded.

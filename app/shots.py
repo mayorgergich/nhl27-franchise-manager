@@ -504,6 +504,8 @@ class ShotRunner(QObject):
         return [
             (".ua", lambda: click("JERSEYS")), (".ub", lambda: keep.update(files=files())), (".ub2", lambda: None),
             (".uc", lambda: want("the roster the game loads is chosen", (un.info["ready"], un.info["pending"], un.info["canSave"]), (True, 0, False))),
+            (".uc2", lambda: (je.choose("nhl"), je.pick(next(j["id"] for j in je.rows if j["key"] == allstar)))), (".uc3", lambda: click("UNLOCK", ymin=780, **right)),
+            ("unlock-no-club", lambda: want("a club that is gone: a team has to be chosen first", (un.info["can"], un.info["team"], un.info["count"]), (True, "", 0))),
             (".ud", lambda: pick(("Montreal Canadiens", digital))),
             ("unlock-hidden", lambda: want("its own club is offered", (un.info["can"], un.info["team"], un.info["has"]), (True, "MONTREAL CANADIENS · NHL", False))),
             (".ue", lambda: click("UNLOCK", ymin=780, **right)),
@@ -517,18 +519,41 @@ class ShotRunner(QObject):
             ("unlock-three", lambda: want("three", (un.info["count"], un.info["pending"]), (3, 3))),
             (".um", lambda: click("TAKE OUT", **right)), (".un", lambda: want("and out again", un.info["count"], 2)), (".uo", lambda: click("UNLOCK", ymin=780, **right)),
             (".up", lambda: click("SAVE NEW ROSTER  ⟶", **right)), (".up2", lambda: None), (".up3", lambda: None), (".up4", lambda: None),
-            ("unlock-saved", lambda: want("saved as a new roster, every other file as it was", (un.info["ok"], un.info["msg"][:12], un.info["pending"], un.info["count"],
+            ("unlock-saved", lambda: want("saved as a new roster, every other file as it was", (un.info["ok"], un.info["msg"], un.info["step"][:45], un.info["pending"], un.info["count"],
                                           {k: v for k, v in files().items() if k in keep["files"]} == keep["files"], [x for x in saved() if x[0] == 15][-3:]),
-                                          (True, "SAVED: LOAD ", 0, 3, True, [(15, digital), (15, sabres), (15, allstar)]))),
+                                          (True, "SAVED", "IN THE GAME: CUSTOMIZE > ACTIVE ROSTER > CUST", 0, 3, True, [(15, digital), (15, sabres), (15, allstar)]))),
             (".uq", lambda: want("the saved roster is open", un.info["roster"].startswith(tuple(x for x in un.info["rosters"] if "+ JERSEYS" in x)), True)),
             (".ur", lambda: pick(("Montreal Canadiens", digital))), (".us", lambda: click("TAKE OUT", **right)),
             ("unlock-out", lambda: want("marked to be taken out", [(r["key"], r["state"]) for r in un.info["rows"] if r["state"]], [(digital, "out")])),
             (".ut", lambda: pick(("Montreal Canadiens", "2_15_0"))), ("unlock-in-menu", lambda: want("one of the game's own menu", (un.info["can"], un.info["why"]), (False, "IN THE GAME'S MENU"))),
             (".uv", lambda: (je.setShow("hidden"), je.choose(""))), (".uw", lambda: je.pick(next(j["id"] for j in je.rows if not JU.ADDRESS.fullmatch(j["key"])))),
             ("unlock-cannot", lambda: want("no menu can show it", (un.info["can"], un.info["why"]), (False, "NO MENU CAN SHOW IT"))),
+            (".va", lambda: (un.setRoster(next(x for x in un.info["rosters"] if x.startswith("DEFAULT"))), pick(("Toronto Maple Leafs", "2_27_5")), keep.update(files=files()))),
+            (".vb", lambda: click(un.info["every"], **right)),
+            ("unlock-all", lambda: want("all hidden ones of a team", ({r["key"] for r in un.info["rows"]} == {j["key"] for j in je.rows if j["hidden"]}, un.info["count"] > 1, un.info["every"][:12]), (True, True, "TAKE ALL OUT"))),
+            (".vc", lambda: click(un.info["every"], **right)), (".vd", lambda: want("and all out", (un.info["count"], un.info["pending"]), (0, 0))),
+            (".ve", lambda: click(un.info["every"], **right)), (".vf", lambda: click("SAVE NEW ROSTER  ⟶", **right)), (".vf2", lambda: None), (".vf3", lambda: None), (".vf4", lambda: None),
+            ("unlock-from-default", lambda: want("from the game's default roster", (un.info["msg"], un.info["roster"].startswith("DEFAULT ROSTER + JERSEYS"), sum(a in un._hidden() for _, a in saved()) == un.info["count"] > 1),
+                                                 ("SAVED", True, True))),
+            (".vg", lambda: click(un.info["every"], **right)), (".vg2", lambda: self._fill_rosters()), (".vg3", lambda: un.refresh()),
+            ("unlock-no-place", lambda: want("all eleven places used", (un.info["pending"] > 1, un.info["target"], un.info["canSave"]), (True, "", False))),
+            (".vh", lambda: click(un.info["every"], **right)),
             (".ux", lambda: [un.flip(row, a) for row, a in zip((t["row"] for t in JU.teams() for _ in range(3)), un._hidden())]),
             ("unlock-many", lambda: want("a long list", un.info["count"] > 400, True)),
+            (".vi", lambda: [un.flip(t["row"], a) for t in JU.teams()[200:] for a in list(un._hidden())[:3] if un.info["room"]]),
+            (".vj", lambda: pick(("Buffalo Sabres", sabres))), (".vj2", lambda: un.setTeam("VEGAS GOLDEN KNIGHTS · NHL")), (".vk", lambda: click("UNLOCK", ymin=780, **right)),
+            ("unlock-full", lambda: want("no room left", (un.info["room"], un.info["msg"], un.info["ok"]), (0, "THE ROSTER IS FULL", False))),
         ]
+
+    def _fill_rosters(self):
+        """Every custom roster place of this COPY of the saves used."""
+        import shutil
+        from pathlib import Path
+        at = Path(self.b.save_dir)
+        one = next(at.glob("RosterCustom*"))
+        for n in range(11):
+            if not (at / f"RosterCustom{n}").exists():
+                shutil.copytree(one, at / f"RosterCustom{n}")
 
     def _key_return(self):
         from PySide6.QtCore import Qt

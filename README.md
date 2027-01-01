@@ -9,7 +9,7 @@ name next to NHL27 at the top left to switch:
 - [**Franchise**](#franchise-mode): see what the game keeps from you, and change your franchise.
 - [**Be a Pro**](#be-a-pro): see where your career stands, and edit your pro.
 - [**Rosters**](#roster-editor): edit rosters for the game and for new franchises.
-- [**Mods**](#mods): change how the game plays, and share it as a small file.
+- [**Mods**](#mods): change how the game plays, and unlock jerseys the game leaves out of its menus.
 - [**Music**](#music): your own music, horns and goal songs in the game.
 
 **New here?** The [quick start](docs/QUICK-START.md) shows the first steps.
@@ -25,7 +25,7 @@ names and looks, trades, signings and league rules.
 **History** keeps the past seasons together: Cup winners, final standings, awards, every season of your club, what became of each
 draft class, and the trades.
 
-**Jerseys**, on the team page, shows every jersey of a club and its farm team, also the ones the game has but leaves out of its menu. **MODS > Jerseys** shows those of every team in the game, by league, and needs no save. **Unlock** there puts hidden jerseys into a team's jersey menu and saves that as a new custom roster: load it in the game, and they can be picked in Play Now and in your franchises. Your other rosters and your franchises stay as they are. Not tested online.
+**Jerseys**, on the team page, shows every jersey of a club and its farm team, also the ones the game has but leaves out of its menu. [Mods](#mods) has those of every team.
 
 <!-- pictures -->
 ![Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
@@ -141,6 +141,12 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
   about 4,000 that have nothing to do with match play. You see the normal value and the allowed range, and values outside it can't be saved.
 - **Share:** **EXPORT** saves a preset as one small `.nhl27preset` file with names and numbers, nothing of the game. **IMPORT PRESET**
   shows what a file changes before you add it, and adds it switched off.
+- **Jerseys:** every jersey in the game by league and team, also the ones that are in no menu. **UNLOCK** puts those into a team's jersey menu,
+  one by one or all of a team at once, and **SAVE NEW ROSTER** saves that as a new custom roster. In the game choose
+  **Customize > Active Roster** and that roster: the jerseys can then be picked in Play Now and in new and existing franchises.
+  - Your other rosters and your franchises are not changed. To undo it, take the jerseys out on the same page, or choose another roster.
+  - The game calls an unlocked jersey **ALTERNATE**. Helmet and gloves keep the team's own colours.
+  - 26 of the 531 hidden jerseys can't be unlocked: the game's menus have no way to point to them.
 - **Import tuned game:** if you tuned a copy of the game with another tool, the app compares its `eboot.bin` with yours and makes a
   preset of the differences.
 - **Start:** on Windows **START NHL 27** opens Faceoff; press **PLAY** there and keep this app open until the game runs. On Linux the game starts
@@ -148,7 +154,7 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 
 Good to know:
 
-- For offline play only. For online play start the game in Faceoff, without this app. On Windows the app asks before it starts with presets or own
+- For offline play only, the unlocked jerseys too. For online play start the game in Faceoff, without this app. On Windows the app asks before it starts with presets or own
   music when Faceoff has an online ID.
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.

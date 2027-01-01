@@ -63,6 +63,16 @@ def room(dec) -> int:
     return t.max_records - t.cur_records
 
 
+def team_room(dec) -> dict[int, int]:
+    """{team row: how many more lines its menu can number}."""
+    t, c, last = _table(dec), _codes(), {}
+    top = min((1 << t.f[c[n]]["bits"]) - 1 for n in ("jerseyindex", "orderid"))
+    for i in range(t.cur_records):
+        team = t.get(i, c["teamid"])
+        last[team] = max(last.get(team, 0), t.get(i, c["jerseyindex"]), t.get(i, c["orderid"]))
+    return {team: max(0, top - n) for team, n in last.items()}
+
+
 def _put(row: bytearray, field: dict, value: int, name: str) -> None:
     if not 0 <= value < 1 << field["bits"]:
         raise ValueError(f"no room for another jersey in this team's menu ({name})")

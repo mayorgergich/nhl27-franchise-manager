@@ -129,6 +129,66 @@ class GameTests(unittest.TestCase):
             self.assertTrue(any(px[3::4]))
 
 
+KEEP = """
+import csv, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[2])
+from nhl27core import emulator, gamedata, jerseyunlock as JU, rostercsv as RC, rostermoves as RM, rosters as RS, store
+d = Path(sys.argv[1])
+home, saves = store.Home(d / "home"), d / "saves"
+saves.mkdir()
+folder = store.SaveFolder(home, saves, lock=lambda: emulator.LockState(False, None, [], []))
+def save(r, name, *a, **kw):
+    return RS.Roster(saves / RS.save_new(r, folder, home, name, *a, **kw)["slot"])
+def table(r):
+    t = r.db.table(JU.TABLE)
+    return r.sd.dec[t.start:t.start + 40 + t.cur_records * t.rec_bytes]
+first = RS.Roster(gamedata.default_roster())
+add = [(15, "2_15_3"), (15, "0_3_3"), (7, "1_31_2")]
+with_them = save(first, "unlocked", {}, jerseys=(add, ()))
+assert set(JU.lines(with_them.sd.dec)) - set(JU.lines(first.sd.dec)) == set(add)
+# ROSTERS mode: a rating, a trade and a new player
+p = next(p for p in with_them.players if p.kind == "skater" and p.league == "NHL")
+q = next(q for q in with_them.players if q.kind == "skater" and q.league == "NHL" and q.team != p.team and q.group == p.group)
+club = RM.club(with_them.memberships(q))
+edited = save(with_them, "edited", {p.pid: {"bEdA": 71}}, [{"op": "move", "pid": p.pid, "dst": club, "swap": q.pid},
+              {"op": "create", "first": "Test", "last": "Skater", "template": q.pid, "team": None, "clearXf": False}])
+assert table(edited) == table(with_them), "ROSTERS"
+# the spreadsheet: out, one number changed, in again
+sheet = RC.export(edited, d / "sheet")[0][0]
+rows = list(csv.DictReader(open(sheet, encoding="utf-8-sig", newline="")))
+for number in range(40, 99):                           # one that nobody of the club wears
+    rows[0]["Number"] = str(number)
+    with open(sheet, "w", encoding="utf-8-sig", newline="") as fh:
+        w = csv.DictWriter(fh, rows[0].keys())
+        w.writeheader()
+        w.writerows(rows[:1])
+    got = RC.read(edited, [sheet])
+    if got["edits"]:
+        break
+assert got["edits"], got
+again = save(edited, "sheet", got["edits"], got["ops"])
+assert table(again) == table(with_them), "CSV"
+# out again: the game's own table, byte for byte
+back = save(again, "back", {}, jerseys=((), add))
+assert table(back) == table(first), "TAKE OUT"
+print("ok")
+"""
+
+
+@unittest.skipUnless(GAME, "set NHL27FM_TEST_GAME to the game folder")
+class KeepTests(unittest.TestCase):
+    def test_other_saves_keep_the_jerseys(self):
+        import subprocess
+        import tempfile
+        from nhl27core.gamefiles import build
+        with tempfile.TemporaryDirectory() as t:
+            build.build(GAME, Path(t) / "gd")
+            out = subprocess.run([sys.executable, "-c", KEEP, t, str(Path(__file__).resolve().parents[1])], capture_output=True, text=True, encoding="utf-8",
+                                 env={**os.environ, "NHL27FM_GAMEDATA": str(Path(t) / "gd"), "PYTHONIOENCODING": "utf-8"})
+        self.assertEqual(out.stdout.strip(), "ok", out.stderr[-1500:])
+
+
 class UnlockTests(unittest.TestCase):
     """Lines added to and taken out of the jersey menus of a made-up roster: Owls (picture number 5) and Foxes (6), eight free rows."""
     NAMES = [("teamid", 10), ("style", 2), ("teamartid", 15), ("variant", 9), ("fevariant", 9), ("variantleadingscorer", 9), ("jerseyindex", 3),
@@ -169,6 +229,7 @@ class UnlockTests(unittest.TestCase):
         self.assertEqual([self.get(new, line, n) for n in ("jerseyindex", "orderid", "fevariant", "isdefault", "locstring", "helmetnumbers", "active")], [2, 2, 3, 0, 2, 1, 1])
         self.assertEqual(self.get(new, (1, "2_5_3"), "scoreclockcolor"), 101)       # the team's own, although the line comes from the Owls
         self.assertEqual(self.JU.room(new), self.JU.room(self.dec) - 3)
+        self.assertEqual((self.JU.team_room(self.dec), self.JU.team_room(new)[0]), ({0: 6, 1: 7, 40: 7}, 4))       # jerseyindex has 3 bits here
 
     def test_take_out(self):
         new = self.JU.apply(self.JU.apply(self.dec, [(0, "2_5_3"), (1, "0_7_1")]), (), [(0, "2_5_3"), (1, "0_7_1")])
