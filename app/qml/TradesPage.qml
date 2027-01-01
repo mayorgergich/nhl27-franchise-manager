@@ -1,10 +1,9 @@
 import QtQuick
 import Nhl27
 
-// Trade builder (advice only): players and draft picks on both sides, salary kept on players you send,
-// buyouts of your own players in the same move; the CPU's likely answer (decoded rule B, MEDIUM difficulty), both clubs'
-// cap this season and the next two, and every rule the deal breaks (nhl27core.tradebuilder.scenario). APPLY → NEW SLOT
-// hands a CPU <-> CPU trade to the TxDialog (nhl27core.txwrite); trades with your own club stay behind one switch.
+// Trade builder: a club's list on each side, both offers in the middle, below them the other club's answer (the game's
+// decoded accept rule), both clubs' cap this season and the next two, and the rules the deal breaks (nhl27core.tradebuilder).
+// MAKE THE TRADE hands it to the TxDialog, which writes it into a new slot (nhl27core.txwrite); Trade.stops says why it cannot.
 Item {
     id: tp
     readonly property var i: Trade.info
@@ -111,16 +110,16 @@ Item {
                     Face { visible: !!slot.c && !slot.c.pick; x: 4; width: 58; anchors.bottom: parent.bottom; anchors.bottomMargin: 1; source: slot.c ? slot.c.face : "" }
                     Logo { visible: !!slot.c && slot.c.pick; x: 15; anchors.verticalCenter: parent.verticalCenter; size: 36; source: slot.c && slot.c.logo ? slot.c.logo : "" }
                     Rectangle { visible: !!slot.c && !!slot.c.tag; width: 3; height: parent.height; radius: 1; color: slot.c && slot.c.good ? "#3DDC5A" : "#FFB547" }
-                    Txt { x: 68; y: 6; width: 146; elide: Text.ElideRight; text: slot.c ? slot.c.name : ""; font.pixelSize: 18 }
+                    Txt { x: 68; y: 6; width: val.x - 74; elide: Text.ElideRight; text: slot.c ? slot.c.name : ""; font.pixelSize: 18 }
                     Small { x: 68; y: 31; width: slot.c && slot.c.canRetain && !of.partner ? 130 : 200; elide: Text.ElideRight; text: slot.c ? slot.c.line : ""; font.pixelSize: 14; font.letterSpacing: 0 }
-                    Txt { anchors.right: parent.right; anchors.rightMargin: 32; y: 5; text: slot.c ? slot.c.ovr : ""; font.pixelSize: 20; font.weight: Font.ExtraBold }
+                    Txt { id: ov; anchors.right: parent.right; anchors.rightMargin: 32; y: 5; text: slot.c ? slot.c.ovr : ""; font.pixelSize: 20; font.weight: Font.ExtraBold }
                     Rectangle {     // the share of his salary you keep: a click goes 0, 25, 50 %
                         visible: !!slot.c && slot.c.canRetain && !of.partner; anchors.right: parent.right; anchors.rightMargin: 30; y: 31; width: 76; height: 19; radius: 3
                         color: slot.c && slot.c.retain ? "#EDEDED" : "#1AFFFFFF"
                         Txt { anchors.centerIn: parent; text: "KEEP " + (slot.c ? slot.c.retain : 0) + " %"; font.pixelSize: 14; color: slot.c && slot.c.retain ? "#111" : "#C9CEDA" }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Trade.setRetain(slot.c.rec, slot.c.retain === 0 ? 25 : slot.c.retain === 25 ? 50 : 0) }
                     }
-                    Txt { visible: !!slot.c; anchors.right: parent.right; anchors.rightMargin: slot.c && slot.c.pick ? 32 : 62; y: 8; text: slot.c ? slot.c.tv : ""; font.pixelSize: 15; color: "#B9B9C0" }
+                    Txt { id: val; visible: !!slot.c; anchors.right: ov.left; anchors.rightMargin: slot.c && slot.c.pick ? 0 : 10; y: 8; text: slot.c ? slot.c.tv : ""; font.pixelSize: 15; color: "#B9B9C0" }
                     Txt { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: "✕"; font.pixelSize: 14; color: rm.containsMouse ? "white" : "#7A8296"
                           MouseArea { id: rm; anchors.fill: parent; anchors.margins: -9; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                       onClicked: slot.c.pick ? Trade.togglePick(slot.c.rec, of.partner) : Trade.toggle(slot.c.rec) } }
@@ -242,18 +241,30 @@ Item {
                 }
             }
         }
+        readonly property var notes: {          // the rules the deal breaks, then why it cannot be written into a save
+            var bad = (tp.r.problems || []).map(x => ({text: x.text, color: x.illegal ? "#FF5A5A" : "#FFB547"}))
+            if (tp.r.empty === false && bad.length === 0) bad = [{text: "✓ LEGAL FOR BOTH CLUBS", color: "#3DDC5A"}]
+            return bad
+        }
         Column {
-            x: 20; y: 236; width: 650; spacing: 1; height: ans.height - 236 - 56; clip: true
-            Txt { visible: tp.r.empty === false && (tp.r.problems || []).length === 0; text: "✓ LEGAL FOR BOTH CLUBS"; font.pixelSize: 16; color: "#3DDC5A" }
+            x: 20; y: 234; width: 650; spacing: 1
             Repeater {
-                model: tp.r.problems || []
-                Txt { required property var modelData; width: 650; elide: Text.ElideRight; text: modelData.text; font.pixelSize: 16; color: modelData.illegal ? "#FF5A5A" : "#FFB547" }
+                model: ans.notes.slice(0, 2)
+                Txt { required property var modelData; width: 650; elide: Text.ElideRight; text: modelData.text; font.pixelSize: 16; color: modelData.color }
+            }
+        }
+        Column {
+            id: why
+            visible: Trade.stops.length > 0; x: 48; y: ans.height - 14 - height; width: go.x - 48 - 14; spacing: 1
+            Small { text: "CAN'T BE WRITTEN TO THE SAVE"; font.pixelSize: 14; color: "#FFB547" }
+            Repeater {
+                model: Trade.stops.length > 3 ? Trade.stops.slice(0, 2).concat(["+ " + (Trade.stops.length - 2) + " MORE"]) : Trade.stops
+                Small { required property string modelData; width: why.width; elide: Text.ElideRight; text: modelData; font.pixelSize: 14; color: "#E2E2E8" }
             }
         }
         Info { x: 20; y: ans.height - 36
                tip: "The game's own trade and pick values, accept rule (medium) and cap rules; the answer rule reproduces all seven answers of a test run. On the cards: green = they want him, amber = they don't, or they'd rather keep him." }
-        Small { anchors.right: go.left; anchors.rightMargin: 14; y: ans.height - 36; visible: !tp.i.applyOk; text: tp.i.applyWhy || ""; font.pixelSize: 14 }
-        Chip { id: go; anchors.right: parent.right; anchors.rightMargin: 16; y: ans.height - 54; text: "MAKE THE TRADE"; primary: enabled_; height: 40; fontSize: 18; enabled_: !!tp.i.applyOk && !tp.r.empty
+        Chip { id: go; anchors.right: parent.right; anchors.rightMargin: 16; y: ans.height - 54; text: "MAKE THE TRADE"; primary: enabled_; height: 40; fontSize: 18; enabled_: tp.r.empty === false && Trade.stops.length === 0
                onClicked: Trade.applyNewSlot() }
     }
 }

@@ -33,6 +33,8 @@ class TradeBoard(QObject):
     def __init__(self, backend):
         super().__init__()
         self.b = backend
+        self._needs: dict = {}          # (left club, partner) -> what the partner wants and gives
+        self._memo: dict = {}           # what the page shows, worked out once per change
         self._save = None
         self._mine = None
         self._partner = None
@@ -41,7 +43,7 @@ class TradeBoard(QObject):
         self._rows: dict = {}
         self._block: dict = {}
         self._mode = "build"            # build | offers (AI offers the club received)
-        self._side_mode = {"mine": "nhl", "partner": "nhl"}     # players | picks | buyout (mine only)
+        self._side_mode = {"mine": "nhl", "partner": "nhl"}     # nhl | farm | rights | picks | buyout (mine only)
         self._give_picks: list[int] = []      # pick codes we send
         self._get_picks: list[int] = []       # pick codes we ask for
         self._retain: dict[int, int] = {}     # rec -> % of the cap hit we keep on a player we send
@@ -54,9 +56,14 @@ class TradeBoard(QObject):
         if getattr(backend, "view", None) is not None:
             backend.view.changed.connect(self._on_view)
 
+    def _touch(self):
+        """Something changed: forget what was worked out, then tell the page (in this order, or it shows the old values)."""
+        self._memo.clear()
+        self.changed.emit()
+
     def _on_view(self):
         self._rows = {}
-        self.changed.emit()
+        self._touch()
 
     def _fogged(self) -> bool:
         v = getattr(self.b, "view", None)
@@ -91,13 +98,13 @@ class TradeBoard(QObject):
         self._rows = {}
         self._reset_extras()
         self._side_mode = {"mine": "nhl", "partner": "nhl"}
-        self._picks, self._buy_rows = {}, None
+        self._picks, self._buy_rows, self._needs = {}, None, {}
         try:
             self._offers = [o for o in OF.read_offers(s) if o["to"] == self._own]
         except Exception:                                     # noqa: BLE001 (never block a load over offers)
             self._offers = []
         self._offer = 0
-        self.changed.emit()
+        self._touch()
 
     def _clubs(self):
         s = self._save
@@ -205,7 +212,6 @@ class TradeBoard(QObject):
                 "mineLogo": MD.club_mark(self._save.teams[self._mine]), "partnerLogo": MD.club_mark(self._save.teams[self._partner]),
                 "leftClubs": [name[i] for i, _ in clubs], "leftOwn": left_own,
                 "mineAbbr": self._save.teams[self._mine].abbr, "partnerAbbr": self._save.teams[self._partner].abbr,
-                **self._apply_state(left_own),
                 "offerCount": len(self._offers), "mineMode": self._side_mode["mine"],
                 "partnerMode": self._side_mode["partner"],
                 "mineItems": len(self._give) + len(self._give_picks), "partnerItems": len(self._get) + len(self._get_picks),
@@ -218,11 +224,14 @@ class TradeBoard(QObject):
 
     @staticmethod
     def _group(rows, mode):
-        """The list's group: the NHL roster, the farm team, unsigned players; "players" = all of them."""
-        want = {"nhl": "NHL", "farm": "AHL", "rights": "RIGHTS"}.get(mode)
-        return [r for r in rows if want is None or r["league"] == want]
+        """The list's group: the NHL roster, the farm team or the unsigned players."""
+        want = {"nhl": "NHL", "farm": "AHL", "rights": "RIGHTS"}[mode]
+        return [r for r in rows if r["league"] == want]
 
     def _get_table(self):
+        return self._once("table", self._work_table)
+
+    def _work_table(self):
         """The two offers as cards, with each side's value and cap hit, and the partner's verdict."""
         s = self._save
         if s is None or self._partner is None:
@@ -250,7 +259,7 @@ class TradeBoard(QObject):
                     orig = next(t for _, t in self._clubs() if t.abbr == x["origAbbr"])
                     cards.append({"rec": code, "pick": True, "face": "", "logo": MD.club_mark(orig), "name": self._pick_label(x), "line": orig.full_name.upper(),
                                   "ovr": "", "tv": f"{trades.bar_percent(x['value'])} %", "farm": False, "good": False, "tag": "", "retain": 0, "canRetain": False})
-            return {"cards": cards, "value": value, "hit": money(hit), "room": TB.MAX_ITEMS - len(cards)}
+            return {"cards": cards, "value": value, "hit": money(round(hit)) if hit else "$0", "room": TB.MAX_ITEMS - len(cards)}
         it = res.get("interest") or {}
         words = {1: "THEY WANT MONEY", 2: "NOT EVEN CLOSE", 3: "TOO FAR OFF", 4: "SWEETEN IT A LITTLE"}
         level = it.get("levelN")
@@ -281,7 +290,15 @@ class TradeBoard(QObject):
     mineRows = Property("QVariantList", _get_mine_rows, notify=changed)
     partnerRows = Property("QVariantList", _get_partner_rows, notify=changed)
 
+    def _once(self, key, work):
+        if key not in self._memo:
+            self._memo[key] = work()
+        return self._memo[key]
+
     def _get_result(self):
+        return self._once("result", self._work_result)
+
+    def _work_result(self):
         s = self._save
         if s is None or not (self._give or self._get or self._give_picks or self._get_picks or self._buyouts):
             return {"empty": True}
@@ -326,7 +343,7 @@ class TradeBoard(QObject):
         out["capRows"] = [{"label": who, "cells": [{"text": f"{money(x['before'])} → {money(x['after'])}",
                                                     "over": x["cap"] is not None and x["after"] > x["cap"],
                                                     "up": x["after"] > x["before"]} for x in c["seasons"]]}
-                          for who, c in (("YOU", mine), (theirs["abbr"], theirs))]
+                          for who, c in (("YOU" if self._mine == self._own else mine["abbr"], mine), (theirs["abbr"], theirs))]
         out["capNote"] = ("COUNTED " + money(mine["counted"])
                           + (f" (INCL. {money(mine['fill'])} ROSTER FILL)" if mine["fill"] else ""))
         out["interest"] = self._interest(give, get, gp, tp)
@@ -365,6 +382,12 @@ class TradeBoard(QObject):
                 "rows": rows}
 
     def _get_needs(self):
+        key = (self._mine, self._partner)
+        if key not in self._needs:                            # slow to work out, and the same until the clubs change
+            self._needs[key] = self._work_needs()
+        return self._needs[key]
+
+    def _work_needs(self):
         """The partner's trading block as the game stores it (ICxh, VERIFIED): wants, gives, the named assets with
         their CPU-to-CPU chance to move (in-sample chances, not predictions) and the players it keeps."""
         s = self._save
@@ -455,13 +478,13 @@ class TradeBoard(QObject):
     def setMode(self, mode):
         if mode in ("build", "offers") and mode != self._mode:
             self._mode = mode
-            self.changed.emit()
+            self._touch()
 
     @Slot(int)
     def selectOffer(self, i):
         if 0 <= i < len(self._offers):
             self._offer = i
-            self.changed.emit()
+            self._touch()
 
     @Slot()
     def openOfferInBuilder(self):
@@ -469,7 +492,8 @@ class TradeBoard(QObject):
         if not self._offers:
             return
         o = self._offers[min(self._offer, len(self._offers) - 1)]
-        self._partner = o["from"]
+        self._mine, self._partner = self._own, o["from"]          # the left side may show another club
+        self._buy_rows, self._side_mode = None, {"mine": "nhl", "partner": "nhl"}
         self._reset_extras()
         self._give = [a["player"].rec for a in o["theyAsk"] if a["kind"] == "player"][:5]
         self._get = [a["player"].rec for a in o["theyGive"] if a["kind"] == "player"][:5]
@@ -478,7 +502,7 @@ class TradeBoard(QObject):
         self._get_picks = [a["code"] for a in o["theyGive"] if a["kind"] == "pick"
                            and self._pick_by_code(self._partner, a["code"])][:5 - len(self._get)]
         self._mode = "build"
-        self.changed.emit()
+        self._touch()
 
     # ------------------------------------------------------------------ actions
     @Slot(str)
@@ -486,16 +510,46 @@ class TradeBoard(QObject):
         for i, t in self._clubs():
             if t.full_name.upper() == name.upper() and i != self._mine:
                 self._partner, self._get, self._get_picks = i, [], []
-                self.changed.emit()
+                self._touch()
                 return
 
-    def _apply_state(self, left_own: bool) -> dict:
-        """Apply -> new slot: in season only (no decoded summer cap rule); own-club trades behind TX.OWN_CLUB_TRADES."""
-        if fo.days_left(self._save) is None:
-            return {"applyOk": False, "applyWhy": "OFFSEASON TRADES AREN'T WRITTEN (SUMMER CAP RULE NOT DECODED)"}
-        if (left_own or self._partner == self._own) and not TX.OWN_CLUB_TRADES:
-            return {"applyOk": False, "applyWhy": TX.OWN_CLUB_WHY.upper()}
-        return {"applyOk": True, "applyWhy": ""}
+    def _spec(self) -> dict:
+        """The trade for the backend's dialog and for the check."""
+        picks = []
+        for club, codes in ((self._mine, self._give_picks), (self._partner, self._get_picks)):
+            for c in codes:
+                x = self._pick_by_code(club, c)
+                if x:
+                    picks.append([x["year"], x["round"], x["orig"], club])
+        return {"recsA": list(self._give), "recsB": list(self._get), "picks": picks}
+
+    def _stops(self) -> list[str]:
+        """Why this trade cannot be written into a save: the same check as before writing, run on every change."""
+        return self._once("stops", self._work_stops)
+
+    def _work_stops(self):
+        s = self._save
+        if fo.days_left(s) is None:
+            return ["OFFSEASON TRADES"]
+        if not (self._give or self._get or self._give_picks or self._get_picks or self._buyouts):
+            return []
+        out = []
+        for club, recs in ((self._mine, self._give), (self._partner, self._get)):
+            rows = {x["rec"]: x for x in self._org(club)}
+            out += [f"{rows[r]['name']} {'IS ON THE FARM TEAM' if rows[r]['league'] == 'AHL' else 'IS UNSIGNED'}" for r in recs if rows[r]["league"] != "NHL"]
+        if not self._give or not self._get:
+            out.append("A PLAYER ON EACH SIDE IS NEEDED")
+        if self._retain:
+            out.append("KEPT SALARY")
+        if self._buyouts:
+            out.append("BUYOUTS")
+        if not out:
+            sp, by = self._spec(), s.by_rec
+            got = TX.preflight(s, {"kind": "trade", "a": [by[r].pid for r in sp["recsA"]], "b": [by[r].pid for r in sp["recsB"]], "picks": [tuple(x) for x in sp["picks"]]})
+            out = [str(x).upper() for x in got["reasons"]]
+        return out
+
+    stops = Property("QStringList", _stops, notify=changed)
 
     @Slot(str)
     def setLeft(self, name):
@@ -510,7 +564,7 @@ class TradeBoard(QObject):
                 if self._partner == i:
                     others = [k for k, _ in self._clubs() if k != i]
                     self._partner = others[0] if others else None
-                self.changed.emit()
+                self._touch()
                 return
 
     @Slot()
@@ -518,20 +572,8 @@ class TradeBoard(QObject):
         """Hand the current trade to the backend's 'trade -> new slot' dialog (txwrite checks and writes it)."""
         if self._save is None or self._partner is None:
             return
-        extra = []
-        if not self._give or not self._get:
-            extra.append("at least one player on each side (pick-only trades are not proven yet)")
-        if self._retain:
-            extra.append("salary retention can't be written")
-        if self._buyouts:
-            extra.append("buyouts can't be written")
-        picks = []
-        for club, codes in ((self._mine, self._give_picks), (self._partner, self._get_picks)):
-            for c in codes:
-                x = self._pick_by_code(club, c)
-                if x:
-                    picks.append([x["year"], x["round"], x["orig"], club])
-        self.b.txTrade({"recsA": list(self._give), "recsB": list(self._get), "picks": picks, "extra": extra})
+        if not self._stops():
+            self.b.txTrade(self._spec())
 
     @Slot(int)
     def toggle(self, rec):
@@ -548,7 +590,7 @@ class TradeBoard(QObject):
             side.append(rec)
             if rec in self._buyouts:                 # a player is traded or bought out, not both
                 self._buyouts.remove(rec)
-        self.changed.emit()
+        self._touch()
 
     @Slot(int, bool)
     def click(self, rec, partner):
@@ -569,7 +611,7 @@ class TradeBoard(QObject):
             picks.remove(code)
         elif len(picks) + len(players) < TB.MAX_ITEMS and self._pick_by_code(self._partner if partner else self._mine, code):
             picks.append(code)
-        self.changed.emit()
+        self._touch()
 
     @Slot(int)
     def toggleBuyout(self, rec):
@@ -580,7 +622,7 @@ class TradeBoard(QObject):
             if rec in self._give:
                 self._give.remove(rec)
                 self._retain.pop(rec, None)
-        self.changed.emit()
+        self._touch()
 
     @Slot(int, int)
     def setRetain(self, rec, pct):
@@ -589,19 +631,19 @@ class TradeBoard(QObject):
                 self._retain[rec] = min(CT.RETAIN_MAX_PCT, int(pct))
             else:
                 self._retain.pop(rec, None)
-            self.changed.emit()
+            self._touch()
 
     @Slot(str, str)
     def setSideMode(self, side, mode):
-        if side in self._side_mode and mode in ("players", "nhl", "farm", "rights", "picks", "buyout") and not (side == "partner" and mode == "buyout"):
+        if side in self._side_mode and mode in ("nhl", "farm", "rights", "picks", "buyout") and not (side == "partner" and mode == "buyout"):
             self._side_mode[side] = mode
-            self.changed.emit()
+            self._touch()
 
     @Slot()
     def clear(self):
         self._give, self._get = [], []
         self._reset_extras()
-        self.changed.emit()
+        self._touch()
 
     @Slot(int)
     def openPlayer(self, rec):
