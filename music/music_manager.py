@@ -1221,10 +1221,10 @@ class Manager:
                 if v.source.voice == voice and self.fades(v):
                     self.leave(voice, v, .08)       # the puck was quicker
         elif what == WHISTLE:
-            self.drop = self.dropped = 0
+            unheard, self.drop, self.dropped = bool(self.dropped), 0, 0
             for voice, v in list(self.voices.items()):
-                if v.leaving and v.event.base in BACKGROUND:
-                    self.rearm(voice, v)
+                if v.source.voice == voice and v.event.base in BACKGROUND and (v.leaving or unheard and not v.paused):
+                    self.rearm(voice, v)        # also one that the game began while the puck was in play, where nobody hears it
 
     def fades(self, v):
         return not (v.paused or v.behind or v.leaving) and v.event.base in (*ARENA, "my-goal", "player-goal", "broadcast")
@@ -1244,7 +1244,7 @@ class Manager:
         self.event(event="pause", voice=voice)
         self.reseat()
         if self.voices.get(voice) is v:
-            v.drop(); v.source.next_track()
+            self.ask(voice, v); v.source.next_track()
             if getattr(v.source, "live", False):
                 v.source.set_busy(False)
 
