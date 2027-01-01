@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
 
-from app import clockart as CA, customs, headart as HA
+from app import clockart as CA, customs, headart as HA, headshots as HS
 
 APP = QGuiApplication.instance() or QGuiApplication([])
 
@@ -26,6 +26,12 @@ class Customs(unittest.TestCase):
             top = customs.place(SimpleNamespace(root=Path(t)), "headshots")
             for name in ("../../x", "a/b", "..", "CON", "", "a:b*?"):
                 self.assertEqual(customs.make(top, name).resolve().parent, top.resolve(), name)
+
+
+class Numbers(unittest.TestCase):
+    def test_numbers_of_portrait_packs_are_left_alone(self):
+        self.assertEqual(HS.free_number([1082, 30421, 30422, 40000, 44109, 49999], {30422}), 30421)
+        self.assertEqual(HS.free_number([30421, 40000], {30421}), 0)
 
 
 class Cut(unittest.TestCase):
