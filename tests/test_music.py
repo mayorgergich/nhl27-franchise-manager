@@ -268,6 +268,45 @@ class Engine(unittest.TestCase):
         until(lambda: not (self.folder / "engine.json").exists())
         self.assertNotEqual(self.link.ask("here")["pid"], pid)
 
+    def older(self, version):
+        """The engine of an older version of the app runs, as after an update."""
+        app = self.d / "older"
+        shutil.copytree(ROOT / "music", app / "music", ignore=shutil.ignore_patterns("__pycache__"))
+        (app / "nhl27core").mkdir()
+        (app / "nhl27core/store.py").write_text(f'APP_VERSION = "{version}"\n' if version else "")
+        with mock.patch.object(ML, "command", lambda: [sys.executable, str(app / "music/engine.py")]):
+            return self.link.ask("here")
+
+    def test_after_an_update_the_old_engine_goes(self):
+        self.songs()
+        for version in ("0.1.0", ""):                        # "": does not say it
+            with self.subTest(version):
+                old = self.older(version)
+                shutil.rmtree(self.d / "older", ignore_errors=True)
+                self.link.close(); self.link = ML.Link(self.folder, self.port)
+                self.link.ask("set", key="organ", source="silent")
+                new = self.link.ask("here")
+                self.assertEqual((new["pid"] != old["pid"], new["version"], self.link.old), (True, ML.APP_VERSION, False))
+                self.assertEqual(self.link.ask("here")["pid"], new["pid"])           # once is enough
+                self.link.ask("end"); until(lambda: not (self.folder / "engine.json").exists()); self.link.close()
+
+    def test_an_update_waits_for_the_end_of_the_game(self):
+        self.songs()
+        old = self.older("0.1.0")
+        game = StandIn(self.port)
+        game.until_rules(lambda rules: True)
+        self.link.close(); self.link = ML.Link(self.folder, self.port)
+        self.assertEqual((self.link.ask("here")["pid"], self.link.old), (old["pid"], True))
+        game.s.close()
+        until(lambda: self.link.ask("here")["pid"] != old["pid"])
+        self.assertFalse(self.link.old)
+
+    def test_a_newer_engine_stays(self):
+        self.songs()
+        pid = self.older("99.0.0")["pid"]
+        self.link.close(); self.link = ML.Link(self.folder, self.port)
+        self.assertEqual((self.link.ask("here")["pid"], self.link.old), (pid, False))
+
     def test_while_the_music_manager_is_open(self):
         with socket.socket() as s:
             s.bind(("127.0.0.1", self.port))

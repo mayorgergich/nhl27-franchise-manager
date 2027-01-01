@@ -162,8 +162,8 @@ Change how the game plays: the bounce of the puck, how players tire, what goalie
 
 Good to know:
 
-- For offline play only, the unlocked jerseys too. For online play start the game in Faceoff, without this app. On Windows the app asks before it starts with presets or own
-  music when Faceoff has an online ID.
+- For offline play only, the unlocked jerseys and scorebugs too. When the next start would go online, the app asks first: play offline, or go online
+  without the presets. Your own [music](#music) can go along.
 - Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
   **TESTED IN THE GAME**. The game's own name is always in the tip.
 - A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.
@@ -204,10 +204,15 @@ Choose what plays at each moment of a game: in the menus, at whistles, for a goa
 - **PLAYERS:** a goal song for a single player, also for your own pro. It is heard in every arena.
 - **GAME SONGS:** every song of the game, and of your own folders: listen to it, or switch it off.
 - **START NHL 27** starts the game with your music and with the presets that are on. Changes you make while the game runs are heard at once.
+- **MATCH LOG:** off until you switch it on. While it is on, every start of the game writes a text file: goals, whistles and penalties, each song of
+  the game, what was heard in its place, and why. Something sounds wrong? Switch it on, play until it happens, press **OPEN FOLDER** and add the
+  newest file to your [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues). It names your song files, your settings and the
+  players who score, but no folders. The last 20 files are kept, and only on your PC.
 
 Good to know:
 
-- For offline play only, like the presets. For online play start the game in Faceoff itself.
+- **Online too**, with Faceoff 0.73 or later: what you hear is only on your PC. On Windows **START NHL 27** opens Faceoff, which goes online when it has an
+  online ID. On Linux switch on **ONLINE PLAY**. Presets stay out of online play. An older Faceoff plays your music offline only.
 - Start the game with the button here. Started in another way, it has its own music. You can close the app while you play: the music goes on, and ends
   with the game. On Windows wait with that until the game runs.
 - Own songs need FFmpeg, a free program by other people. When it is missing, a button at the top right gets it: on Windows **INSTALL FFMPEG** has
@@ -217,6 +222,7 @@ Good to know:
 - A moment that you set plays before the line above it, also before a team's own line, unless that team has the same moment set. The goal song of a player comes first.
 - Played with so far, on Linux, with Cider as the music player: songs in the menus, before the game, at whistles and penalties, and a goal horn of
   one team. Music at the intermission was heard with the separate Music Manager.
+- Online, on Linux: signed in, with music from a player in the menus. Not yet in an online match.
 - Checked in two full matches of the computer against itself, on Linux, with test sounds from files: goal songs, go-ahead and short-handed goals, goals
   against, power play, penalty kill and goalie pulled, the intro under the horn, and the fades. Not in a match yet: overtime, shootout, fights,
   goals that tie the game, a music player on the new moments, and goal songs of single players.
@@ -250,6 +256,7 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
   only while it is closed.
 - The app goes online only when you press **CHECK FOR UPDATES** in the **NHL27** menu, or **INSTALL FFMPEG** in the Music mode (then winget
   downloads FFmpeg). For updates it asks GitHub for the newest version; nothing about you is sent.
+- With **ONLINE PLAY** on (Linux), **START NHL 27** has Faceoff's own script sign in to Faceoff's online server. This app does not read your online ID.
 - **Updating:** when there is a newer version, **UPDATE TO** in the same menu downloads it, checks it and starts the app again. Your old version is
   replaced only after the new one has started once on your computer, and comes back if it ends at once. Settings, saves and your own files stay.
   With NHL 27 running or unsaved edits it waits: press **RESTART TO UPDATE** later. **WHAT'S NEW** opens the download page.

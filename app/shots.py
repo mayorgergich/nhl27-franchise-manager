@@ -1090,7 +1090,7 @@ class ShotRunner(QObject):
 
         def ask():
             """The question before an offline start; on Windows by pressing START with an online ID in the folder. Nothing is started."""
-            pr._go, FO.start = lambda: went.append("presets"), lambda *a: went.append(a[2])
+            pr._go, FO.start = lambda without=False: went.append("online" if without else "presets"), lambda *a: went.append(a[2])
             if not FO.WINDOWS:
                 pr._state = "ask"
                 pr.changed.emit()
@@ -1161,7 +1161,7 @@ class ShotRunner(QObject):
                 (".vbz", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".vby", lambda: want("Esc closes the question", (pr._state, w.property("page")), ("", "presets"))), (".vbx", lambda: ask()),
                 (".vbb", lambda: click("askCancel")), (".vbc", lambda: want("cancel the question", (pr._state, pr.info["canStart"], went), ("", True, []))),
                 (".vbd", lambda: ask()), (".vbe", lambda: click("askOffline")), (".vbf", lambda: want("play offline", (pr._state, went), ("", ["presets"]))),
-                (".vbg", lambda: ask()), (".vbh", lambda: click("askOnline")), (".vbi", lambda: want("Faceoff without presets", (pr._state, went), ("", ["presets", None]))),
+                (".vbg", lambda: ask()), (".vbh", lambda: click("askOnline")), (".vbi", lambda: want("Faceoff without presets", (pr._state, went), ("", ["presets", None if FO.WINDOWS else "online"]))),
                 (".vbj", lambda: answered()), ("presets-online-now", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())), (".vbk", lambda: (setattr(pr, "_start_error", ""), pr.changed.emit())),
                 (".vc", lambda: pr.chooseFaceoff(str(self.out))), ("presets-no-faceoff", lambda: want("wrong folder", (pr.info["error"], pr.info["canStart"]), ("NO FACEOFF IN THIS FOLDER", True))), (".vd", lambda: pr.chooseFaceoff(str(fo))),
                 ("presets-running", lambda: running(True, ["Presets: Bouncy puck", "Music Manager"])),
@@ -1261,6 +1261,8 @@ class ShotRunner(QObject):
                 (".fc", lambda: click("tab-play")), (".fd", lambda: want("the tab has the line of before", mu.selected, "stoppage")), (".fe", lambda: row("power-play")), ("line-moment", lambda: want("a moment", line("power-play", "source", "what"), ("same", "AS WHISTLES"))),
                 (".ff", lambda: mu.choose("song", file)), (".ff2", lambda: None), ("line-moment-own", lambda: want("with its own", line("power-play", "source", "shows", "fade_out"), ("song", "song", 1.5))), (".fg", lambda: click("source-same")), (".fg2", lambda: None), (".fg3", lambda: want("and as before", line("power-play", "source"), ("same",))),
                 (".fh", lambda: row("team-intro")), (".fi", lambda: click("source-player")), (".fi2", lambda: None), ("line-intro", lambda: want("the horn in the intro", (line("team-intro", "under_horn"), item("musicUnderHorn").property("value")), ((.7,), 70))), (".fj", lambda: click("source-game")), (".fj2", lambda: None),
+                (".fk", lambda: click("switch-log")), (".fk2", lambda: None), (".fk3", lambda: None), ("line-log", lambda: want("the match log is on", (mu.info["log"], json.loads((mu.folder / "config.json").read_text(encoding="utf-8")).get("match_log"), (mu.folder / "match-logs").exists()), (True, True, False))),
+                (".fl", lambda: click("switch-log")), (".fl2", lambda: None), (".fl3", lambda: None), (".fl4", lambda: want("and off", mu.info["log"], False)),
                 (".u", lambda: click("musicMine")), (".u2", lambda: None), ("everywhere", lambda: want("my player everywhere", (line("menu", "source"), line("loss", "source"), line("goal-home", "source"), mu.info["undo"]), (("player",), ("player",), ("list",), True))),
                 (".v", lambda: click("musicUndo")), (".v2", lambda: None), (".w", lambda: want("undo", (line("menu", "source"), mu.info["undo"]), (("game",), False))), (".w0", lambda: None),
                 (".x", lambda: want("saved", saved(), {"organ": {"source": "silent"}, "stoppage": {"source": "player", "go_on": True, "volume": .25}, "win": {"source": "song", "path": file, "start": 65.0}, "goal-home": {"source": "list", "path": folder, "shuffle": True, "share": .5, "fade_in": 1.0, "fade_out": 3.0}})),
