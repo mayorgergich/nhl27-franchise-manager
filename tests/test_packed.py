@@ -1,8 +1,11 @@
-"""The reader for packed games (packed.py) on a small made-up packed game. Needs no game. python3 packed_test.py"""
-import os, struct, sys, tempfile
+"""The reader for packed games (packed.py) on a small made-up packed game. Needs no game. python3 tests/test_packed.py"""
+import os, struct, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nhl27core", "gamefiles"))
 import packed
-from compression import zstd
+try:
+    from compression import zstd
+except ImportError:                         # Python before 3.14
+    raise unittest.SkipTest("needs Python 3.14")
 
 P, failed = packed.PIECE, 0
 
@@ -44,23 +47,28 @@ def error(step):
     return None
 
 
-with tempfile.TemporaryDirectory() as d:
-    at = lambda *n: os.path.join(d, *n)
-    files = {"Data/layout.toc": b"table" * 9, "Data/Ps5/a/cas_01.cas": bytes(range(256)) * 3000, "Patch/noise": os.urandom(P + 77), "empty": b""}
-    pack(d, files)
-    os.makedirs(at("Patch")); open(at("Patch", "own"), "wb").write(b"on the disk")
-    for name, data in files.items():
-        with packed.open_file(at(*name.split("/"))) as f:
-            ok(f.read() == data and packed.is_file(at(*name.split("/"))) and packed.stamp(at(*name.split("/")))[0] == len(data), f"{name}: {len(data)} bytes")
-    with packed.open_file(at("Data", "Ps5", "a", "cas_01.cas")) as f:
-        big = files["Data/Ps5/a/cas_01.cas"]
-        ok(all((f.seek(p), f.read(n))[1] == big[p:p + n] for p, n in ((0, 8), (P - 3, 9), (P, P), (2 * P - 1, 2), (len(big) - 5, 99), (len(big), 5))), "parts of a file, also over the end of a piece")
-    ok(packed.open_file(at("Patch", "own")).read() == b"on the disk", "a file that is not packed")
-    open(at("Patch", "noise"), "wb").write(b"newer")
-    ok(packed.open_file(at("Patch", "noise")).read() == b"newer", "a file on the disk wins")
-    ok(error(lambda: packed.open_file(at("Data", "nothing"))) == "FileNotFoundError" and not packed.is_file(at("Data", "nothing")), "a file that is nowhere")
-    os.truncate(at("ampr_zstd-000.pak"), 70); ok(error(lambda: packed.open_file(at("Data", "layout.toc")).read()) is not None, "a pak with its end missing")
-    os.remove(at("ampr_zstd-000.pak")); ok(error(lambda: packed.open_file(at("Data", "layout.toc")).read()) is not None, "a pak that is missing")
-    open(at("ampr_zstd.index"), "wb").write(b"no index" * 50); ok(not packed.is_file(at("Data", "layout.toc")), "a damaged index")
-print(failed, "failed")
-sys.exit(failed > 0)
+class PackedTests(unittest.TestCase):
+    def test_reader(self):
+        with tempfile.TemporaryDirectory() as d:
+            at = lambda *n: os.path.join(d, *n)
+            files = {"Data/layout.toc": b"table" * 9, "Data/Ps5/a/cas_01.cas": bytes(range(256)) * 3000, "Patch/noise": os.urandom(P + 77), "empty": b""}
+            pack(d, files)
+            os.makedirs(at("Patch")); open(at("Patch", "own"), "wb").write(b"on the disk")
+            for name, data in files.items():
+                with packed.open_file(at(*name.split("/"))) as f:
+                    ok(f.read() == data and packed.is_file(at(*name.split("/"))) and packed.stamp(at(*name.split("/")))[0] == len(data), f"{name}: {len(data)} bytes")
+            with packed.open_file(at("Data", "Ps5", "a", "cas_01.cas")) as f:
+                big = files["Data/Ps5/a/cas_01.cas"]
+                ok(all((f.seek(p), f.read(n))[1] == big[p:p + n] for p, n in ((0, 8), (P - 3, 9), (P, P), (2 * P - 1, 2), (len(big) - 5, 99), (len(big), 5))), "parts of a file, also over the end of a piece")
+            ok(packed.open_file(at("Patch", "own")).read() == b"on the disk", "a file that is not packed")
+            open(at("Patch", "noise"), "wb").write(b"newer")
+            ok(packed.open_file(at("Patch", "noise")).read() == b"newer", "a file on the disk wins")
+            ok(error(lambda: packed.open_file(at("Data", "nothing"))) == "FileNotFoundError" and not packed.is_file(at("Data", "nothing")), "a file that is nowhere")
+            os.truncate(at("ampr_zstd-000.pak"), 70); ok(error(lambda: packed.open_file(at("Data", "layout.toc")).read()) is not None, "a pak with its end missing")
+            os.remove(at("ampr_zstd-000.pak")); ok(error(lambda: packed.open_file(at("Data", "layout.toc")).read()) is not None, "a pak that is missing")
+            open(at("ampr_zstd.index"), "wb").write(b"no index" * 50); ok(not packed.is_file(at("Data", "layout.toc")), "a damaged index")
+        self.assertEqual(failed, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
