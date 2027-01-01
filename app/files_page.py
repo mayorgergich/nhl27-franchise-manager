@@ -4,6 +4,7 @@ The game is only read (nhl27core.gamefiles.browse). One thread does all the read
 into the "NHL 27 Manager" folder of the player's documents. Registered in QML as `Files`, the open table as `Files.table`."""
 from __future__ import annotations
 
+import importlib.util
 import queue
 import re
 import shutil
@@ -35,7 +36,10 @@ def filename(name: str) -> str:
 
 def convert(data: bytes, source: Path, target: Path) -> None:
     """Through FFmpeg, from a file (some formats can't be read from a pipe). `target` appears only when it is whole."""
-    tool = shutil.which("ffmpeg")
+    spec = importlib.util.spec_from_file_location("files_ffmpeg", Path(__file__).resolve().parents[1] / "music" / "ffmpeg.py")
+    ffmpeg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ffmpeg)
+    tool = ffmpeg.there() and shutil.which("ffmpeg")         # Windows: also beside the program and right after MUSIC installed it
     if not tool:
         raise GameFilesError("FFmpeg is missing: MUSIC can install it")
     source.write_bytes(data)

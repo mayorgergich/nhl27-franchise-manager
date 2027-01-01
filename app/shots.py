@@ -628,7 +628,7 @@ class ShotRunner(QObject):
         from pathlib import Path
         from PySide6.QtCore import QPoint, Qt
         from PySide6.QtTest import QTest
-        from nhl27core import emulator, rosters as RS
+        from nhl27core import emulator, faceoff as FO, rosters as RS
         from nhl27core.gamefiles import gamefolder as GF, pictures as P
         from nhl27core.gamefiles.archive import GameFiles, decompress, zstd
         emulator.find_emulators = lambda *a: []              # the owner may be playing: nothing of that game is touched here
@@ -689,9 +689,9 @@ class ShotRunner(QObject):
             (".hk", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), ("heads-card", lambda: want("Esc closes it, the card shows him", (h.info["pid"], w.property("page"), rm.card["face"][:14]), (-1, "rplayers", "image://heads/"))),
             (".hl", lambda: nav("rsave")), ("heads-pending", lambda: want("one change: the picture", [c["text"] for c in rm.changes], ["PICTURE"])),
             (".hm", lambda: rm.save()), *idle, (".hm2", lambda: None), *idle,
-            ("heads-saved", lambda: want("in the roster and in the game", (rm.info["msgOk"], written(), h.info["inGame"], sb.root() == sb.folder(), len(faces(sb.root())), len(set(faces(sb.root()))), faces(sb.root())[0] != faces(own)[0]),
+            ("heads-saved", lambda: want("in the roster and in the game", (rm.info["msgOk"], written(), h.info["inGame"], sb.root() == (own if FO.WINDOWS else sb.folder()), len(faces(sb.folder())), len(set(faces(sb.folder()))), faces(sb.folder())[0] != faces(own)[0]),
                                          (True, (keep["n"], 1), True, True, 3, 1, True))),
-            (".hn", lambda: sb.new()), *idle, (".hn1", lambda: sb.use()), *idle, (".hn2", lambda: want("with a scorebug beside it", (len(GF.state(sb.folder())["pictures"]) > 1, h.info["inGame"], faces(sb.root())[0] != faces(own)[0]), (True, True, True))),
+            (".hn", lambda: sb.new()), *idle, (".hn1", lambda: sb.use()), *idle, (".hn2", lambda: want("with a scorebug beside it", (len(GF.state(sb.folder())["pictures"]) > 1, h.info["inGame"], faces(sb.folder())[0] != faces(own)[0]), (True, True, True))),
             (".ho", lambda: sb.pick("")), (".ho2", lambda: sb.use()), *idle, (".ho3", lambda: want("the scorebug goes, the headshot stays", (GF.state(sb.folder())["pictures"], sb.info["inUse"]), ([f"common/playerportraits/p{keep['n']}"], True))),
             (".hp", lambda: (nav("rplayers"), rm.selectName(who))), (".hp2", lambda: click("cardPicture")), ("heads-again", lambda: want("still there to change", (h.info["own"], place()), (True, keep["place"]))),
             (".hq", lambda: click("headRemove")), (".hq2", lambda: want("taken off again", edits().get("LcvS"), 0)),

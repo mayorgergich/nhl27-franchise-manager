@@ -102,5 +102,24 @@ class RealGame(unittest.TestCase):
         self.assertTrue(all(len(r) == len(heads) for r in rows))
 
 
+class FFmpegTests(unittest.TestCase):
+    def test_beside_the_program_on_windows(self):
+        """FILES finds an ffmpeg.exe beside the program without MUSIC having been opened first."""
+        import tempfile
+        from app import files_page as F
+        real, seen = F.importlib.util.module_from_spec, []
+
+        def module(spec):
+            m = real(spec)
+            run = spec.loader.exec_module
+            spec.loader.exec_module = lambda x: (run(x), setattr(x, "there", lambda: seen.append(1) or True))
+            return m
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(F.importlib.util, "module_from_spec", module), \
+                mock.patch.object(F.shutil, "which", lambda n: "/nowhere/" + n):
+            with self.assertRaises(FileNotFoundError):       # it went on to start that FFmpeg
+                F.convert(b"x", Path(d) / "a", Path(d) / "b.wav")
+        self.assertEqual(seen, [1])
+
+
 if __name__ == "__main__":
     unittest.main()
