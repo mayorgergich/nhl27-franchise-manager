@@ -2357,11 +2357,17 @@ class ShotRunner(QObject):
         QTimer.singleShot(self.delay, self.step)
 
     def _songs_due(self) -> bool:
-        """The music walk looks at a folder it has just chosen: its songs are counted by now, or ten looks were not enough."""
-        if self.i >= len(self.steps) or self.steps[self.i][0] != "line-folder" or self.music._lines.get("goal-home", {}).get("own_songs"):
+        """The music walk looks at a folder it has just chosen, or at the settings file after UNDO: its songs are counted and the file is written by
+        now, or ten looks were not enough."""
+        name = self.steps[self.i][0] if self.i < len(self.steps) else ""
+        if name == "line-folder":
+            due = not self.music._lines.get("goal-home", {}).get("own_songs")
+        elif name == ".x":
+            due = '"menu"' in (self.music.folder / "config.json").read_text(encoding="utf-8")
+        else:
             return False
-        self._looks = getattr(self, "_looks", 0) + 1
-        return self._looks <= 10
+        self._looks = {name: getattr(self, "_looks", {}).get(name, 0) + 1}
+        return due and self._looks[name] <= 10
 
     def step(self):
         if self.b._busy or self.b._get_loading()["on"] or self.b._picker.get("state") == "loading" or self.beapro._busy or \

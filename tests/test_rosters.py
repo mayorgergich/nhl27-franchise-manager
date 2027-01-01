@@ -121,6 +121,30 @@ def slot(folder: Path, name: str, dec: bytes, title="Custom Roster") -> Path:
     return folder / name
 
 
+def fresh_game_data(cls):
+    """Modules keep the game data they were loaded with. What other tests have loaded is put aside for this class and comes back
+    afterwards; what this file itself has imported, and all that those modules use, stays."""
+    ours = {n: m for n, m in sys.modules.items() if n.split(".")[0] in ("nhl27core", "app") and not hasattr(m, "__path__")}
+    stay, new = set(), {m.__name__ for m in (C, emulator, places, store, tdb, build, GR)}
+    while new:
+        stay |= new
+        used = [x for n in new for x in list(vars(ours[n]).values())]
+        new = {getattr(x, "__name__" if isinstance(x, type(sys)) else "__module__", None) for x in used} & set(ours) - stay
+    aside = set(ours) - stay
+
+    def put(there):
+        for n in [n for n in sys.modules if n in aside]:
+            del sys.modules[n]
+        for n in aside:
+            package, _, name = n.rpartition(".")
+            vars(sys.modules[package]).pop(name, None)
+            if there:
+                sys.modules[n] = ours[n]
+                setattr(sys.modules[package], name, ours[n])
+    put(False)
+    cls.addClassCleanup(put, True)
+
+
 class Rosters(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -143,6 +167,7 @@ class Rosters(unittest.TestCase):
         p = mock.patch.dict(os.environ, {"NHL27FM_GAMEDATA": str(cls.game)})
         p.start()
         cls.addClassCleanup(p.stop)
+        fresh_game_data(cls)
         global RS, RM
         from nhl27core import rostermoves as RM, rosters as RS
         cls.db = made_up_roster()
