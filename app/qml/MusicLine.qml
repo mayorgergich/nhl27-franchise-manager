@@ -12,7 +12,7 @@ Item {
     readonly property var v: Music.lines[key] || ({})
     readonly property bool sel: Music.selected === key
     readonly property string kind: v.shows || "game"
-    readonly property var hints: ({ "stoppage": "Between whistles, while the puck is not in play", "intermission": "Many intermissions use the songs of Whistles", "team-intro": "Until the puck is dropped",
+    readonly property var hints: ({ "stoppage": "Between whistles, while the puck is not in play", "intermission": "Many intermissions use the songs of Whistles", "team-intro": "From the opening tune until the puck is dropped", "broadcast": "TV music. The opening tune has the song of Team intro, unless this line is set",
                                     "goal-home": "Right after the horn, when the home team scores", "goal-away": "When the visitors score", "goal-horn": "When the home team scores",
                                     "my-goal": "Be a Pro: when your own player scores, in every arena" })
     objectName: "music-" + key
