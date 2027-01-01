@@ -270,11 +270,12 @@ Linux. Both put the app next to its own copy of Python and Qt; their licences ar
 ## Thanks
 
 - **SonkuModz**, the creator of [HMS (HockeyModdingSuite)](https://github.com/SonkuModz/HockeyModdingSuite), for the
-  puck values in the two included presets, and for showing that the gameplay of NHL 27 can be tuned.
+  puck values in the two included presets, for showing that the gameplay of NHL 27 can be tuned, and for the groups of
+  about 2,200 settings on the Tuning page.
 
 ## Licence
 
-The app is under the MIT licence (`LICENSE`). These parts keep their own licences:, and for the groups of about 2,200 settings on the Tuning page.
+The app is under the MIT licence (`LICENSE`). These parts keep their own licences:
 
 - Fonts: Archivo (five fixed widths made from the variable font), Barlow Condensed, Noto Sans and one symbol of Noto Sans Symbols, under
   the SIL Open Font License; 17 symbols of DejaVu Sans under its own licence. The texts are in `app/fonts`.
