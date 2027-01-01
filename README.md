@@ -112,7 +112,7 @@ Start from the default roster of your own copy of the game or from a custom rost
 | | |
 |---|---|
 | ![Organisation: a club, its farm team and the players it holds the rights to](docs/roster-organisation.jpg) | ![Save: the list of edits, the name of the new roster and the spreadsheet buttons](docs/roster-save.jpg) |
-| ![Headshot: a photo with its background cut out, placed on a player](docs/roster-headshot.jpg) | |
+| ![Headshot: a photo with its background cut out, placed on a player](docs/roster-headshot.jpg) | ![Rosters: your rosters, the one the game uses and the players of every league](docs/roster-library.jpg) |
 
 <!-- /pictures -->
 
