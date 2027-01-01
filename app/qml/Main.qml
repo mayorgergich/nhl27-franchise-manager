@@ -11,14 +11,15 @@ Window {
     id: win
     width: 1920; height: 1080; minimumWidth: 1280; minimumHeight: 720; visible: true
     color: "#090B10"
-    title: win.mode === "rosters" ? "NHL 27 Roster Manager" + (Rosters.info.title ? "  ·  " + Rosters.info.title : "")
+    title: win.mode === "mods" ? "NHL 27 Presets" : win.mode === "rosters" ? "NHL 27 Roster Manager" + (Rosters.info.title ? "  ·  " + Rosters.info.title : "")
          : win.mode === "beapro" ? "NHL 27 Be a Pro" + (BeAPro.info.ready ? "  ·  " + BeAPro.info.name + " (" + BeAPro.info.slot + ")" : "")
                                   : "NHL 27 Franchise Manager" + (App.header.ready ? "  ·  " + App.header.title + " (" + App.header.slot + ")" : "")
 
     property string page: "dashboard"
-    property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves, read only)
+    property string mode: "franchise"    // franchise (BeAGM saves) | rosters (custom rosters) | beapro (BeAPro saves) | mods (gameplay presets)
     readonly property var rosterPages: ["rlibrary", "rplayers", "rsave"]
     readonly property var bapPages: ["bhome", "bpro", "bedit", "bskill", "bconvo", "bline", "benergy", "bsim", "bcareer"]
+    readonly property var modPages: ["presets", "tuning"]
     property var history: []
     property string dashMode: "proj"     // Trends page's projections panel: proj = the game's projections, watch = season end
     readonly property real stageH: Math.round(Math.max(1080, Math.min(1440, 1920 * height / Math.max(1, width))))
@@ -29,7 +30,7 @@ Window {
     property int identityRec: -1               // the player whose identity editor is open
     readonly property var pageNames: ({ trends: "TRENDS", players: "PLAYERS", team: "TEAM", history: "HISTORY", teams: "TEAMS", draft: "DRAFT", contracts: "CONTRACTS", trades: "TRADES", freeagents: "FREE AGENTS", roster: "MOVES", morale: "MORALE", lines: "LINES", staff: "STAFF", owner: "OWNER", awards: "AWARDS", league: "LEAGUE", expansion: "EXPANSION", rules: "RULES", calendar: "CALENDAR", talks: "TALKS",
                                         review: "REVIEW CHANGES", saves: "SAVES & BACKUPS", picker: "CHOOSE YOUR FRANCHISE",
-                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE",
+                                        rlibrary: "ROSTERS", rplayers: "PLAYERS", rsave: "SAVE", presets: "PRESETS", tuning: "TUNING",
                                         bhome: "HOME", bpro: "RATINGS", bedit: "EDIT PRO", bskill: "SKILL POINTS", bconvo: "CONVERSATIONS", bline: "LINE & GRADES", benergy: "ENERGY & HEALTH",
                                         bsim: "SIM CHECK", bcareer: "CAREER" })
     // The top menu, per mode. A menu's `tabs` are its pages (the drop-down, and the tab row under the bar); `tab` opens
@@ -59,7 +60,7 @@ Window {
           tabs: [{ page: "review", label: "REVIEW CHANGES", hint: "CTRL+4" }, { page: "rules", label: "LEAGUE RULES", hint: "CTRL+U" },
                  { page: "saves", label: "SAVES & BACKUPS", hint: "CTRL+5" }] }]
     function single(pages) { return pages.map(p => ({ key: p, label: ({ benergy: "ENERGY", bedit: "EDIT", bconvo: "TALKS" })[p] || pageNames[p], tabs: [{ page: p, label: pageNames[p] }] })) }
-    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : rosterPages)
+    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : mode === "mods" ? modPages : rosterPages)
     property var groupLast: ({})             // menu key -> the tab index last open in it
     function tabShown(t) { return t.show !== "owner" || !!(Owner.info && Owner.info.ownerOn) || win.page === "owner" }
     function tabOn(t) { return t.page === win.page && (!t.tab || (Talks.info && Talks.info.tab === t.tab)) && (!t.lt || (League.info && League.info.tab === t.lt)) && (!t.ht || (Seasons.info && (Seasons.info.tab === t.ht || t.ht === "book" && Seasons.info.tab === "standings"))) }
@@ -94,12 +95,13 @@ Window {
         mode = m
         history = []
         if (m === "rosters") { Rosters.refresh(); page = "rlibrary" }
+        else if (m === "mods") { Presets.refresh(); page = "presets" }
         else if (m === "beapro") { if (!BeAPro.info.ready) BeAPro.refresh(); page = "bhome" }
         else page = App.header.ready ? "dashboard" : "picker"
     }
     function go(p) {
         if (p === page) return
-        if (!App.header.ready && p !== "picker" && p !== "saves" && rosterPages.indexOf(p) < 0 && bapPages.indexOf(p) < 0) return     // nothing open yet: pick a franchise first
+        if (!App.header.ready && p !== "picker" && p !== "saves" && rosterPages.indexOf(p) < 0 && bapPages.indexOf(p) < 0 && modPages.indexOf(p) < 0) return     // nothing open yet: pick a franchise first
         if (page !== "picker") history.push(page)                            // the picker is never a step back
         if (history.length > 20) history.shift()
         page = p
@@ -117,14 +119,15 @@ Window {
 
     Connections {
         target: App
-        function onNavigate(p) { if (!win.bp || win.bapPages.indexOf(p) >= 0) win.go(p) }    // Be a Pro keeps its page
+        function onNavigate(p) { if (win.mods) return; if (!win.bp || win.bapPages.indexOf(p) >= 0) win.go(p) }    // Be a Pro keeps its page
         function onToast(text, kind) { toasts.add(text, kind) }
     }
 
     readonly property bool fr: mode === "franchise"
     readonly property bool bp: mode === "beapro"
-    Shortcut { sequence: "Ctrl+1"; onActivated: win.go(win.fr ? "dashboard" : win.bp ? "bhome" : "rlibrary") }
-    Shortcut { sequence: "Ctrl+2"; onActivated: win.go(win.fr ? "players" : win.bp ? "bpro" : "rplayers") }
+    readonly property bool mods: mode === "mods"
+    Shortcut { sequence: "Ctrl+1"; enabled: !win.mods; onActivated: win.go(win.fr ? "dashboard" : win.bp ? "bhome" : "rlibrary") }
+    Shortcut { sequence: "Ctrl+2"; enabled: !win.mods; onActivated: win.go(win.fr ? "players" : win.bp ? "bpro" : "rplayers") }
     Shortcut { sequence: "Ctrl+3"; enabled: win.bp; onActivated: win.go("bskill") }
     Shortcut { sequence: "Ctrl+4"; enabled: win.bp; onActivated: win.go("bconvo") }
     Shortcut { sequence: "Ctrl+5"; enabled: win.bp; onActivated: win.go("bline") }
@@ -156,13 +159,13 @@ Window {
     Shortcut { sequence: "Ctrl+Y"; enabled: win.fr; onActivated: win.go("league") }
     Shortcut { sequence: "Ctrl+E"; enabled: win.fr; onActivated: win.go("expansion") }
     Shortcut { sequence: "Ctrl+U"; enabled: win.fr; onActivated: win.go("rules") }
-    Shortcut { sequence: "Ctrl+R"; onActivated: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : Rosters.refresh() }
+    Shortcut { sequence: "Ctrl+R"; onActivated: win.fr ? win.refreshSaves() : win.bp ? BeAPro.refresh() : win.mods ? Presets.refresh() : Rosters.refresh() }
     function refreshSaves() { if (win.page === "picker") App.refreshPicker(); else App.refresh() }   // REFRESH: the save folder again
     Shortcut { sequence: "Ctrl+G"; enabled: win.fr; onActivated: View.toggle() }       // GAME VIEW <-> TRUE VALUES
-    Shortcut { sequence: "Ctrl+S"; enabled: !win.bp; onActivated: { if (!win.fr) win.go("rsave"); else if (win.page !== "review") win.go("review"); else if (App.header.canApply) App.prepareApply() } }
+    Shortcut { sequence: "Ctrl+S"; enabled: !win.bp && !win.mods; onActivated: { if (!win.fr) win.go("rsave"); else if (win.page !== "review") win.go("review"); else if (App.header.canApply) App.prepareApply() } }
     Shortcut { sequence: "Ctrl+Shift+R"; onActivated: win.setMode(win.fr ? "rosters" : "franchise") }
     Shortcut { sequence: "Esc"; onActivated: if (topBar.open !== "") topBar.close(); else win.back() }
-    Shortcut { sequence: "/"; enabled: !win.bp; onActivated: win.openSearch() }
+    Shortcut { sequence: "/"; enabled: !win.bp && !win.mods; onActivated: win.openSearch() }
     function openSearch() { win.go(win.fr ? "players" : "rplayers"); Qt.callLater(function() { if (pages.item && pages.item.focusSearch) pages.item.focusSearch() }) }
 
     // ------------------------------------------------------------ backdrop (generated per team, fills the window; the
@@ -179,7 +182,7 @@ Window {
 
         // -------------------------------------------------------- the menu's pages (Ctrl+PgUp / Ctrl+PgDn)
         Rectangle {
-            visible: (!win.full || win.page === "history") && win.page !== "picker"; y: 64; width: 1920; height: 44; color: "#0C0E13"
+            visible: (!win.full || win.page === "history") && win.page !== "picker" && !win.mods; y: 64; width: 1920; height: 44; color: "#0C0E13"
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: "#232936" }
             Row {
                 x: 48; height: 43; visible: win.fr && win.curTabs.length > 1
@@ -227,10 +230,10 @@ Window {
             id: pages
             x: win.full ? 0 : -31; y: 0; width: 1920; height: win.stageH      // pages of the rail days start at x 96: centred
             focus: true
-            source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", history: "HistoryPage.qml", trends: "DashboardPage.qml",
+            source: App.header.ready || win.page === "saves" || win.page === "picker" || win.rosterPages.indexOf(win.page) >= 0 || win.bapPages.indexOf(win.page) >= 0 || win.modPages.indexOf(win.page) >= 0 ? ({ dashboard: "HomePage.qml", player: "PlayerPage.qml", team: "TeamPage.qml", history: "HistoryPage.qml", trends: "DashboardPage.qml",
                        bhome: "beapro/BapHomePage.qml", bpro: "beapro/BapProPage.qml", bedit: "beapro/BapEditPage.qml", bskill: "beapro/BapSkillPage.qml", bconvo: "beapro/BapConvoPage.qml",
                        bline: "beapro/BapLinePage.qml", benergy: "beapro/BapEnergyPage.qml", bsim: "beapro/BapSimPage.qml", bcareer: "beapro/BapCareerPage.qml",
-                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml",
+                       rlibrary: "RosterLibraryPage.qml", rplayers: "RosterPlayersPage.qml", rsave: "RosterSavePage.qml", presets: "PresetsPage.qml", tuning: "TuningPage.qml",
                        players: "PlayersPage.qml", teams: "TeamsPage.qml", draft: "DraftPage.qml", contracts: "ContractsPage.qml", trades: "TradesPage.qml", freeagents: "FreeAgentsPage.qml", roster: "RosterPage.qml", morale: "MoralePage.qml", lines: "LinesPage.qml", staff: "StaffPage.qml", owner: "OwnerPage.qml", awards: "AwardsPage.qml", league: "LeaguePage.qml", expansion: "ExpansionPage.qml", rules: "RulesPage.qml", calendar: "CalendarPage.qml", talks: "TalksPage.qml", review: "ReviewPage.qml",
                        saves: "SavesPage.qml", picker: "PickerPage.qml" })[win.page] : ""
         }
@@ -241,6 +244,8 @@ Window {
             Repeater {
                 model: win.page === "players" ? [["ENTER", "Edit"], ["↑ ↓", "Change rating"], ["ESC", "Back"], ["CTRL+S", "Apply"], ["/", "Search"], ["TAB", "Next field"]]
                      : win.page === "picker" ? [["ENTER", "Open"], ["↑ ↓", "Choose"]].concat(App.header.ready ? [["ESC", "Stay on " + App.header.slot]] : [])
+                     : win.page === "tuning" ? [["TAB", "Next"], ["CTRL+S", "Save preset"], ["/", "Search"]]
+                     : win.mods ? [["TAB", "Next"], ["ENTER", "Switch"], ["CTRL+R", "Refresh"]]
                      : win.bp ? [["ESC", "Back"], ["CTRL+1…8", "Screens"], ["CTRL+R", "Refresh"], ["CTRL+SHIFT+B", "Franchise"]]
                      : !win.fr ? [["ESC", "Back"], ["CTRL+S", "Save roster"], ["/", "Search"], ["CTRL+1…2", "Screens"], ["CTRL+SHIFT+R", "Franchise"]]
                      : [["ESC", "Back"], ["CTRL+S", "Apply"], ["/", "Search"], ["CTRL+0…9", "Screens"], ["TAB", "Next field"]]

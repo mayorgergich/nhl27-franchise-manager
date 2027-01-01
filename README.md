@@ -1,12 +1,13 @@
 # NHL 27 Franchise Manager
 
 A desktop app for your NHL 27 saves, for people who play the PS5 version on PC with
-[Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator. It has three modes; click the
+[Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same emulator. It has four modes; click the
 name next to NHL27 at the top left to switch:
 
 - [**Franchise**](#franchise-mode): see what the game keeps from you, and change your franchise.
 - [**Be a Pro**](#be-a-pro): see where your career stands, and edit your pro.
 - [**Rosters**](#roster-editor): edit rosters for the game and for new franchises.
+- [**Mods**](#mods): change how the game plays, and share it as a small file.
 
 **Status: test version.** Linux works. The Windows zip works under Wine and has not been tried on a Windows PC yet.
 
@@ -104,6 +105,44 @@ Start from the default roster of your own copy of the game or from a custom rost
   used to start a new franchise.
 - Rosters the game downloads are encrypted and can't be opened, and free agents can't be signed to a club.
 
+## Mods
+
+Change how the game plays: the bounce of the puck, how players tire, what goalies do and much more. Changes are kept in
+**presets** that you switch on and off. Your game files are never changed.
+
+<!-- pictures -->
+| | |
+|---|---|
+| ![Presets: two gameplay presets with their switches, and the start of the game](docs/mods-presets.jpg) | ![Tuning: the puck settings of BASICS with a tip, the normal values and the allowed ranges](docs/mods-tuning.jpg) |
+
+<!-- /pictures -->
+
+- **Presets:** two are included, **Bounce only** and **Bouncy puck**. Their values come from SonkuModz, the creator of
+  [HMS (HockeyModdingSuite)](https://github.com/SonkuModz/HockeyModdingSuite), and are included with permission. When two
+  presets set the same value differently, the page says so.
+- **Tuning:** make your own. **BASICS** has about 250 settings with clear names, from puck bounce to line changes; hover over one to see
+  what it changes. **ALL SETTINGS** lists about 15,000 from your copy of the game, by area, with a search and favourites; a button adds
+  about 4,000 that have nothing to do with match play. You see the normal value and the allowed range, and values outside it can't be saved.
+- **Share:** **EXPORT** saves a preset as one small `.nhl27preset` file with names and numbers, nothing of the game. **IMPORT PRESET**
+  shows what a file changes before you add it, and adds it switched off.
+- **Import tuned game:** if you tuned a copy of the game with another tool, the app compares its `eboot.bin` with yours and makes a
+  preset of the differences.
+- **Start:** on Windows **START NHL 27** opens Faceoff; press **PLAY** there and keep this app open until the game runs. On Linux the game starts
+  at once. The page then shows what Faceoff says it loaded.
+
+Good to know:
+
+- For offline play only. For online play start the game in Faceoff, without this page.
+- Most names and tips go by what the game calls a setting, so the effect can differ. Try a preset before you share it, then tick
+  **TESTED IN THE GAME**. The game's own name is always in the tip.
+- A preset belongs to one version of the game. After a game update open it with **EDIT**, check it and save it again.
+- Settings that are 0 or off in the normal game can't be changed yet.
+- With the [NHL 27 Music Manager](https://github.com/mayorgergich/nhl27-music-manager) open, its music is loaded together with the presets.
+- On Windows the app adds one option to Faceoff's settings for NHL 27 while it waits for **PLAY**, and takes it out again when the game runs.
+- Played with so far, on Linux: both included presets and decimals made on the Tuning page. They were started in another way than with
+  the button here: **START NHL 27** has not been tried with a real Faceoff yet, on Windows or Linux. Whole numbers and on/off settings have not been
+  played with either.
+
 <!-- pictures -->
 In all pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
 <!-- /pictures -->
@@ -159,10 +198,15 @@ It is a fan project, not connected to EA SPORTS, the NHL or the NHLPA.
 ## Tests
 
 `python -m unittest` runs without a game or a save. With `NHL27FM_TEST_GAME` set to the game folder it also reads the
-game's tables.
+game's tables and checks the presets on the real program.
 
 `python tools/build_windows.py` builds the Windows zip on any system with LLVM, `python tools/build_linux.py` the AppImage on
 Linux. Both put the app next to its own copy of Python and Qt; their licences are in the `licenses` folder.
+
+## Thanks
+
+- **SonkuModz**, the creator of [HMS (HockeyModdingSuite)](https://github.com/SonkuModz/HockeyModdingSuite), for the
+  puck values in the two included presets, and for showing that the gameplay of NHL 27 can be tuned.
 
 ## Licence
 

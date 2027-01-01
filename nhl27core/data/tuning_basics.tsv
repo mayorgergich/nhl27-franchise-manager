@@ -1,0 +1,275 @@
+# The BASICS list of the TUNING page: the settings people look for, with our own names and tips.
+# One setting per line: the game's name <TAB> name on the page <TAB> tip. A line that starts with "=" opens a group.
+= Puck
+gPuckCoefRest	Puck bounce	How strongly the puck rebounds. Higher = livelier puck.
+gPuckAngularDampingIce	Puck spin loss on the ice	How fast the puck stops spinning while it is on the ice. Lower = it keeps spinning longer.
+gPuckAngularDamping	Puck spin loss in the air	How fast the puck stops spinning off the ice. Lower = it keeps spinning longer.
+gIceCoefRest	Ice bounce	How strongly the puck bounces up off the ice. Higher = more hopping.
+gIceCoefFric	Ice friction: sliding puck	How much the ice slows a flat, sliding puck. Lower = the puck glides farther.
+gIceCoefFricPuckRolling	Ice friction: rolling puck	How much the ice slows a puck that rolls on its edge. Lower = it rolls farther.
+gIceCoefFricPuckUnstable	Ice friction: wobbling puck	How much the ice slows a puck that wobbles. Lower = it travels farther.
+gBoardsTangFric	Boards friction	How much speed the puck loses when it rubs along the boards. Lower = faster rims.
+gBoardsKickplateTangFric	Kickplate friction	The same for the yellow kickplate at the bottom of the boards. Lower = faster rims along the ice.
+gStickCoefRest	Stick bounce	How strongly the puck rebounds off a stick. Higher = it jumps off the blade more.
+gBoardHitHopMaxHeightFeet	Hop off the boards: height	How high the puck can hop after it hits the boards, in feet.
+gRollChance	Chance the puck rolls	How often a hopping puck ends up rolling on its edge. 0 = never, 1 = always.
+gMPHForMinHop	Hops start at this speed	Puck speed in mph where hops begin. Lower = slower pucks hop too.
+gMPHForMaxHop	Hops are biggest at this speed	Puck speed in mph where hops reach full size. Lower = bigger hops sooner.
+gPreventPuckHopsOnOffensiveZoneBackPasses	No hops on passes back to the point	ON = the puck does not hop on back passes in the offensive zone. OFF = it can.
+gGlassBreakPuckProbability	Chance a puck breaks the glass	How often a hard shot shatters the glass. 0 = never, 1 = always.
+gGlassBreakPuckMinSpeed	Puck speed needed to break the glass	How fast the puck must be to break the glass. Lower = it breaks more easily.
+kMaxFramesNoPossessionBeforeWhistle	Time before a stuck puck is whistled	How long a stuck puck stays in play, in game ticks. Higher = a later whistle.
+= Net and posts
+gPostCoefRest	Post bounce	How hard the puck comes back off the goal posts. Higher = livelier.
+gCrossbarCoefRest	Crossbar bounce	How hard the puck comes back off the crossbar. Higher = livelier.
+gNetMeshCoefRest	Net mesh bounce	How hard the puck comes back off the netting. Higher = it springs back out more.
+gInnerNetTangFric	Net mesh friction	How much the inside of the net grabs the puck. Higher = it drops and stays in.
+gMaxStressMagnitudeToDetachNet	Force that knocks the net off	How hard the net must be hit before it comes off. Higher = the net stays on longer.
+gMinSpeedToDetachNet	Player speed that knocks the net off	How fast a player must run into the net to move it off. Higher = the net stays on longer.
+gNetOffInchesForWhistle	Net moved: inches before the whistle	How far the net may move before play stops. Higher = play goes on longer.
+gDoNotDetachNetFromBehindOrSide	Net stays on when hit from behind or the side	ON = only contact from the front can knock it off. OFF = any side can.
+= Skating
+gSkateModelMaxSpeed	Top speed	The top skating speed everyone is measured against. Higher = a faster game. Change it in small steps.
+gSkateModelForwardAcc	Acceleration forwards	How quickly skaters get up to speed. Higher = quicker starts.
+gSkateModelBackwardAcc	Acceleration backwards	How quickly skaters get going backwards. Higher = quicker.
+gSkateModelLateralAcc	Turning power	How hard skaters can push sideways. Higher = tighter, quicker turns.
+gSkateModelWorstMaxSpeedMult	Top speed of the slowest skaters	Share of top speed a skater with the worst rating gets. Closer to 1 = a smaller gap between slow and fast.
+gSkateModelWorstForwardAccMult	Acceleration of the weakest skaters	Share of the acceleration a skater with the worst rating gets. Closer to 1 = a smaller gap.
+gSkateModelWorstLateralAccMult	Turning of the weakest skaters	Share of the turning power a skater with the worst rating gets. Closer to 1 = a smaller gap.
+gCarrierMaxSpeedMultiplierBackSkate	Backwards speed with the puck	Share of top speed the puck carrier keeps when skating backwards. 1 = no loss.
+gBackskatingRatingModifierDefense	Backwards skating: defensemen	How much of their skating ratings defensemen keep backwards. 1 = all of it.
+gBackskatingRatingModifierForward	Backwards skating: forwards	How much of their skating ratings forwards keep backwards. 1 = all of it.
+gStoppingBaseAccelerationMultiplier	Stopping power	How hard skaters brake. Higher = shorter stops.
+gLateralFriction	Edge grip	How well skates hold sideways. Higher = less sliding.
+gHardCodedFriction	Glide loss	How much speed a gliding skater loses. Lower = longer glides.
+gSkateModelMaxFatigueEffectForwardAccel	Tired players: lost acceleration	The most acceleration a tired skater loses. 0 = none, higher = tiredness hurts more.
+gSkateModelMaxFatigueEffectLateralAccel	Tired players: lost turning	The most turning power a tired skater loses. 0 = none, higher = tiredness hurts more.
+gSpeedBoostForTopSpeed	Hustle: top speed	How much faster skaters go while hustling. 1 = no boost.
+gSpeedBoostForTopAccel	Hustle: acceleration	How much quicker skaters speed up while hustling. 1 = no boost.
+gSpeedBoostMax	Hustle: biggest boost	The limit of the hustle boost. 1 = no boost.
+gMaxSkatingIntimEffect	Intimidated players: lost skating	How much skating an intimidated player can lose. 0 = none.
+= Shooting
+gMaxShotSpeedMPHDefault	Hardest shot	Speed in mph of the hardest shots. Higher = harder shots.
+gMinShotSpeedMPHDefault	Softest shot	Speed in mph of the weakest shots. Higher = even weak shots have pace.
+gGlobalShotErrorScale	Shot error	How far shots miss their target. Lower = more accurate for everyone, 0 = no error.
+gGlobalShotErrorScaleDefensiveZone	Shot error from your own zone	The same for shots from your own end, such as at an empty net. Lower = more accurate.
+gHorizontalErrorScale	Shot error: left and right	How far shots drift sideways. Lower = straighter.
+gHorizontalErrorScaleOneTimer	One-timer error: left and right	How far one-timers drift sideways. Lower = straighter.
+gBackhandShotPowerMultiplier	Backhand: power	Share of normal shot power on the backhand. Higher = harder backhands.
+gBackhandShotAccuracyMultiplier	Backhand: accuracy	Share of normal accuracy on the backhand. Higher = more accurate.
+gBetweenLegsShotPowerMultiplier	Between the legs: power	Share of normal shot power between the legs.
+gBetweenLegsShotAccuracyMultiplier	Between the legs: accuracy	Share of normal accuracy between the legs.
+gOneHandShotAccuracyMultiplier	One-handed shot: accuracy	Share of normal accuracy with one hand on the stick.
+gMaxOnKneesPowerMultiplier	Shot from the knees: power	Share of normal shot power for a player on their knees.
+gRedirectShotAccuracyMultiplier	Redirected shot: accuracy	Share of normal accuracy when a pass is redirected at the net.
+gDatsyukShotPowerMultiplier	Datsyuk flip: power	Share of normal shot power on the Datsyuk flip.
+gRatingsShotAccuracyMaxPenalty	Weak shooters: lost accuracy	The most accuracy a low rating costs. Lower = a smaller gap between weak and good shooters.
+gRatingsShotPowerMaxPenalty	Weak shooters: lost power	The most power a low rating costs. Lower = a smaller gap.
+gRatingsSlapShotAccuracyMaxPenalty	Weak slap shots: lost accuracy	The most accuracy a low slap shot rating costs. Lower = a smaller gap.
+gRatingsSlapShotPowerMaxPenalty	Weak slap shots: lost power	The most power a low slap shot rating costs. Lower = a smaller gap.
+gObstructionShotPowerMaxPenalty	Shot under pressure: lost power	The most power lost when a defender gets in the way. 0 = none.
+gOneTimerQualityShotPowerMaxPenalty	Poor one-timer: lost power	The most power a badly hit one-timer loses. 0 = none.
+gMaxPowerBoostMovingForward	Skating forwards: extra shot power	Extra power when moving towards the net.
+gMaxPowerReductionMovingAway	Skating away: lost shot power	Power lost when moving away from the net.
+gWristShotAccWrongStick	Wrong stick curve: wrist shot accuracy	Strength of the wrong-curve effect on wrist shot accuracy. 1 = largest.
+gSlapShotAccWrongStick	Wrong stick curve: slap shot accuracy	Strength of the wrong-curve effect on slap shot accuracy. 1 = largest.
+gDeflectionBaseSpeedModifier	Deflection: speed kept	How much speed the puck keeps when it is tipped. Lower = softer tips.
+gDeflectionSMTargetAbovePadChanceMax	Deflection: best chance to go high	How often the best tippers put it above the pads. 0 = never, 1 = always.
+gDeflectionSMTargetInchesMaxHorizontalError	Deflection: aim error left and right	The biggest sideways miss of a tip, in inches. Lower = better tips.
+gDeflectionSMTargetInchesMaxVerticalError	Deflection: aim error up and down	The biggest height miss of a tip, in inches. Lower = better tips.
+gMinPuckSpeedToDeflect	Deflection: puck speed needed	How fast a shot must be to be tipped, in mph. Lower = slower shots can be tipped.
+= Perfect one-timer
+gPerfectOneTimer_ShotPowerBonus_PERCENTAGE	Extra shot power	Bonus power of a perfect one-timer. 0 = none, 0.1 = 10 %.
+gPerfectOneTimer_ShotAccuracyBonus_PERCENTAGE	Extra shot accuracy	Bonus accuracy of a perfect one-timer. 0 = none, 0.1 = 10 %.
+gPerfectOneTimer_MaxDistanceToNet_FEET	Farthest distance from the net	How far from the net it still counts, in feet. Higher = from farther out.
+gPerfectOneTimer_MinPassDistance_FEET	Shortest pass	How long the pass must be, in feet. Lower = short passes count too.
+gPerfectOneTimer_MaxPassDistance_FEET	Longest pass	How long the pass may be, in feet.
+gPerfectOneTimer_MinPassSpeed_MPH	Slowest pass	How fast the pass must be, in mph. Lower = soft passes count too.
+gPerfectOneTimer_MinDistToOpponentPlayer_FEET	Space needed from opponents	How open the shooter must be, in feet. Lower = it works in traffic.
+gPerfectOneTimer_DynamicWindow_Percentage	Timing window	Share of the pass time in which the shot counts as perfect. Higher = easier timing.
+gPerfectOneTimer_MaxExtraInjuryChance_PERCENTAGE	Shot blocker: extra injury chance	How much likelier a player who blocks one is to get hurt. 0 = no extra.
+gPerfectOneTimer_ShotBlockerStaminaDamage_Multiplier	Shot blocker: energy drain	How much more energy blocking one costs. 1 = the same as another shot.
+gGoaliePerfectOneTimerBaseChanceToForceStunnedReactAI	Computer goalie: chance to be beaten	Base chance that it stuns a computer goalie. Lower = more saves.
+gGoaliePerfectOneTimerBaseChanceToForceStunnedReactHuman	Your goalie: chance to be beaten	Base chance that it stuns a goalie you control. Lower = more saves.
+= Passing
+gApplyPassErrorModel	Passes can miss	ON = passes have errors. OFF = passes go where they are aimed.
+gCPUPassAngleErrorScale	Computer passes: error	How far off computer passes can be. Lower = crisper, 0 = no error.
+gPassErrorInLeftStickDirForHumans	Your pass errors follow the left stick	ON = a bad pass drifts where you point the stick. OFF = it does not.
+gTimeForMaxPassPower	Hold time for the hardest pass	How long to hold for full power. Lower = hard passes come sooner.
+gMaxStrengthHarderPassFactor	Strength of hard passes	How much harder a full-power pass is. Higher = faster passes.
+gShortPassMinStrengthReductionScale	Strength of soft short passes	How soft the weakest short pass is. Lower = softer.
+gSaucerPassSpeedScale	Saucer pass speed	Speed of saucer passes. 1 = normal, higher = faster.
+gSaucerMaxPassDist_FEET	Saucer pass: longest distance	How far a saucer pass can go, in feet.
+gPassSaucerMaxYVelocity	Saucer pass: height	How steeply saucer passes rise. Higher = higher passes.
+gPassBumpedSpeedMod	Speed of a bumped pass	Share of its speed a pass keeps after it is bumped. Lower = touched passes die.
+gMaxSlapPassSpeedToAllowPickup	Fastest slap pass that can be received	In mph. Higher = harder slap passes can still be caught.
+gMinBrokenStickPassPowerScale	Broken stick: weakest pass	Lowest share of pass power with a broken stick.
+gMaxBrokenStickPassPowerScale	Broken stick: strongest pass	Highest share of pass power with a broken stick.
+gPassingWrongStick	Wrong stick curve: passing	Strength of the wrong-curve effect on passing. 1 = largest.
+= Puck control
+gPuckControlEffectAtMaxSpeed	Losing control at top speed	How much harder the puck is to control at full speed. 1 = no effect.
+gLatAccelMaxPuckControlPenalty	Losing control in hard turns	How much harder the puck is to control in tight turns. 1 = no effect.
+gBadDekerPenalty	Weak stickhandlers: penalty	Control a weak stickhandler loses. 0 = none.
+gBodyProtectingPuckMod	Shielding the puck with the body	How much shielding helps. Higher = safer with your back turned.
+gLooseStickCollision	Control lost to stick contact	How much a stick on the puck hurts control. Higher = it comes loose more.
+gDekeWrongStick	Wrong stick curve: deking	Strength of the wrong-curve effect on dekes. 1 = largest.
+gPuckControlWrongStick	Wrong stick curve: puck control	Strength of the wrong-curve effect on puck control. 1 = largest.
+gHardPickupBobbleMaxSpeed	Hard pickup: bobble speed	How fast the puck can jump away when a hard pickup is bobbled.
+gDatsyukDekePuckVerticalSpeed	Datsyuk deke: flip height	How fast the puck is flipped up. Higher = a higher flip.
+gLacrosseMinChanceToDropPuck	Lacrosse move: lowest chance to drop it	How often even the best lose the puck. 0 = never.
+gLacrosseMaxChanceToDropPuck	Lacrosse move: highest chance to drop it	How often the weakest lose the puck. 1 = always.
+gLacrosseDekeProximityChanceOfFailurePerFrame	Lacrosse move: fails near opponents	How easily it fails with an opponent close. 0 = never.
+= Hits and balance
+gCrossCheckAllowed	Cross-checks	ON = players can cross-check. OFF = they cannot.
+gElbowCheckAllowed	Elbows	ON = elbowing hits can happen. OFF = they cannot.
+gAllowReverseHitWhileBackSkating	Reverse hits while skating backwards	ON = allowed. OFF = not.
+gHitOverBoardsEnable	Hits over the boards	ON = players can be hit into the bench. OFF = they stay on the ice.
+gGlassBreakCheckProbability	Chance a hit breaks the glass	How often a big hit shatters the glass. 0 = never, 1 = always.
+gGlassBreakCheckMinStress	Hit force needed to break the glass	How hard the hit must be. Lower = it breaks more easily.
+gChecking_AggressionMult	Computer: how eager to hit	How keen computer players are to throw hits. 1 = normal, 2 = the most, 0 = the least.
+gBodyStick_BodyMult_OpenIce	Computer: body checks in open ice	How much it prefers the body in open ice. Higher = more hits.
+gBodyStick_BodyMult_NearBoards	Computer: body checks at the boards	How much it prefers the body at the boards. Higher = more hits.
+gBodyStick_BodyMult_NearBlueline	Computer: body checks at the blue line	How much it prefers the body at the blue line. Higher = more hits.
+gCheckingMaxCheckers	Computer: players who hit at once	How many go for a hit at the same time. Higher = more swarming.
+gHipCheckOtherSpeedMul	Hip check: target's speed counts	How much the other player's speed adds to a hip check. Higher = harder.
+gGoalieMassMultiplier	Goalie weight	How heavy the goalie is in collisions. Higher = harder to push.
+gGPPhysicalPreparednessHasPuck	Balance with the puck	How ready the puck carrier is for a hit. Higher = should be harder to knock down.
+gGPPhysicalPreparednessNoPuck	Balance without the puck	How ready a player without the puck is. Higher = should be harder to knock down.
+gGPPhysicalPreparednessForShooting	Balance while shooting	How ready a shooter is for a hit. Higher = should be harder to knock down.
+gGPPhysicalPreparednessForPassing	Balance while passing	How ready a passer is for a hit. Higher = should be harder to knock down.
+gBigHitIntimidation	Big hits: intimidation	How much a big hit intimidates. 0 = not at all.
+= Sticks and poke checks
+gStickLength	Stick length	How far a stick reaches for contact. Higher = longer reach.
+gMaxPokeCheckLaunchSpeed	Poke check: fastest puck	How hard the puck can be knocked away. Higher = farther.
+gMinPokeCheckLaunchSpeed	Poke check: slowest puck	How softly the puck can be knocked away.
+gButterflyPokeDistanceMax	Goalie poke check from the knees: reach	The longest reach, in feet.
+gChecking_Pokes_MaxDist	Computer: poke check distance	How far away it starts to poke. Higher = it reaches from farther out.
+gChecking_MovingPokes_MaxDist	Computer: poke check distance while skating	The same while moving. Higher = from farther out.
+gBodyStick_StickMult_OpenIce	Computer: stick checks in open ice	How much it prefers the stick in open ice. Higher = more pokes.
+gBodyStick_StickMult_NearBoards	Computer: stick checks at the boards	How much it prefers the stick at the boards. Higher = more pokes.
+gDSK_PokeError_HumanEnable	Your poke checks can miss	ON = your pokes have errors. OFF = they go where they are aimed.
+gDSK_PokeError_CPUEnable	Computer poke checks can miss	ON = computer pokes have errors. OFF = they go where they are aimed.
+gDSK_PokeError_MaxErrorDist	Poke check: biggest miss	How far a poke can miss. Lower = more accurate.
+gMaxBrokenSticksPerPeriod	Broken sticks per period	The most sticks that can break in a period. 0 = none.
+gMaxSimultaneousBrokenSticks	Broken sticks at the same time	How many broken sticks there can be at once.
+gBrokenStickFreqScale	How often sticks break	Higher = more broken sticks, 0 = none.
+gBrokenStickShotScaleChance	Sticks break on shots	How likely shots are to break a stick, next to other causes. 0 = never.
+gBrokenStickOneTimerShotScaleChance	Sticks break on one-timers	How likely one-timers are to break a stick, next to other causes. 0 = never.
+gBrokenStickSlashedScaleChance	Sticks break when slashed	How likely slashes are to break a stick, next to other causes. 0 = never.
+= Goalies
+gGoalieDelayChanceAtMinReadinessCPU	Computer goalie: slow reaction when not ready	How often it reacts late when out of position. Lower = a tougher goalie.
+gGoalieDelayChanceAtMaxReadinessFrame1CPU	Computer goalie: slow reaction when ready	How often it reacts late even when set. Lower = a tougher goalie.
+gGoalieDelayChanceAtMinReadinessHuman	Your goalie: slow reaction when not ready	How often a goalie you control reacts late when out of position. Lower = tougher.
+gGoalieDelayChanceAtMaxReadinessFrame1Human	Your goalie: slow reaction when ready	How often a goalie you control reacts late even when set. Lower = tougher.
+gGoalieForceStunnedReactBaseChanceAI	Hard shots stun the goalie: chance	Base chance that a hard shot freezes a computer goalie. Lower = more saves.
+gGoalieForceStunnedReactMinPuckSpeed	Hard shots stun the goalie: shot speed	How hard a shot must be to do that. Higher = only the hardest shots.
+gGoalieReactingMaxXErrorAtMinPrecision	Weak goalies: error left and right	The biggest sideways miss on reaction saves. Lower = a tougher goalie.
+gGoalieReactingMaxYErrorAtMinPrecision	Weak goalies: error up and down	The biggest height miss on reaction saves. Lower = a tougher goalie.
+gGoalieReactingMaxXErrorAtMaxPrecision	Best goalies: error left and right	The biggest sideways miss on reaction saves. Lower = a tougher goalie.
+gGoalieReactingMaxYErrorAtMaxPrecision	Best goalies: error up and down	The biggest height miss on reaction saves. Lower = a tougher goalie.
+gGoalieConsecutiveMaxXErrorAtMinPrecision	Second save: error left and right	The biggest sideways miss right after another save, for weak goalies. Lower = tougher.
+gGoalieChanceToEnterPreemptiveSaveOnShot	Guessing early on a shot	How often the goalie commits early when a shot comes. 0 = never.
+gGoalieChanceToEnterPreemptiveSaveOnInTightMove	Guessing early on moves in tight	How often the goalie commits early on moves close to the net. 0 = never.
+gMaxDistanceToButterflyOnShotTriggered	Going down early: distance	From how close, in feet, the goalie drops as a shot starts.
+gGoalieMaxChallengeFeetAggressiveGoalie	Aggressive goalies: how far out	How far they come out to challenge, in feet. Higher = farther out.
+gGoalieLungingPokeCheckBaseChance	Lunging poke check: chance	How often a normal goalie lunges for the puck. 0 = never.
+gGoalieLungingPokeCheckBaseChanceAggressiveGoalie	Lunging poke check: aggressive goalies	How often an aggressive goalie lunges for the puck. 0 = never.
+gGoalieFreeSkateSpeedMultiplier	Goalie skating: speed	Speed when the goalie skates out. Higher = faster.
+gGoalieFreeSkateAccelMultiplier	Goalie skating: acceleration	How quickly the goalie gets going. Higher = quicker.
+gGoalieFreeSkateSpeedMultiplierHustle	Goalie skating: hustle speed	Speed when the goalie hustles. Higher = faster.
+gMinScreenAmountForMajorScreenEffect	Screens: how much must be blocked	How much of the view must be blocked for a big effect. Lower = screens work more often.
+gScreenScaleForMaxHeight	Screens by tall players	How well the tallest players screen. Higher = a stronger screen.
+gScreenScaleForMinHeight	Screens by short players	How well the shortest players screen. Higher = a stronger screen.
+= Rebounds
+gGoalieMaxReboundSpeedBody	Fastest rebound off the body	In mph. Lower = softer rebounds.
+gGoalieMaxReboundSpeedStick	Fastest rebound off the stick	In mph. Lower = softer rebounds.
+gGoalieMaxReboundSpeedGloveSave	Fastest rebound off the glove	In mph. Lower = softer rebounds.
+gGoalieMaxPuckSpeedFactorFromChestDampening	Chest: most speed kept	The most speed a puck keeps off the chest. Lower = it drops dead.
+gGoalieMinPuckSpeedFactorFromChestDampening	Chest: least speed kept	The least speed a puck keeps off the chest. Lower = it drops dead.
+gGoalieMaxPuckSpeedFactorFromGloveDampening	Glove: most speed kept	The most speed a puck keeps off the glove. Lower = it drops dead.
+gGoaliePantsReboundNewSpeedFactor	Pants: speed kept	Share of its speed a puck keeps off the pants. Lower = softer.
+gGoalieBlockerMaxSpeedIncreaseMax	Blocker: extra rebound speed	The most speed the blocker adds. Lower = softer rebounds.
+gGoalieMedMatCoefRest	Firm pads: bounce	How strongly the puck rebounds off the firmer pads. Higher = bigger rebounds.
+gGoalieSoftMatCoefRest	Soft pads: bounce	How strongly the puck rebounds off the softer pads. Higher = bigger rebounds.
+gGoalieJerseyMatCoefRest	Jersey: bounce	How strongly the puck rebounds off the jersey. Higher = bigger rebounds.
+gGoalieStomachCoefRest	Stomach: bounce	How strongly the puck rebounds off the stomach. Higher = bigger rebounds.
+= Energy
+gEnergyDropScale	Energy drain	How fast players tire. Lower = they last longer.
+gDefenceEnergyDropScale	Energy drain: defensemen	The same for defensemen. Lower = they last longer.
+gAdrenalineEnergyBoost_OnIceSkater	Adrenaline boost: skaters on the ice	Energy that skaters on the ice get from an adrenaline boost. Higher = more.
+gAdrenalineEnergyBoost_OffIceSkater	Adrenaline boost: skaters on the bench	Energy that skaters on the bench get from an adrenaline boost. Higher = more.
+gAdrenalineEnergyBoost_Goalie	Adrenaline boost: goalie	Energy that the goalie gets from an adrenaline boost. Higher = more.
+gBenchEnergyIncScale_General	Rest on the bench	How fast energy comes back on the bench. Higher = faster.
+gBenchEnergyIncScale_BeAGM	Rest on the bench: franchise	The same in franchise mode. Higher = faster.
+gBenchEnergyIncScale_BAP_Auth	Rest on the bench: Be a Pro	The same in authentic Be a Pro. Higher = faster.
+gOnIceEnergyIncScale_General	Rest on the ice	How fast energy comes back during a shift. Higher = faster.
+gOnIceEnergyIncScale_BeAGM	Rest on the ice: franchise	The same in franchise mode. Higher = faster.
+gOnIceEnergyIncScale_BAP_Auth	Rest on the ice: Be a Pro	The same in authentic Be a Pro. Higher = faster.
+gEnergyDecRateFromAccel_General	Cost of hard skating	Energy that speeding up costs. Higher = players tire faster.
+gEnergyDecRateFromAccel_BeAGM	Cost of hard skating: franchise	The same in franchise mode. Higher = players tire faster.
+gEnergyDecRateFromAccel_BAP_Auth_Human	Cost of hard skating: your pro	The same for your player in authentic Be a Pro. Higher = you tire faster.
+gEnergyDecRateFromAccel_BAP_Auth_CPU	Cost of hard skating: others in Be a Pro	The same for computer players in authentic Be a Pro. Higher = they tire faster.
+gFatigueMultPP_General	Tiring on the power play	1 = normal. Higher = players tire faster.
+gFatigueMultPK_General	Tiring on the penalty kill	1 = normal. Higher = players tire faster.
+gDecEnergyForHitScale_1Player_Hittee	Cost of taking a hit	Energy lost by the player who is hit. 0 = none.
+gDecEnergyForHitScale_1Player_Hitter	Cost of giving a hit	Energy lost by the player who hits. 0 = none.
+gPinnedEnergyHustleLossMultiplier	Cost of struggling when pinned	How much more energy hustling costs while pinned. 1 = normal.
+gEnergy_WhistleRefreshAdjustRatio	Rest at a whistle	Energy that comes back at a stoppage. Higher = more.
+gEnergy_IcingRefreshAdjustRatio	Rest after icing	Energy that comes back after icing. Higher = more.
+gGoalieFatigueBoostInNeutralZoneCPU	Computer goalie: rest, puck in the middle	Energy the goalie gets back while the puck is in the neutral zone. Higher = more.
+gGoalieFatigueBoostInOffensiveZoneCPU	Computer goalie: rest, puck far away	Energy the goalie gets back while the puck is at the other end. Higher = more.
+gGoalieFatigueBoostInNeutralZoneHuman	Your goalie: rest, puck in the middle	The same for a goalie you control. Higher = more.
+gGoalieFatigueBoostInOffensiveZoneHuman	Your goalie: rest, puck far away	The same for a goalie you control. Higher = more.
+= Line changes
+gLineChange_1stLine_ChangeEnergy	First line: change at this energy	The line comes off at this energy. Higher = shorter shifts.
+gLineChange_2ndLine_ChangeEnergy	Second line: change at this energy	The line comes off at this energy. Higher = shorter shifts.
+gLineChange_3rdLine_ChangeEnergy	Third line: change at this energy	The line comes off at this energy. Higher = shorter shifts.
+gLineChange_4thLine_ChangeEnergy	Fourth line: change at this energy	The line comes off at this energy. Higher = shorter shifts.
+gLineChange_PPLine_ChangeEnergyMod	Power play: energy limit	Added to the limits above on the power play. Further below 0 = the unit stays out longer.
+gLineChange_MinTime_1stLine	First line: shortest shift	Least time before the line changes. Higher = longer shifts.
+gLineChange_MinTime_2ndLine	Second line: shortest shift	Least time before the line changes. Higher = longer shifts.
+gLineChange_MinTime_3rdLine	Third line: shortest shift	Least time before the line changes. Higher = longer shifts.
+gLineChange_MinTime_4thLine	Fourth line: shortest shift	Least time before the line changes. Higher = longer shifts.
+gLineChange_MinTime_Defense	Defense: shortest shift	Least time before a pair changes. Higher = longer shifts.
+gLineChange_OnTheFly_Enabled	Changes on the fly	ON = lines change during play. OFF = only at stoppages.
+= Penalties
+gPenaltyChanceHook	Hooking: penalty chance	How likely a hook is called. 0 = never, 1 = always.
+gPenaltyChanceSlash	Slashing: penalty chance	How likely a slash is called. 0 = never, 1 = always.
+gPenaltyChanceHighStick	High stick: penalty chance	How likely a high stick is called. 0 = never, 1 = always.
+gPenaltyChanceDive	Diving: penalty chance	How likely a dive is called. 0 = never, 1 = always.
+gDoubleMinorChanceOnHighStick	High stick: double minor chance	How often a called high stick is four minutes. 0 = never, 1 = always.
+gHalfTripProbabilityOnPenalties	Trips: stumble instead of fall	How often a tripped player only stumbles when a penalty comes. 0 = never, 1 = always.
+gUnsportsmanlikeChance	Unsportsmanlike conduct: chance	How likely it is called. 0 = never, 1 = always.
+gDisallowPenaltyForTicksAfterPenalty	Pause after a penalty	How long until the next one can be called, in game ticks. Higher = fewer in a row.
+gExistingDelayedPenaltyModifier	Calls during a delayed penalty	Scales the penalty chance while one is already coming. Lower = fewer.
+gNetBattle_CallNetBattlePenalties	Penalties in front of the net	ON = battles at the net can be called. OFF = they are let go.
+gOverGlassYGrace	Puck over glass: height margin	Margin before it counts as over the glass. Higher = should mean fewer calls.
+= Fighting
+gMaxFightsPerGame	Fights per game	The most fights in a game. 0 = none.
+gMaxFightsPerGamePlayoffMode	Fights per playoff game	The most fights in a playoff game. 0 = none.
+gEnableInGameGoalieVsGoalieFights	Goalie fights	ON = goalies can fight each other. OFF = they cannot.
+gGoalieFightLimit	Goalie fights per game	The most goalie fights in a game.
+gPunchKnockHelmetOffChance	Chance a punch knocks the helmet off	0 = never, 1 = always.
+gEnergyDecRate_FightEffect	Tiring in a fight	How fast fighters lose energy. Higher = faster.
+gIntimidationFightToughGuyRate	Tough guy fights: intimidation	How much a tough guy's fight intimidates. Higher = more.
+gInstigationChanceIntimidation	Intimidation leads to fights	How likely intimidation is to start something. 0 = never.
+= Injuries
+gHitInjuryChanceMultiplier	Injuries from hits	1 = normal, 2 = twice the chance, 0 = none.
+gAllowSeriousInjuries	Serious injuries	ON = long injuries can happen. OFF = only minor ones.
+gAllowBeAProInjuries_Offline	Injuries in Be a Pro	ON = injuries can happen in offline careers. OFF = none.
+gFightingInjuryMinorChance	Fights: minor injury chance	In percent. 0 = never.
+gFightingInjuryMajorChance	Fights: major injury chance	In percent. 0 = never.
+gInjuryShotBlockPuckSpeedThreshold	Shot blocks: speed that can injure	How fast the shot must be, in mph. Higher = fewer injuries.
+gMinTempInjurySeconds	Knocks: shortest time	How long a small knock lasts at least, in seconds.
+gMaxTempInjurySeconds	Knocks: longest time	How long a small knock lasts at most, in seconds.
+gUpperBodyInjuryDrop	Upper-body knock: lost rating	Points the affected ratings drop. 0 = none.
+gLowerBodyInjuryDrop	Lower-body knock: lost rating	Points the affected ratings drop. 0 = none.
+= Faceoffs
+gFaceoffBHCleanWinSpeed	Clean win on the backhand: puck speed	How fast the puck comes back. Higher = harder draws.
+gFaceoffFHCleanWinSpeed	Clean win on the forehand: puck speed	How fast the puck comes back. Higher = harder draws.
+gFaceoffAngleMaxErrorHuman	Your draws: direction error	The biggest miss in degrees. Lower = more accurate.
+gFaceoffAngleMaxErrorCpu	Computer draws: direction error	The biggest miss in degrees. Lower = more accurate.
+gChanceForBHDraw	Computer: backhand draws	How often it draws on the backhand. 0 = never, 1 = always.
+= Fun
+gGravityForMegaHits	Gravity for mega hits	How fast players fall after an arcade mega hit. Lower = they fly longer.
+gBobbleheadScale	Bobblehead size	Head size in the bobblehead mode. Higher = bigger.

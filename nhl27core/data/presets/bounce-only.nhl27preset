@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "name": "Bounce only",
+  "description": "Only the bounce value of the puck.",
+  "game": "PPSA34063",
+  "game_version": "01.003.001",
+  "changes": [
+    {
+      "kind": "gameplay",
+      "name": "gPuckCoefRest",
+      "value": 0.65,
+      "label": "Puck bounce"
+    }
+  ]
+}

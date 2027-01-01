@@ -1,0 +1,419 @@
+"""Gameplay presets (nhl27core/gamepatch.py) and the page that switches them and starts the game (app/presets_page.py).
+Nothing here starts NHL 27; the game's own program is only read."""
+import copy
+import json
+import os
+import struct
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from nhl27core import gamepatch as GP, store  # noqa: E402
+
+GAME = Path(os.environ.get("NHL27FM_TEST_GAME", "") or "no-game")            # the tests on the real program need the folder of the game
+
+
+def preset(name="x", value=0.5, knob="gPuckCoefRest", version="01.003.001"):
+    return {"name": name, "description": "", "game": "PPSA34063", "version": version,
+            "changes": [{"name": knob, "label": "Puck bounce", "value": value}]}
+
+
+class PresetFileTests(unittest.TestCase):
+    def test_built_in_presets_load_and_agree(self):
+        ps = [GP.load_preset(f) for f in sorted(GP.BUILT_IN.glob("*.nhl27preset"))]
+        self.assertEqual([p["name"] for p in ps], ["Bounce only", "Bouncy puck"])
+        self.assertEqual(GP.conflicts(ps), [])
+
+    def test_bad_files_are_refused(self):
+        good = json.loads((GP.BUILT_IN / "bounce-only.nhl27preset").read_text())
+        bad = [b"", b"[]", b"\xff\xfe", b"{}"]
+        for change in ({"format": 2}, {"changes": []}, {"changes": good["changes"] * 2}, {"changes": [{"kind": "rule", "name": "a", "value": 1}]},
+                       {"changes": [{"kind": "gameplay", "name": "a", "value": "1"}]}, {"changes": 3}):
+            bad.append(json.dumps({**good, **change}).encode())
+        with tempfile.TemporaryDirectory() as d:
+            for i, raw in enumerate(bad):
+                f = Path(d) / f"{i}.nhl27preset"
+                f.write_bytes(raw)
+                with self.assertRaises(GP.Refused, msg=raw):
+                    GP.load_preset(f)
+
+    def test_files_from_other_people(self):
+        base = json.loads((GP.BUILT_IN / "bounce-only.nhl27preset").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "x.nhl27preset"
+
+            def load(raw=None, **kw):
+                f.write_text(raw if raw is not None else json.dumps({**base, **kw}))
+                return GP.load_preset(f)
+            p = load(name="<img src='http://x/y.png'>\u202e\n\x1b[31m" + "a" * 500, author="A\tB", description="d" * 9000, tested="yes")
+            self.assertFalse(set("<>\n\x1b\u202e") & set(p["name"]))
+            self.assertEqual((len(p["name"]), p["author"], len(p["description"]), p["tested"]), (60, "A B", 400, False))
+            self.assertEqual(load()["author"], "")                         # a file from before there were authors
+            one = base["changes"][0]
+            for bad in ({"changes": [{**one, "name": "<b>x</b>"}]}, {"changes": [{**one, "name": 5}]}, {"changes": [{**one, "value": 10 ** 400}]}, {"changes": {}}, {"changes": None}, {"name": None, "format": 2}):
+                with self.assertRaises(GP.Refused, msg=str(bad)):
+                    load(**bad)
+            for raw in ("[" * 100_000, "[]", "", '{"format": 1}', json.dumps(base)[:-1] + " " * GP.MAX_FILE + "}", json.dumps(base).replace("0.65", "NaN")):
+                with self.assertRaises(GP.Refused):
+                    load(raw)
+            p = load(author="Me", mod_version="1.2", tested=True)
+            back = GP.load_preset(GP.save_preset(Path(d) / "out", p["name"], p, p["description"], author=p["author"], mod_version=p["mod_version"], tested=p["tested"]))
+            self.assertEqual(back, p)
+            self.assertEqual(GP.file_stem("CON"), "con-preset")
+
+    def test_conflicts(self):
+        self.assertEqual(GP.conflicts([preset("a", .5), preset("b", .5)]), [])
+        self.assertEqual(GP.conflicts([preset("a", .5), preset("b", .6)]), [("Puck bounce", "a", "b")])
+
+
+@unittest.skipUnless((GAME / "eboot.bin").is_file(), "the game is not here")
+class GameTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = GP.Game(GAME)
+        cls.bouncy = GP.load_preset(GP.BUILT_IN / "bouncy-puck.nhl27preset")
+
+    def test_bouncy_puck(self):
+        d = GP.make(self.game, [self.bouncy, GP.load_preset(GP.BUILT_IN / "bounce-only.nhl27preset")])
+        self.assertEqual(len(d["mods"][0]["memory"]), 3)
+        t = copy.copy(self.game)
+        t.m = bytes(self.apply(d)[0])
+        for c in self.bouncy["changes"]:
+            self.assertAlmostEqual(t.setting(c["name"], t.names([c["name"]])[c["name"]]).default, c["value"], 6)
+        self.assertEqual((d["id"], d["version"], d["process"]), ("PPSA34063", "01.003.001", "eboot.bin"))
+
+    def test_check_gives_the_games_own_numbers_or_the_reason(self):
+        ok, old, far, unknown, kind, zero, twice = GP.check(self.game, [
+            self.bouncy, preset(version="01.004.000"), preset(value=1.5), preset(knob="gNoSuch"), preset(value=True),
+            preset(knob="gApplyRushHack", value=True), preset(knob="gGoalieDumpPuckSpeed")])
+        self.assertEqual({k: round(v, 4) for k, v in ok["defaults"].items()},
+                         {"gPuckCoefRest": 0.35, "gPuckAngularDampingIce": 0.1, "gPuckAngularDamping": 0.008})
+        self.assertEqual(ok["error"], "")
+        for r, word in ((old, "01.004.000"), (far, "outside"), (unknown, "0 places"), (kind, "a number"), (zero, "no room"), (twice, "2 places")):
+            self.assertIn(word, r["error"])
+        with self.assertRaises(GP.Refused):
+            GP.make(self.game, [preset(value=1.5)])
+        with self.assertRaises(GP.Refused):
+            GP.make(self.game, [preset("a", .5), preset("b", .65)])
+
+    def apply(self, patch):
+        """The game's program with a patch file applied, as a file's bytes, and the new memory."""
+        m, new = bytearray(self.game.m), {}
+        for e in patch["mods"][0]["memory"]:
+            at, off, on = int(e["offset"], 16), bytes.fromhex(e["off"]), bytes.fromhex(e["on"])
+            if at >= GP.NEW:
+                new[at] = struct.unpack("<f", on)[0]
+                continue
+            p = self.game.place(at, len(off))
+            self.assertEqual(m[p:p + len(off)], off)
+            m[p:p + len(on)] = on
+        return m, new
+
+    def test_old_bytes_occur_once(self):
+        """Faceoff takes the first place where a patch's first old bytes fit: a preset with one value must not fit elsewhere."""
+        for knob, v in (("gPuckRolledBackMinFramesForRollbackShot", 7), ("gCFEnableEASHLInstruction", False), ("gPuckCoefRest", 0.6)):
+            d = GP.make(self.game, [preset(knob=knob, value=v)])
+            e = [x for x in d["mods"][0]["memory"] if set(x["off"]) != {"0"}]
+            self.assertEqual((len(e), self.game.m.count(bytes.fromhex(e[0]["off"]))), (1, 1), knob)
+
+    def test_whole_numbers_switches_and_new_decimals(self):
+        p = preset()
+        p["changes"] = [{"name": n, "label": n, "value": v} for n, v in
+                        (("gPuckRolledBackMinFramesForRollbackShot", 7), ("gCFEnableEASHLInstruction", False), ("gPuckCoefRest", 0.6180123))]
+        m, new = self.apply(GP.make(self.game, [p]))
+        t = copy.copy(self.game)
+        t.m = bytes(m)
+        leas = t.names([c["name"] for c in p["changes"]])
+        self.assertEqual([t.setting(c["name"], leas[c["name"]]).default for c in p["changes"][:2]], [7, False])
+        load = self.game.setting("gPuckCoefRest", leas["gPuckCoefRest"]).where
+        self.assertAlmostEqual(new[load + 8 + struct.unpack("<i", t.read(load + 4, 4))[0]], 0.6180123, 6)
+        self.assertEqual(len(new), 1)
+        self.assertEqual(GP.check(self.game, [preset(knob="gPuckRolledBackMinFramesForRollbackShot", value=2.5)])[0]["error"][-14:], "a whole number")
+
+    def test_all_settings(self):
+        rows = self.game.all_settings()
+        by = {s.name: (s, group) for s, group, _ in rows}
+        self.assertEqual(len(by), len(rows))
+        self.assertGreater(len(rows), 19_000)
+        self.assertEqual(by["gPuckCoefRest"][1], "Physics/Materials")
+        self.assertEqual(by["gACTOR_IsLeaving_NewMethod"][1], "AI/LineChange")      # its group comes from a register set long before
+        self.assertNotIn("gApplyRushHack", by)                                       # off in the game: no room
+        self.assertNotIn("gGoalieDumpPuckSpeed", by)                                 # set in two places
+        # every setting offered by the editor must be one that can really be patched: a sample from the whole list
+        pick = [s for s, _, _ in rows[::97]]
+        p = preset()
+        p["changes"] = [{"name": s.name, "label": s.name, "value": (not s.default) if s.type == "bool" else s.least if s.least is not None and s.least != s.default else s.default} for s in pick]
+        self.assertEqual(GP.check(self.game, [p])[0]["error"], "")
+        d = GP.make(self.game, [p])
+        m, new = self.apply(d)
+        t = copy.copy(self.game)
+        t.m = bytes(m)
+        leas = t.names([c["name"] for c in p["changes"]])
+        for c, s in zip(p["changes"], pick):
+            if s.type != "float":
+                self.assertEqual(t.setting(s.name, leas[s.name]).default, c["value"], s.name)
+            else:
+                at = s.where + 8 + struct.unpack("<i", t.read(s.where + 4, 4))[0]
+                self.assertEqual(new[at] if at in new else struct.unpack("<f", t.read(at, 4))[0], struct.unpack("<f", struct.pack("<f", c["value"]))[0], s.name)
+
+    def test_import_finds_what_another_tool_tuned(self):
+        """A copy changed the way other tuning tools do it: immediates in place, loads pointed at a
+        constant or at padding in the code; plus a changed maximum and a change that is no tuning at all."""
+        g, m = self.game, bytearray(self.game.m)
+        names = ["gPuckCoefRest", "gPuckAngularDamping", "gPuckRolledBackMinFramesForRollbackShot", "gCFEnableEASHLInstruction", "gHustleStrengthMalus"]
+        leas = g.names(names)
+        s = {n: g.setting(n, leas[n]) for n in names}
+        code, size, place, _ = g.code
+        pad = m.index(b"\xcc" * 16, place) + 3 & ~3
+        pad += (code - place - pad) % 4
+
+        def load(name, at, where=None):
+            w = s[name].where if where is None else where
+            m[g.place(w + 4, 4):g.place(w + 4, 4) + 4] = struct.pack("<i", at - w - 8)
+        load("gPuckCoefRest", g.constant(0.65))
+        m[pad:pad + 4] = struct.pack("<f", 0.0371234)
+        load("gPuckAngularDamping", pad - place + code)
+        load("gHustleStrengthMalus", g.constant(2.0))                       # outside its range (0 to 1)
+        for n, v in (("gPuckRolledBackMinFramesForRollbackShot", 9), ("gCFEnableEASHLInstruction", 0)):
+            p = g.place(s[n].where, 4)
+            m[p:p + 4] = struct.pack("<i", v)
+        text = m.index(b"gPuckCoefRest\0")
+        m[text + 20] ^= 1
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "eboot.bin").write_bytes(m)
+            found = GP.compare(g, Path(d) / "eboot.bin")
+            self.assertEqual({c["name"]: c["value"] for c in found["changes"]},
+                             {"gPuckCoefRest": 0.65, "gPuckAngularDamping": 0.0371234, "gPuckRolledBackMinFramesForRollbackShot": 9, "gCFEnableEASHLInstruction": False})
+            self.assertEqual((len(found["refused"]), found["other"]), (1, 1))
+            self.assertIn("gHustleStrengthMalus", found["refused"][0])
+            a, b = GP.save_preset(Path(d) / "p", "My  Tuning!", found), GP.save_preset(Path(d) / "p", "My tuning", found)
+            self.assertEqual([a.name, b.name], ["my-tuning.nhl27preset", "my-tuning-2.nhl27preset"])
+            back = GP.load_preset(a)
+            self.assertEqual([c["label"] for c in back["changes"]][-1:], ["Puck bounce"])
+            self.assertEqual(GP.check(g, [back])[0]["error"], "")
+            self.assertEqual(len(self.apply(GP.make(g, [back]))[1]), 1)
+            (Path(d) / "eboot.bin").write_bytes(m[:-1])
+            for bad in (Path(d) / "eboot.bin", a, Path(d) / "none"):
+                with self.assertRaises((GP.Refused, OSError)):
+                    GP.compare(g, bad)
+        self.assertEqual(GP.compare(g, GAME)["changes"], [])
+
+    def test_join_refuses_what_does_not_fit(self):
+        a = GP.make(self.game, [self.bouncy])
+
+        def other(**kw):
+            d = json.loads(json.dumps(a))
+            d["mods"][0]["name"] = "other"
+            d["mods"][0]["memory"] = [{"offset": "4c05900", "off": self.game.read(0x4c05900, 4).hex(), "on": "00000000", **kw}]
+            return d
+        self.assertEqual(len(GP.join(self.game, [a, other()])["mods"]), 2)
+        for bad in (a, {**other(), "version": "01.004.000"}, other(off="00" * 3), other(off="", on=""), other(offset="zz"),
+                    other(off=bytes(x ^ 1 for x in self.game.read(0x4c05900, 4)).hex()), {"id": 1}, [],
+                    other(offset="4c05806", off=self.game.read(0x4c05806, 4).hex())):
+            with self.assertRaises(GP.Refused, msg=str(bad)[:200]):
+                GP.join(self.game, [a, bad])
+
+
+class BoardTests(unittest.TestCase):
+    def setUp(self):
+        from PySide6.QtGui import QGuiApplication
+        self.app = QGuiApplication.instance() or QGuiApplication([])
+        from app import presets_page
+        self.P = presets_page
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for name in ("Faceoff/kyty_emulator", "Faceoff/nhl27.env", "Faceoff/Faceoff.exe", "Faceoff/builds/rc9/kyty_emulator.exe", "Faceoff/_SaveData/PPSA34063/BeAGM0/DATA"):
+            (self.dir / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.dir / name).write_bytes(b"")
+        self.fo = self.dir / "Faceoff"
+        self.board = presets_page.PresetsBoard(SimpleNamespace(home=store.Home(self.dir / "home")), self.fo / "_SaveData/PPSA34063", GAME)
+        self.addCleanup(self.board._timer.stop)
+
+    def wait(self, cond):
+        end = time.time() + 30
+        while not cond():
+            self.assertLess(time.time(), end)
+            self.app.processEvents()
+            time.sleep(.01)
+
+    @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
+    def test_switch_build_and_start(self):
+        b, home, FO = self.board, self.board.b.home, self.P.FO
+        for windows in (False, True):
+            running, started = [], []
+            with mock.patch.object(self.P.emulator, "find_emulators", lambda: list(running)), mock.patch.object(FO, "WINDOWS", windows), \
+                    mock.patch.object(FO, "start", lambda *a: started.append(a)), mock.patch.object(FO, "music_patch", lambda *a: None):
+                home.save_settings(presets_on=[])
+                b.refresh()
+                self.wait(lambda: not b._state)
+                self.assertEqual((b.info["text"], b.info["faceoff"]), ("READY", str(self.fo)))
+                b.toggle("bouncy-puck")
+                b.start()
+                self.wait(lambda: b._state == "play" or b._wait_until)
+                (fo, game, patch), cfg = started[0], self.fo / "builds/rc9/cfgPPSA34063.json"
+                self.assertEqual((fo, game), (self.fo, GAME))
+                self.assertEqual([m["name"] for m in json.loads(patch.read_text())["mods"]], ["Presets: Bouncy puck"])
+                self.assertEqual(cfg.is_file(), windows)
+                self.assertEqual(b.info["text"], "PRESS PLAY IN FACEOFF" if windows else "STARTING…")
+                (self.fo / "play_log.txt").write_text("x\nSuccessfully applied cheat: Presets: Bouncy puck\n")
+                running.append(1)
+                b.poll()
+                self.assertFalse(cfg.is_file())                                      # Faceoff's settings are as they were
+                self.assertEqual((b.info["text"], b.info["active"], b.info["canStart"]), ("NHL 27 IS RUNNING", ["PRESETS: BOUNCY PUCK"], False))
+                running.clear()
+                b.poll()
+                self.assertTrue(b.info["canStart"] and b.info["last"])
+                if windows:                                                          # not played after all, and the window closed while it waits
+                    for stop in (b.cancel, b.close):
+                        b.start()
+                        self.wait(lambda: b._state == "play")
+                        self.assertTrue(cfg.is_file())
+                        stop()
+                        self.assertFalse(cfg.is_file())
+                        b._state = ""
+                with mock.patch.object(FO, "start", mock.Mock(side_effect=FO.Problem("does not start"))):
+                    b.start()
+                    self.wait(lambda: not b._state)
+                self.assertEqual((b.info["error"], cfg.is_file()), ("DOES NOT START", False))
+
+    @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
+    def test_the_music_managers_patch_is_joined(self):
+        b, FO = self.board, self.P.FO
+        g = GP.Game(GAME)
+        music = self.dir / FO.MUSIC
+        other = GP.make(g, [preset(knob="gPuckAngularDamping", value=0.04)])
+        other["mods"][0]["name"] = "Music Manager"
+        music.write_text(json.dumps(other))
+        b._presets = [{**preset("Mine"), "key": "k", "error": ""}]
+        with mock.patch.object(FO, "music_patch", lambda *a: music):
+            self.assertEqual([m["name"] for m in json.loads(b.build(b._presets, True).read_text())["mods"]], ["Presets: Mine", "Music Manager"])
+            self.assertEqual(len(json.loads(b.build([], True).read_text())["mods"]), 1)
+            self.assertIsNone(b.build([], False))
+            music.write_text("[]")
+            with self.assertRaises(GP.Refused):
+                b.build(b._presets, True)
+
+    def test_lists(self):
+        """BASICS first, a search looks everywhere and goes back, what is not match play shows only when asked."""
+        from app import tuning_page as T
+        t = T.TuningBoard(self.board.b, self.board)
+        self.addCleanup(t._timer.stop)
+
+        def s(name, group, label):
+            return GP.Setting(name, "float", 0.5, 0.0, 1.0, 1, 1, 1), group, label
+        t._on_read((("PPSA34063", "01.003.001"), t._named([
+            s("gMaxPokeDist", "AI/Poke", "Max Poke Dist PK"), s("gPuckCoefRest", "Physics/Materials", "Puck Material Coeff Rest"),
+            s("gCF_ExpGain_Poke", "CoachingFeedback/TrainingCategories", "CF Exp Gain Poke"), s("gCrossbarCoefRest", "Physics/Materials", "Crossbar Coef Rest")])))
+        names = lambda: t.list.names
+        self.assertEqual((t.info["area"], set(names())), ("*basics", {"gPuckCoefRest", "gCrossbarCoefRest"}))
+        self.assertEqual([x["count"] for x in t.info["areas"] if x["key"] == "=Puck"], [1])
+        t.setArea("=Puck")
+        self.assertEqual((names(), t.field("gPuckCoefRest", "label"), t.field("gPuckCoefRest", "area")), (["gPuckCoefRest"], "Puck bounce", "Puck"))
+        self.assertIn("Name in the game: gPuckCoefRest", t.field("gPuckCoefRest", "tip"))
+        t.search("poke")
+        self.assertEqual((names(), t.info["area"], t.info["sides"]), (["gMaxPokeDist"], "", 1))
+        self.assertEqual(t.field("gMaxPokeDist", "label"), "Maximum poke distance penalty kill")
+        self.assertIn("Max Poke Dist PK", t.field("gMaxPokeDist", "tip"))
+        t.toggleMore()
+        self.assertEqual(len(names()), 2)
+        t.setArea("Coach feedback: training categories")
+        t.toggleMore()                                                               # its area is gone: back to all
+        self.assertEqual((names(), t.info["area"]), (["gMaxPokeDist"], ""))
+        t.setArea("=Puck")
+        t.search("material coeff")                                                   # the game's own words still find it
+        self.assertEqual(names(), ["gPuckCoefRest"])
+        t.search("")
+        self.assertEqual((names(), t.info["area"]), (["gPuckCoefRest"], "=Puck"))
+        t.setValue("gCF_ExpGain_Poke", "0.7")                                        # what is in the preset always shows
+        t.setArea("*draft")
+        self.assertEqual(names(), ["gCF_ExpGain_Poke"])
+
+    def test_basics(self):
+        """The list is well formed; with the game there, every setting exists and can be changed."""
+        from nhl27core import tuningtext as TT
+        b = TT.basics()
+        self.assertGreater(len(b), 200)
+        self.assertEqual(len({(x.group, x.title) for x in b.values()}), len(b))
+        self.assertFalse([x for x in b.values() if len(x.title) > 46 or len(x.tip) > 200])
+        for bad in ("gA\tTitle\tTip", "= G\ngA\tTitle", "= G\ngA\tT\tt\ngA\tT\tt"):
+            with self.assertRaises(ValueError):
+                TT.read(bad)
+        for raw, want in (("gStepUp_Target_DistToPC", "Step up target distance to puck carrier"), ("Use Predicted Launch Vel - NHL27 paranoia", "Use predicted launch velocity"),
+                          ("DSK Max Ang Close PC", "DSK maximum angle close puck carrier"), ("Base Energy Drop Be AGM", "Base energy drop franchise")):
+            self.assertEqual(TT.spell(raw), want)
+        if (GAME / "eboot.bin").is_file():
+            have = {s.name: s for s, _, _ in GP.Game(GAME).all_settings()}
+            self.assertEqual([n for n in b if n not in have], [])
+            self.assertEqual([n for n, x in b.items() if (have[n].type == "bool") != ("OFF =" in x.tip)], [])
+
+    def test_editor(self):
+        from app import tuning_page as T
+        for kind, text, want in (("float", "0,65", 0.65), ("float", "-.5", -0.5), ("int", "7", 7), ("int", "1e2", 100), ("bool", "ON", True)):
+            self.assertEqual(T.parse(kind, text), want)
+        for kind, text in (("float", ""), ("float", "-"), ("float", "nan"), ("float", "1.2.3"), ("int", "2.5"), ("float", "0x10")):
+            with self.assertRaises(GP.Refused):
+                T.parse(kind, text)
+        said = []
+        self.board.b.toast = SimpleNamespace(emit=lambda *a: said.append(a))
+        t = T.TuningBoard(self.board.b, self.board)
+        self.addCleanup(t._timer.stop)
+
+        def s(name, kind, default, least=None, most=None):
+            return GP.Setting(name, kind, default, least, most, 1, 1, 1), "AI/Goalie/X", name + " label"
+        t._on_read((("PPSA34063", "01.003.001"), t._named([s("a", "float", 0.5, 0.0, 1.0), s("b", "int", 3, 1, 9), s("c", "bool", True)])))
+        t.setArea("")
+        self.assertEqual([x["label"] for x in t.info["areas"]], ["BASICS", "ALL SETTINGS", "★ FAVOURITES", "IN THIS PRESET", "GOALIE"])
+        t.setValue("a", "2")
+        self.assertEqual(t.info["areas"][3]["count"], 1)
+        self.assertFalse(t.draft["canSave"])
+        t.setValue("a", "0.25")
+        t.setValue("b", "4")
+        t.flip("c")
+        t.toggleTested()
+        self.assertEqual(t.draft["problem"], "NEEDS A NAME")
+        t.setText("name", "Mine")
+        t.setText("author", "Me")
+        t._keep()                                                                    # the draft is still there after a restart
+        again = T.TuningBoard(self.board.b, self.board)
+        self.assertEqual(again._d, t._d)
+        with mock.patch.object(self.board, "refresh"):
+            t.save()
+            f = self.dir / "home/presets/mine.nhl27preset"
+            p = GP.load_preset(f)
+            self.assertEqual(([c["value"] for c in p["changes"]], p["author"], p["tested"]), ([0.25, 4, False], "Me", True))
+            t.setValue("b", "5")                                                     # saving again changes the same file, and it is no longer tested
+            t.save()
+        p = GP.load_preset(f)
+        self.assertEqual((p["changes"][1]["value"], p["tested"], len(list(f.parent.glob("*.nhl27preset")))), (5, False, 1))
+        self.assertEqual(t._blank()["author"], "Me")
+        # a preset for an older game: what no longer exists is named and stops the save, and its "tested" does not count
+        self.board._presets = [{**p, "key": "my/old", "mine": True, "version": "01.000.000", "tested": True, "changes": p["changes"] + [{"name": "gone", "label": "Gone", "value": 1}]}]
+        t.edit("my/old")
+        self.assertEqual((t.draft["tested"], t.draft["canSave"]), (False, False))
+        self.assertIn("NOT IN THIS GAME", t.draft["problem"])
+        t.setValue("gone", "")
+        self.assertTrue(t.draft["canSave"])
+
+    def test_export(self):
+        said = []
+        self.board.b.toast = SimpleNamespace(emit=lambda *a: said.append(a))
+        p = GP.load_preset(GP.BUILT_IN / "bouncy-puck.nhl27preset")
+        self.board._presets = [{**p, "key": "bouncy-puck", "mine": False}]
+        self.board.exportFile("bouncy-puck", (self.dir / "a b.nhl27preset").as_uri())
+        self.assertEqual(GP.load_preset(self.dir / "a b.nhl27preset"), p)
+        (self.dir / "there.nhl27preset").write_text("keep")
+        self.board.exportFile("bouncy-puck", str(self.dir / "there"))                # never over a file the dialog did not ask about
+        self.assertEqual(((self.dir / "there.nhl27preset").read_text(), said[-1][1]), ("keep", "error"))
+
+
+if __name__ == "__main__":
+    unittest.main()

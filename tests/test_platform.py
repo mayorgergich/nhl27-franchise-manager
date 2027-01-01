@@ -643,7 +643,7 @@ for goalie in (False, True):                                # every node can be 
     while new := {n["node"] for n in traits.frontier(own, goalie)}:
         own |= new
     assert own == set(tree), (goalie, len(own), len(tree))
-    names = energy.xfactor_names(goalie)
+    names = [x["name"] for x in energy.xfactor_prices(goalie)]
     assert len(names) >= 5 and all(names)
 x = load("xfactors")
 assert not {str(i) for i in x["skaterIds"] + x["goalieIds"]} - set(x["names"])

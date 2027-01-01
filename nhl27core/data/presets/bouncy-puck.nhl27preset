@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "Bouncy puck",
+  "description": "The puck bounces more off boards, posts and sticks, and spins differently.",
+  "game": "PPSA34063",
+  "game_version": "01.003.001",
+  "changes": [
+    {
+      "kind": "gameplay",
+      "name": "gPuckCoefRest",
+      "value": 0.65,
+      "label": "Puck bounce"
+    },
+    {
+      "kind": "gameplay",
+      "name": "gPuckAngularDampingIce",
+      "value": 0.002,
+      "label": "Spin loss on ice"
+    },
+    {
+      "kind": "gameplay",
+      "name": "gPuckAngularDamping",
+      "value": 0.04,
+      "label": "Spin loss"
+    }
+  ]
+}

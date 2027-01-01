@@ -383,6 +383,108 @@ class ShotRunner(QObject):
     def k(self):
         return self.win.width() / 1920
 
+    def _preset_steps(self, nav):
+        """The MODS mode with a real mouse: into it from the mode menu, every switch, a conflict, a preset that does not fit."""
+        import json
+        from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtTest import QTest
+        from app import presets_page
+        from nhl27core import faceoff as FO, gamepatch as GP
+        w, pr, seen = self.win, self.presets, {}
+        presets_page.emulator.find_emulators = lambda: []            # a game that runs on this computer is none of the test's business
+        fo = self.b.home.root / "Faceoff"                            # an empty stand-in
+        (fo / "builds/rc1").mkdir(parents=True, exist_ok=True)
+        for name in ("Faceoff.exe", "builds/rc1/kyty_emulator.exe") if FO.WINDOWS else ("kyty_emulator", "nhl27.env"):
+            (fo / name).write_bytes(b"")
+        pr.chooseFaceoff(str(fo))
+
+        def click(name):
+            todo, it = [w.contentItem()], None
+            while todo and it is None:
+                x = todo.pop()
+                it = x if x.objectName() == name else None
+                todo += x.childItems()
+            pt = it.mapToScene(QPointF(it.width() / 2, it.height() / 2)).toPoint()
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pt)
+
+        def want(what, got, expected):
+            print(f"PRESETS {'ok  ' if got == expected else 'FAIL'} {what}" + ("" if got == expected else f": {got!r}, expected {expected!r}"), flush=True)
+
+        def on():
+            return [r["key"] for r in pr._rows() if r["on"]]
+
+        def write(name, **kw):
+            d = json.loads((GP.BUILT_IN / "bounce-only.nhl27preset").read_text())
+            d.update(name=name, **{k: v for k, v in kw.items() if k != "value"})
+            d["changes"][0]["value"] = kw.get("value", 0.5)
+            folder = self.b.home.root / "presets"
+            folder.mkdir(exist_ok=True)
+            (folder / (name.split()[0].lower() + ".nhl27preset")).write_text(json.dumps(d))
+
+        def running(state, active=None):
+            pr._timer.stop()
+            pr._running, pr._seen, pr._active = state, True, active
+            pr.changed.emit()
+        def found(n):
+            ch = [{"name": f"gValue{i}", "label": f"Value {i} With A Rather Long Name For A Gameplay Setting Of The Game", "was": 0.35 + i, "value": i + 0.12345} for i in range(n)]
+            pr._import = {"state": "reading"}
+            pr._on_compared({"changes": ch + [{"name": "gPuckCoefRest", "label": "Puck Coef Rest", "was": 0.35, "value": 0.6}, {"name": "gCFEnableEASHLInstruction", "label": "CF Enable EASHL Instruction", "was": True, "value": False}],
+                             "refused": ["gFar: 2 is outside 0 to 1"] * 3, "other": 4, "game": "PPSA34063", "version": "01.003.001"})
+
+        tu, out = self.tuning, self.b.home.root / "shared.nhl27preset"
+
+        def typing(text):
+            for c in text:
+                QTest.keyClick(w, c)
+
+        def many():
+            for n in [n for n in tu._s if tu._s[n][0].type == "float"][:40]:
+                tu.setValue(n, "123456.789")
+
+        def mine():
+            return sorted(r["key"] for r in pr._rows() if r["mine"])
+        return [("presets-menu", lambda: self._menu("mode")), (".a", lambda: self._menu("")),
+                ("presets", lambda: want("page", (w.property("mode"), w.property("page"), on()), ("mods", "presets", []))),
+                (".b", lambda: click("switch-bouncy-puck")), ("presets-one-on", lambda: want("switch on", (on(), pr.info["canStart"]), (["bouncy-puck"], True))),
+                (".c", lambda: (seen.update(m=pr.info["music"]), click("switch-music"))), (".d", lambda: want("music switch", pr.info["music"], not seen["m"])),
+                (".e", lambda: click("startGame")), (".f", lambda: want("a shot run never starts the game", pr._state, "")),
+                (".g", lambda: (write("Milder bounce with a very long name that somebody typed without thinking about it"), write("Old version preset", game_version="01.000.000"), pr.refresh())),
+                (".h", lambda: click("switch-my/milder")), ("presets-conflict", lambda: want("conflict stops the start", (sorted(on()), pr.info["canStart"]), (["bouncy-puck", "my/milder"], False))),
+                (".i", lambda: click("switch-my/old")), (".j", lambda: want("a preset that does not fit stays off", "my/old" in on(), False)),
+                (".k", lambda: click("switch-my/milder")), (".l", lambda: want("switch off", on(), ["bouncy-puck"])),
+                ("presets-import-many", lambda: found(20)), (".m", lambda: click("importCancel")), (".n", lambda: want("cancel", (pr.importInfo["state"], mine()), ("", ["my/milder", "my/old"]))),
+                (".o", lambda: found(0)), (".p", lambda: click("importSave")), (".q", lambda: want("no name, no preset", pr.importInfo["state"], "found")),
+                (".r", lambda: [QTest.keyClick(w, c) for c in "My tuning"]), ("presets-import", lambda: None), (".s", lambda: click("importSave")),
+                ("presets-imported", lambda: want("saved and fits", (mine(), [r["error"] for r in pr._rows() if r["key"] == "my/my-tuning"]), (["my/milder", "my/my-tuning", "my/old"], [""]))),
+                (".t", lambda: click("remove-my/my-tuning")), (".u", lambda: want("removed", mine(), ["my/milder", "my/old"])),
+                ("presets-import-error", lambda: (pr._import.update(state="reading"), pr._on_compared("the tuned copy is another version of the game"))), (".v", lambda: click("importCancel")),
+                # the editor: a new preset from a search, a wrong number, save, export, the same file looked at again
+                (".ta", lambda: click("newPreset")), ("tuning", lambda: want("editor opens with BASICS", (w.property("page"), tu.info["state"], tu.info["total"] > 15000, tu.info["area"], tu.info["shown"]), ("tuning", "ready", True, "*basics", 255))),
+                (".taa", lambda: click("area-=Puck")), ("tuning-group", lambda: want("a group of BASICS", (tu.info["area"], tu.list.names[0]), ("=Puck", "gPuckCoefRest"))), (".tt1", lambda: QTest.mouseMove(w, QPoint(497, 325))), (".tt2", lambda: QTest.mouseMove(w, QPoint(500, 325))), ("tuning-tip", lambda: None), (".tt3", lambda: QTest.mouseMove(w, QPoint(900, 1060))),
+                (".tab", lambda: click("area-*basics")),
+                (".tac", lambda: click("area-")), ("tuning-all", lambda: want("all settings", (tu.info["wide"], tu.info["shown"] + tu.info["sides"]), (True, tu.info["total"]))),
+                (".tb", lambda: (click("tuningSearch"), typing("puck coef rest"))), (".tc", lambda: click("value-gPuckCoefRest")), (".td", lambda: typing("7")),
+                ("tuning-wrong", lambda: want("out of range stops the save", (tu.draft["canSave"], "OUTSIDE" in tu.draft["problem"]), (False, True))),
+                (".te", lambda: (QTest.keyClick(w, Qt.Key.Key_Backspace), typing("0,6"))), (".tf", lambda: click("fav-gPuckCoefRest")),
+                (".tg", lambda: (click("tuningSearch"), QTest.keyClick(w, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier), typing("EASHL instruction"))), ("tuning-hidden", lambda: want("not match play", (tu.list.names, tu.info["sides"]), ([], 1))),
+                (".tga", lambda: click("tuningMore")), (".th", lambda: click("flip-gCFEnableEASHLInstruction")), (".tha", lambda: click("tuningMore")),
+                (".ti", lambda: (click("draft-name"), typing("My <b>new</b> preset"))), (".tj", lambda: (click("draft-author"), typing("Somebody"))), (".tk", lambda: click("draftTested")),
+                ("tuning-filled", lambda: want("draft", ([(r["to"], r["error"]) for r in tu.draft["rows"]], tu.draft["canSave"], tu.draft["tested"]), ([("0,6", ""), ("OFF", "")], True, True))),
+                (".tl", lambda: click("area-*fav")), ("tuning-favourites", lambda: want("favourites", tu.list.names, [])), (".tm", lambda: tu.search("")), (".tn", lambda: click("area-*fav")), (".to", lambda: want("favourite", tu.list.names, ["gPuckCoefRest"])),
+                (".tp", lambda: click("draftSave")), ("tuning-saved", lambda: want("saved", (w.property("page"), [(r["about"], r["tested"], r["error"], [v["to"] for v in r["values"]]) for r in pr._rows() if r["key"] == "my/my-b-new-b-preset"]), ("presets", [("BY SOMEBODY  ·  V1.0", True, "", ["0.6", "OFF"])]))),
+                (".tq", lambda: pr.exportFile("my/my-b-new-b-preset", str(out))), (".tr", lambda: want("export", out.is_file(), True)), (".ts", lambda: pr.openFile(str(out))),
+                ("presets-file-there", lambda: want("the same file is not added twice", pr.importInfo["there"], True)), (".tt", lambda: click("importCancel")),
+                (".tu", lambda: click("remove-my/my-b-new-b-preset")), (".tv", lambda: pr.openFile(str(out))), ("presets-file", lambda: want("file shown", (pr.importInfo["state"], pr.importInfo["note"]), ("file", ""))),
+                (".tw", lambda: click("fileAdd")), (".tx", lambda: want("added, switched off", [r["on"] for r in pr._rows() if r["key"] == "my/my-b-new-b-preset"], [False])),
+                (".ty", lambda: click("edit-my/my-b-new-b-preset")), ("tuning-edit", lambda: want("edit", (tu.draft["editing"], tu.draft["name"], tu.draft["dirty"]), (True, "My \u2039b\u203anew\u2039/b\u203a preset", False))),
+                (".tz", lambda: click("drop-gCFEnableEASHLInstruction")), (".ua", lambda: click("draftNew")), ("tuning-ask", lambda: want("asks first", tu.draft["ask"], True)), (".ub", lambda: click("askKeep")),
+                (".uc", lambda: want("kept, no longer tested", (len(tu.draft["rows"]), tu.draft["tested"]), (1, False))), (".ud", lambda: click("draftNew")), (".ue", lambda: click("askDiscard")), (".uf", lambda: want("discarded", tu.draft["rows"], [])),
+                (".ug", lambda: many()), ("tuning-many", lambda: None), (".uh", lambda: (tu.new(), tu.discard(True), QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", "presets")))),
+                ("presets-press-play", lambda: (setattr(pr, "_state", "play"), pr.changed.emit())), (".va", lambda: click("cancelPlay")), (".vb", lambda: want("cancel waiting", (pr._state, pr.info["canStart"]), ("", True))),
+                (".vc", lambda: pr.chooseFaceoff(str(self.out))), ("presets-no-faceoff", lambda: want("wrong folder", (pr.info["error"], pr.info["canStart"]), ("NO FACEOFF IN THIS FOLDER", True))), (".vd", lambda: pr.chooseFaceoff(str(fo))),
+                ("presets-running", lambda: running(True, ["Presets: Bouncy puck", "Music Manager"])),
+                ("presets-nothing-loaded", lambda: running(False, []))]
+
     def _league_steps(self, nav):
         lb = getattr(self, "league", None)
         if lb is None:
@@ -634,7 +736,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "presets": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -656,6 +758,7 @@ class ShotRunner(QObject):
             (lambda: self._edit_click_steps(nav)) if script == "editclicks" else \
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
+            (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -1481,7 +1584,8 @@ class ShotRunner(QObject):
     def maybe_start(self):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
-            (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters")
+            (self.script in ("rosters", "rosterclicks") and self.win.property("mode") == "rosters") or \
+            (self.script == "presets" and self.win.property("mode") == "mods")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
         self.started = True
@@ -1495,7 +1599,8 @@ class ShotRunner(QObject):
                 (self.script == "editclicks" and self.pro_edit.info["save"]["state"] == "working") or \
                 getattr(getattr(self, "expansion", None), "_state", "") == "loading" or \
                 getattr(getattr(self, "rules", None), "_state", "") == "working" or \
-                getattr(getattr(self, "league", None), "_state", "") == "loading":
+                getattr(getattr(self, "league", None), "_state", "") == "loading" or \
+                (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)
             return

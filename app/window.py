@@ -34,12 +34,15 @@ from app.talks_page import TalksBoard
 from app.rosters_page import RosterManagerBoard
 from app.trades_page import TradeBoard
 from app.updates_page import UpdateBoard
+from app.presets_page import PresetsBoard
+from app.tuning_page import TuningBoard
 from app.viewmode import ViewMode
 
 
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
 ROSTER_SCRIPTS = ("rosters", "rosterclicks")   # the same for the Rosters pages
+MOD_SCRIPTS = ("presets",)                     # and for the MODS pages
 
 
 def _start_mode(args, save_dir) -> str:
@@ -48,6 +51,8 @@ def _start_mode(args, save_dir) -> str:
         return "beapro"
     if args.shot and args.shot_script in ROSTER_SCRIPTS:
         return "rosters"
+    if args.shot and args.shot_script in MOD_SCRIPTS:
+        return "mods"
     if args.mode or args.slot or args.shot:
         return args.mode or "franchise"
     return "beapro" if places.only_careers(save_dir) else "rosters" if places.only_rosters(save_dir) else "franchise"
@@ -59,7 +64,7 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     home = store.Home(home.root)
     media.open_game(game_dir)
     # the franchise picker is the first screen; --slot and the shot scripts (except "picker") open a slot directly; the Be a Pro ones open no franchise
-    use_picker = not args.slot and (not args.shot or args.shot_script in ("picker", *BAP_SCRIPTS, *ROSTER_SCRIPTS))
+    use_picker = not args.slot and (not args.shot or args.shot_script in ("picker", *BAP_SCRIPTS, *ROSTER_SCRIPTS, *MOD_SCRIPTS))
     backend = Backend(save_dir, home, args.slot, picker=use_picker)
     qmlRegisterSingletonInstance(Backend, "Nhl27", 1, 0, "App", backend)
     view = ViewMode(backend)                   # GAME VIEW / TRUE VALUES on every page (backend.view)
@@ -113,6 +118,10 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
     qmlRegisterSingletonInstance(ProEdit, "Nhl27", 1, 0, "ProEdit", pro_edit)
     updates = UpdateBoard(backend)             # CHECK FOR UPDATES in the NHL27 menu
     qmlRegisterSingletonInstance(UpdateBoard, "Nhl27", 1, 0, "Updates", updates)
+    presets = PresetsBoard(backend, save_dir, game_dir, allow_start=not args.shot)      # MODS: presets, and NHL 27 started with them
+    qmlRegisterSingletonInstance(PresetsBoard, "Nhl27", 1, 0, "Presets", presets)
+    tuning = TuningBoard(backend, presets)     # their editor
+    qmlRegisterSingletonInstance(TuningBoard, "Nhl27", 1, 0, "Tuning", tuning)
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
@@ -158,10 +167,12 @@ def open_window(app, args, home, save_dir, game_dir=None) -> int:
         runner.view = view
         runner.beapro, runner.pro_edit = beapro, pro_edit
         runner.updates = updates
+        runner.presets, runner.tuning = presets, tuning
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)
         beapro.loadedChanged.connect(runner.maybe_start)
         win.modeChanged.connect(runner.maybe_start)
     code = app.exec()
+    presets.close()
     del engine
     return code
