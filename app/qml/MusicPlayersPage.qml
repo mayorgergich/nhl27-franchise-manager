@@ -47,7 +47,7 @@ Item {
         }
         Row { x: 24; anchors.bottom: parent.bottom; anchors.bottomMargin: 14; spacing: 10
               Txt { text: "WHEN SEVERAL FIT:"; color: "#8D95A6"; font.pixelSize: 17 }
-              Txt { text: "MY PRO  ›  PLAYER  ›  TEAM  ›  ALL TEAMS"; font.pixelSize: 17; color: "#C6CBD6" } }
+              Txt { text: "MY PRO  ›  PLAYER  ›  TEAM  ›  DEFAULT"; font.pixelSize: 17; color: "#C6CBD6" } }
         Field { id: find; objectName: "findMan"; x: 740; y: 12; z: 3; width: 420; hint: "ADD A PLAYER BY NAME"; enabled: !!pp.i.can
                 onTyped: function(w) { Music.findMan(w); hits.currentIndex = 0 }
                 onEntered: if (Music.menFound.length) pp.add(Music.menFound[Math.max(0, hits.currentIndex)].name)

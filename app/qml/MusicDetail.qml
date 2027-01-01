@@ -23,7 +23,7 @@ Panel {
     Row {
         x: 24; y: 82; spacing: 5
         Repeater {
-            model: [["player", "MY PLAYER"], ["song", "FILE"], ["list", "FOLDER"], ["silent", "SILENCE"], ["game", "GAME"]].concat(d.ofTeam ? [["same", "ALL TEAMS"]] : [])
+            model: [["player", "MY PLAYER"], ["song", "FILE"], ["list", "FOLDER"], ["silent", "SILENCE"], ["game", "GAME"]].concat(d.ofTeam ? [["same", "DEFAULT"]] : [])
             Chip { required property var modelData; objectName: "source-" + modelData[0]; text: modelData[1]; height: 38; fontSize: 16; primary: d.kind === modelData[0]
                    enabled_: d.can && (modelData[0] === "same" || (d.l.sources || []).indexOf(modelData[0]) >= 0); onClicked: d.pick(modelData[0]) }
         }

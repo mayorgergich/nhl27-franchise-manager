@@ -1,7 +1,7 @@
 import QtQuick
 import Nhl27
 
-// MUSIC mode: what plays in one team's arena. A line that is not set here plays as for all teams.
+// MUSIC mode: what plays in one team's arena. A line that is not set here is DEFAULT: as in SOUNDTRACK.
 Item {
     id: tp
     readonly property var i: Music.info || ({})
@@ -54,7 +54,8 @@ Item {
               Chip { objectName: "toArena"; visible: !!tp.i.home; height: 36; fontSize: 15; text: "ARENA: " + (tp.i.home || ""); onClicked: Music.team("") }
               Chip { objectName: "musicUndo"; visible: !!tp.i.undo; height: 36; fontSize: 15; text: "UNDO"; onClicked: Music.undo() }
               Chip { objectName: "musicMine"; height: 36; fontSize: 15; text: "MY PLAYER EVERYWHERE"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(true) }
-              Chip { objectName: "musicGame"; height: 36; fontSize: 15; text: "AS ALL TEAMS"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(false) } }
+              Chip { objectName: "musicGame"; height: 36; fontSize: 15; text: "DEFAULT"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(false)
+                     HoverHandler { id: dh } Tip { visible: dh.hovered; text: "All lines of this team as set in SOUNDTRACK" } } }
         Column {
             x: 14; y: 84; width: 802; spacing: 1
             Repeater {
@@ -67,7 +68,7 @@ Item {
                     Repeater {
                         model: g.modelData.keys
                         MusicLine { required property string modelData; key: modelData; width: 802; height: 38; split: 258; sourceW: 360; quiet: v.source === "same"
-                                    note: quiet ? "AS ALL TEAMS" : "ITS OWN"; noteColor: quiet ? "#6C7486" : "#6FB7FF" }
+                                    note: quiet ? "DEFAULT" : "ITS OWN"; noteColor: quiet ? "#6C7486" : "#6FB7FF" }
                     }
                 }
             }
