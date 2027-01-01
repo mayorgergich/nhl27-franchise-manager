@@ -66,7 +66,7 @@ Item {
             visible: sp.own; x: 20; y: 342; spacing: 7
             Line {
                 label: "NAME"
-                Field { id: nameField; objectName: "scorebugName"; width: 420; onTyped: function(t) { Scorebug.set("name", t) } }
+                Field { id: nameField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugName"; width: 420; onTyped: function(t) { Scorebug.set("name", t) } }
             }
             Line {
                 visible: sp.parts; label: "LOGO"
@@ -80,8 +80,8 @@ Item {
             }
             Line {
                 visible: sp.parts && !!sp.d.top; label: "STRIP TEXT"
-                Field { id: leftField; objectName: "scorebugLeft"; width: 420; hint: "LEFT"; onTyped: function(t) { Scorebug.set("left", t) } }
-                Field { id: rightField; objectName: "scorebugRight"; width: 420; hint: "RIGHT"; onTyped: function(t) { Scorebug.set("right", t) } }
+                Field { id: leftField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugLeft"; width: 420; hint: "LEFT"; onTyped: function(t) { Scorebug.set("left", t) } }
+                Field { id: rightField; input.font.capitalization: Font.AllUppercase; objectName: "scorebugRight"; width: 420; hint: "RIGHT"; onTyped: function(t) { Scorebug.set("right", t) } }
             }
             Line {
                 label: "BOXES"
