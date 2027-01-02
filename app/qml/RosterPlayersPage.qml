@@ -325,6 +325,31 @@ Item {
                        tip: "To any club: NHL, AHL, ECHL, PWHL, junior, Europe, alumni. National teams stay as they are. The player's line, power play and penalty kill places go to the best spare of that position on the old club (for NHL clubs also from the AHL club), or to the player in the swap. Tried in the game: swaps and moves between NHL clubs, and Europe to junior." }
             }
             Drop { visible: !!rp.c.dst; width: Math.min(natural, parent.width); label: "SWAP WITH"; value: rp.c.swap || ""; options: rp.c.swapOpts || []; onPicked: (v) => Rosters.setSwap(v) }
+            Rectangle { width: parent.width; height: 1; color: "#30FFFFFF" }
+            Row { spacing: 8
+                  Small { anchors.verticalCenter: parent.verticalCenter; text: "NATIONAL TEAMS"; color: "#8D95A6"; font.pixelSize: 13 }
+                  Info { anchors.verticalCenter: parent.verticalCenter
+                         tip: "The club stays as it is: a national team is an extra place. IN PLACE OF: the new player takes over the lines and the letter of the other one. AS A SPARE: up to 28 players. REMOVE: a spare of the same position takes over." } }
+            Repeater {
+                model: rp.c.squads || []
+                Item {
+                    id: sq
+                    required property var modelData
+                    width: parent.width; height: 32
+                    Txt { id: sqn; width: Math.min(implicitWidth, 400); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: sq.modelData.name; font.pixelSize: 18
+                          color: sq.modelData.state && sq.modelData.state !== "NEW" ? "#9A9AA2" : "white" }
+                    Small { anchors.left: sqn.right; anchors.leftMargin: 12; anchors.right: sqb.left; anchors.rightMargin: 12; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter
+                            text: sq.modelData.state; color: sq.modelData.state === "NEW" ? "#3DDC5A" : "#FFB547"; font.pixelSize: 13 }
+                    Chip { id: sqb; anchors.right: parent.right; text: sq.modelData.undo ? "UNDO" : "REMOVE"; height: 30; fontSize: 14
+                           onClicked: sq.modelData.undo ? Rosters.undoNation(sq.modelData.row) : Rosters.leaveNation(sq.modelData.row) }
+                }
+            }
+            Row {
+                spacing: 10
+                Drop { objectName: "nation"; width: 420; label: "ADD TO"; value: rp.c.nat || "CHOOSE A NATIONAL TEAM"; options: rp.c.natOpts || []; onPicked: (v) => Rosters.setNation(v) }
+                Chip { text: "ADD TO SQUAD"; primary: !!rp.c.nat; enabled_: !!rp.c.nat; height: 38; fontSize: 16; onClicked: Rosters.joinNation() }
+            }
+            Drop { objectName: "nationOut"; visible: !!rp.c.nat; width: Math.min(natural, parent.width); label: "IN PLACE OF"; value: rp.c.natOut || ""; options: rp.c.natOutOpts || []; onPicked: (v) => Rosters.setNationOut(v) }
             Txt { visible: !!rp.i.opMsg; width: parent.width; wrapMode: Text.WordWrap; text: rp.i.opMsg || ""; color: rp.i.opOk ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
         }
         // ---------------------------------------------------------------- NEW PLAYER: a copy of this one

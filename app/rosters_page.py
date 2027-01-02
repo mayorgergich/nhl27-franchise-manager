@@ -53,6 +53,9 @@ class RosterManagerBoard(QObject):
         self._tab = "ratings"                # card: ratings | team | new
         self._dst = -1                       # TEAM tab: destination team number
         self._swap = None                    # TEAM tab: swap partner pid (None = a spare / call-up takes the place)
+        self._nations: list[dict] = []       # the national teams of the open roster (rostermoves.national_teams)
+        self._nat, self._nat_out = -1, None  # TEAM tab: the national team to join, and in whose place (None = as a spare)
+        self._places = None                  # who is where, with the pending edits of national teams (_where)
         self._new = {"first": "", "last": "", "team": None, "clearXf": False}
         self._op_msg = ""
         self._op_ok = True
@@ -167,6 +170,8 @@ class RosterManagerBoard(QObject):
             self._ops = []
             self._cells = {}
             self._teams = RM.movable_teams(self._r.sd.dec)     # every real club (316), not only NHL / AHL
+            self._nations = sorted(RM.national_teams(self._r.sd.dec), key=lambda x: x["fullName"])
+            self._places, self._nat, self._nat_out = None, -1, None
             self._op_msg = ""
             self._sel = -1
             self._rows_cache = None
@@ -231,13 +236,12 @@ class RosterManagerBoard(QObject):
         if self._rows_cache is not None:
             return self._rows_cache
         q = self._search.casefold().strip()
-        out = []
+        out, where, picked = [], self._where()["of"], {x for o in self._ops for x in (o.get("pid"), o.get("out")) if o["op"] in ("join", "leave")}
         for p in self._r.players:
             if self._group != "ALL" and p.group != self._group:
                 continue
-            if self._league != "ALL LEAGUES" and p.extra.get("leagueName", "").upper() != self._league:
-                continue
-            if self._team != "ALL TEAMS" and p.team.upper() != self._team:
+            if (self._league != "ALL LEAGUES" or self._team != "ALL TEAMS") and not any(
+                    self._league in ("ALL LEAGUES", lg) and self._team in ("ALL TEAMS", tm) for lg, tm in where[p.pid]):
                 continue
             if q and q not in p.name.casefold() and q not in p.team.casefold():
                 continue
@@ -248,7 +252,7 @@ class RosterManagerBoard(QObject):
             out.append({"pid": p.pid, "name": p.name.strip().upper(),
                         "team": ("→ " + self._team_name(mv["dst"])) if mv else p.team.upper(), "league": p.league,
                         "pos": self._posn(p), "ovr": self._ovr(p), "tier": pot[0] if pot else 99,
-                        "edited": p.pid in self._edits or bool(mv),
+                        "edited": p.pid in self._edits or bool(mv) or p.pid in picked,
                         "type": R.type_name(p.kind, self._type(p)).upper(), **self._pot_view(p)})
         key = {"ovr": lambda r: (-r["ovr"], r["name"]), "name": lambda r: r["name"],
                "team": lambda r: (r["team"] == "", r["team"], -r["ovr"]), "tier": lambda r: (r["tier"], -r["ovr"])}
@@ -256,10 +260,50 @@ class RosterManagerBoard(QObject):
         self._rows_cache = out
         return out
 
+    def _where(self) -> dict:
+        """Every team a player is on, not only the club: {"of": {pid: {(league, team)}}, "teams": {league: its teams}, "count":
+        {league: players}}, in capitals, with the pending changes of national teams."""
+        if self._places is None:
+            world, of, teams, count = RS._world()["teams"], {}, {}, Counter()
+            skip = {str(t) for t, w in world.items() if w.get("category") in ("custom", "special") or int(t) in RM.ALLSTAR}
+            for p in self._r.players:
+                on = {str(t) for t in self._r.teams_of(p)}
+                for o in self._ops:
+                    if o["op"] == "join":
+                        on = on | {str(o["dst"])} if o["pid"] == p.pid else on - {str(o["dst"])} if o["out"] == p.pid else on
+                    elif o["op"] == "leave" and o["pid"] == p.pid:
+                        on = on - {str(o["src"])}
+                own = (p.extra.get("leagueName", "").upper(), p.team.upper())
+                mine = {(world[t]["leagueName"].upper(), world[t]["name"].upper()) for t in on if t in world and t not in skip}
+                if self._nation(own[1]) is None:            # the club, as the list has it; a national team is in `on`
+                    mine.add(own)
+                of[p.pid] = mine
+                if p.first.startswith("SDB_CLASS"):
+                    continue
+                count.update({lg for lg, _ in mine if lg})
+                for lg, tm in mine:
+                    if tm:
+                        teams.setdefault(lg, set()).add(tm)
+            self._places = {"of": of, "teams": teams, "count": count}
+        return self._places
+
+    def _nation(self, name):
+        """The national team of this name (or number), or None."""
+        return next((x for x in self._nations if name in (x["row"], x["fullName"].upper())), None)
+
+    def _squads_of(self, pid) -> list[int]:
+        on = {x["row"] for x in self._nations} & self._r.teams_of(self._player(pid))
+        for o in self._ops:
+            if o["op"] == "join":
+                on = on | {o["dst"]} if o["pid"] == pid else on - {o["dst"]} if o["out"] == pid else on
+            elif o["op"] == "leave" and o["pid"] == pid:
+                on = on - {o["src"]}
+        return sorted(on)
+
     def _team_name(self, row) -> str:
         if row is None:
             return "FREE AGENT"
-        return next((x["fullName"].upper() for x in self._teams if x["row"] == row), f"TEAM {row}")
+        return next((x["fullName"].upper() for x in (*self._teams, *self._nations) if x["row"] == row), f"TEAM {row}")
 
     def _team_label(self, x) -> str:
         lg = x["league"] if x["league"] in ("NHL", "AHL") else x["leagueName"].upper()
@@ -307,7 +351,7 @@ class RosterManagerBoard(QObject):
         return bool(self._edits or self._ops or self._cells)
 
     def _dirty(self):
-        self._rows_cache = None
+        self._rows_cache = self._places = None
         self._org_cache = None
         self.changed.emit()
         self.cardChanged.emit()
@@ -340,11 +384,10 @@ class RosterManagerBoard(QObject):
             "active": act, "activeWarn": act_warn, "activeSlot": a.get("name", ""),
             "baseMissing": not RS.has_default(),
             "search": self._search, "team": self._team, "group": self._group, "sort": self._sort,
-            "teams": ["ALL TEAMS"] + sorted({p.team.upper() for p in r.players if p.team and (
-                self._league == "ALL LEAGUES" or p.extra.get("leagueName", "").upper() == self._league)}) if r else ["ALL TEAMS"],
+            "teams": ["ALL TEAMS"] + sorted({t for lg, ts in self._where()["teams"].items() if self._league in ("ALL LEAGUES", lg) for t in ts}) if r else ["ALL TEAMS"],
             "league": self._league, "fieldFilter": self._ffilter,
             "leagues": self._leagues(),
-            "editedPlayers": len(set(self._edits) | {o["pid"] for o in self._ops if o["op"] == "move"})
+            "editedPlayers": len(set(self._edits) | {o["pid"] for o in self._ops if o["op"] != "create"})
                              + sum(1 for o in self._ops if o["op"] == "create"), "editedFields": n_fields,
             "editedTeams": len(teams), "pending": self.pending(),
             "tab": self._tab, "opMsg": self._op_msg, "opOk": self._op_ok,
@@ -363,11 +406,11 @@ class RosterManagerBoard(QObject):
     info = Property("QVariantMap", _get_info, notify=changed)
 
     def _leagues(self) -> list[str]:
-        return ["ALL LEAGUES", *sorted({x.upper() for p in (self._r.players if self._r else ()) if (x := p.extra.get("leagueName"))})]
+        return ["ALL LEAGUES", *sorted(self._where()["count"] if self._r else ())]
 
     def _league_counts(self) -> list[dict]:
         """The open roster's leagues, NHL and AHL first, then the biggest."""
-        n = Counter(x.upper() for p in (self._r.players if self._r else ()) if (x := p.extra.get("leagueName")) and not p.first.startswith("SDB_CLASS"))
+        n = self._where()["count"] if self._r else {}
         first = {"NHL": 0, "AHL": 1}
         return [{"name": k, "count": v} for k, v in sorted(n.items(), key=lambda kv: (first.get(kv[0], 2), -kv[1], kv[0]))]
 
@@ -440,6 +483,7 @@ class RosterManagerBoard(QObject):
             "newXf": "  ·  ".join(f"{CH.XF_NAMES.get(x, f'X-FACTOR {x}')} (TIER {tier})" for x, tier in RS.xfactors(self._r, p))
                      or "NONE", "clearXf": self._new["clearXf"],
             "swapOpts": self._swap_opts(p), "swap": self._swap_label(),
+            **self._squad_card(p),
             "newFirst": self._new["first"], "newLast": self._new["last"],
             "newTeam": self._team_name(self._new["team"]) if self._new["team"] is not None else "FREE AGENT",
             "newTeamOpts": ["FREE AGENT"] + [self._team_label(x) for x in self._teams],
@@ -606,6 +650,35 @@ class RosterManagerBoard(QObject):
         q = self._player(self._swap) if self._swap is not None else None
         return f"{q.pos} · {q.name.upper()} · {self._r.overall(q)}" if q else self.NO_SWAP
 
+    AS_SPARE = "NOBODY: AS A SPARE"
+
+    def _squad_cands(self, p):
+        """Who could make room for p on the chosen national team: everybody there who plays the same position."""
+        if self._nat < 0:
+            return []
+        return sorted((q for q in self._r.players if q.group == p.group and q.pid != p.pid and self._nat in self._squads_of(q.pid)), key=lambda q: -self._r.overall(q))
+
+    def _squad_label(self, q) -> str:
+        return f"{q.pos} · {q.name.strip().upper()} · {self._r.overall(q)}"
+
+    def _squad_card(self, p) -> dict:
+        on, out = self._squads_of(p.pid), self._player(self._nat_out) if self._nat_out is not None else None
+        new = {o["dst"] for o in self._ops if o["op"] == "join" and o["pid"] == p.pid}
+        gone = [(t, n) for t, n in self._squads_gone(p.pid)]
+        return {"squads": [{"row": t, "name": self._team_name(t), "state": "NEW" if t in new else "", "undo": t in new} for t in on]
+                          + [{"row": t, "name": self._team_name(t), "state": why, "undo": True} for t, why in gone],
+                "nat": self._team_label(self._nation(self._nat)) if self._nat >= 0 else "",
+                "natOpts": [self._team_label(x) for x in self._nations if x["row"] not in on],
+                "natOut": self._squad_label(out) if out else self.AS_SPARE,
+                "natOutOpts": [self.AS_SPARE] + [self._squad_label(q) for q in self._squad_cands(p)]}
+
+    def _squads_gone(self, pid) -> list[tuple]:
+        """The national teams the pending edits take the player off: (team, how)."""
+        on = self._squads_of(pid)
+        return [(t, "REMOVED" if o["op"] == "leave" else f"REPLACED BY {self._player(o['pid']).name.strip().upper()}") for o in self._ops
+                for t in [o["src"] if o["op"] == "leave" and o["pid"] == pid else o["dst"] if o["op"] == "join" and o["out"] == pid else None]
+                if t is not None and t not in on]
+
     def _move_text(self, o) -> str:
         p = self._player(o["pid"])
         s = f"MOVE TO {self._team_name(o['dst'])}"
@@ -647,6 +720,11 @@ class RosterManagerBoard(QObject):
                 typ = o["fields"].get(f"{'yvSd' if kind == 'skater' else 'yuHm'}.sFgQ", self._player(o["template"]).ptype)
                 out.append({"pid": o["template"], "name": f"{o['first']} {o['last']}".upper(), "team": "NEW PLAYER", "ovr": str(o["ovr"]), "op": i,
                             "text": f"{o['pos']} · {R.type_name(kind, typ).upper()} · {self._team_name(o.get('team'))}"})
+            elif o["op"] in ("join", "leave"):
+                p, q = self._player(o["pid"]), self._player(o.get("out"))
+                out.append({"pid": o["pid"], "name": p.name.strip().upper(), "team": p.team.upper(), "logo": MD.club_logo(p.team), "ovr": "", "op": i,
+                            "text": f"OFF {self._team_name(o['src'])}" if o["op"] == "leave" else f"TO {self._team_name(o['dst'])}"
+                                    + (f" · IN PLACE OF {q.name.strip().upper()}" if q else " · AS A SPARE")})
             elif o["op"] == "move":
                 p = self._player(o["pid"])
                 out.append({"pid": o["pid"], "name": p.name.strip().upper() if p else str(o["pid"]), "team": p.team.upper() if p else "", "logo": MD.club_logo(p.team) if p else "",
@@ -699,6 +777,7 @@ class RosterManagerBoard(QObject):
             self._sel = pid
             self._ovr_msg = self._op_msg = ""
             self._dst, self._swap = -1, None
+            self._nat, self._nat_out = -1, None
             self.changed.emit()
             self.cardChanged.emit()
 
@@ -943,6 +1022,58 @@ class RosterManagerBoard(QObject):
             self._op_msg = ""
             self._dirty()
 
+    # ------------------------------------------------------------------ national teams
+    @Slot(str)
+    def setNation(self, label):
+        self._nat = next((x["row"] for x in self._nations if self._team_label(x) == label), -1)
+        self._nat_out, self._op_msg = None, ""
+        self.changed.emit()
+        self.cardChanged.emit()
+
+    @Slot(str)
+    def setNationOut(self, label):
+        p = self._player(self._sel)
+        self._nat_out = next((q.pid for q in (self._squad_cands(p) if p else []) if self._squad_label(q) == label), None)
+        self.cardChanged.emit()
+
+    def _squad_ops(self, ops, done) -> None:
+        err = self._try_ops(ops)
+        if err:
+            self._op_msg, self._op_ok = f"NOT POSSIBLE: {err}".upper(), False
+        else:
+            self._ops, self._op_msg, self._op_ok = ops, done, True
+            self._nat, self._nat_out = -1, None
+        self._dirty()
+
+    @Slot()
+    def joinNation(self):
+        p = self._player(self._sel)
+        if p is None or self._nat < 0:
+            return
+        self._squad_ops([*self._ops, {"op": "join", "pid": p.pid, "dst": self._nat, "out": self._nat_out}], f"ADDED TO {self._team_name(self._nat)}")
+
+    @Slot(int)
+    def leaveNation(self, team):
+        p = self._player(self._sel)
+        if p is not None and team in self._squads_of(p.pid):
+            self._squad_ops([*self._ops, {"op": "leave", "pid": p.pid, "src": team}], f"REMOVED FROM {self._team_name(team)}")
+
+    @Slot(int)
+    def undoNation(self, team):
+        """Take back the last pending edit that put the player on this national team or took him off."""
+        i = next((i for i, o in reversed(list(enumerate(self._ops))) if o["op"] == "join" and o["dst"] == team and self._sel in (o["pid"], o["out"])
+                  or o["op"] == "leave" and o["src"] == team and o["pid"] == self._sel), None)
+        if i is not None:
+            self._drop_op(i)
+
+    def _drop_op(self, i):
+        """One pending operation less; later ones may need it (somebody put in the place of a player it added)."""
+        ops = self._ops[:i] + self._ops[i + 1:]
+        if self._ops[i]["op"] in ("join", "leave") and ops:
+            return self._squad_ops(ops, "")
+        self._ops, self._op_msg = ops, ""
+        self._dirty()
+
     @Slot(str, str)
     def setNew(self, key, value):
         if key in ("first", "last"):
@@ -975,8 +1106,9 @@ class RosterManagerBoard(QObject):
     @Slot(int)
     def removeOp(self, i):
         if 0 <= i < len(self._ops):
-            del self._ops[i]
-            self._dirty()
+            self._drop_op(i)
+            if not self._op_ok and self._op_msg:
+                self.b.toast.emit(self._op_msg.capitalize(), "error")
 
     @Slot()
     def revertPlayer(self):

@@ -37,7 +37,7 @@ SCHEMA = {
              ("playerstyle", "styl", 4), ("rosterstatus", "rsta", 1)] + [(n, c, 1) for n, c in SPOTS],
     "caBZ": [("index", "qEfv", 16), ("playerid", "qFky", 16), ("table", "tabl", 2)], "QEoV": [("playerindex", "TWSX", 16)],
     "LScw": [("team", "BSXd", 10), ("jerseynumber", "jrsy", 7)], "sayM": [("playerid", "qFky", 16)],
-    "ttOk": [("index", "qEfv", 10), ("nickname", "nHXc", 160), ("cityname", "city", 160), ("artabbr", "abbr", 40), ("ahlaffiliate", "affi", 8)]}
+    "ttOk": [("index", "qEfv", 10), ("nickname", "nHXc", 160), ("cityname", "city", 160), ("artabbr", "abbr", 40), ("ahlaffiliate", "affi", 8), ("active", "actv", 1)]}
 CLUBS = {0: "Alba Owls", 1: "Bree Foxes", 36: "Alba Owlets", 37: "Bree Cubs", 100: "Norrby IF", 101: "Tavla HK", 200: "Westland"}
 POOL_ID, POOL_ENTRY = 57010, 56600                       # a custom player of the game: numbers of its special range
 
@@ -70,7 +70,7 @@ def made_up_roster() -> bytes:
     rows = {n: [] for n in SCHEMA}
     for t in [*range(68), 100, 101, 200]:
         rows["ttOk"].append({"index": t, "nickname": CLUBS.get(t, f"Club {t}"), "cityname": CLUBS.get(t, f"Club {t}").split()[0],
-                             "artabbr": f"C{t}", "ahlaffiliate": t + 37 if t < 32 else 0})
+                             "artabbr": f"C{t}", "ahlaffiliate": t + 37 if t < 32 else 0, "active": 1})
 
     def player(pid, club, n, pos):
         goalie = pos == 4
@@ -465,6 +465,91 @@ class Rosters(unittest.TestCase):
             self.default.build_db({}, [{"op": "move", "pid": 196, "dst": 100}])
         with self.assertRaisesRegex(ValueError, "on no club"):
             self.default.build_db({}, [{"op": "move", "pid": 244, "dst": None}])
+
+    # ---------------------------------------------------------------- national teams
+    def squad(self, db):
+        """{player: sheet row} of the national team: everybody who dresses for Alba in the made-up roster."""
+        m = RM._model(bytearray(db))
+        return m, {m.pid(d): d for d in m.u if d[m.C["team"]] == 200}
+
+    def test_a_player_takes_a_place_on_a_national_team(self):
+        m0, was = self.squad(self.db)
+        m, now = self.squad(self.default.build_db({}, [{"op": "join", "pid": 124, "dst": 200, "out": 100}]))
+        self.assertEqual(set(now), set(was) - {100} | {124})
+        a, b = was[100], now[124]
+        self.assertEqual({m.xname[k] for k in a if a[k] != b[k]} - {"key", "playerindex", "playerstyle", "jersey"}, set())       # the lines and the letter
+        self.assertEqual(sum(d[m.C["captain"]] == 1 for d in now.values()), 1)
+        for pid in (100, 124):                               # clubs, numbers and the player records stay
+            club = [d for d in m.u if m.pid(d) == pid and d[m.C["team"]] != 200]
+            self.assertEqual([d[m.C["team"]] for d in club], [0 if pid == 100 else 1])
+        self.assertEqual(m.r.rows("cPbu"), m0.r.rows("cPbu"))
+
+    def test_spares_join_and_leave(self):
+        ops = [{"op": "join", "pid": 124 + n, "dst": 200, "out": None} for n in range(8)]
+        m, now = self.squad(self.default.build_db({}, ops))
+        self.assertEqual((len(now), sum(d[m.C["rosterstatus"]] for d in now.values())), (28, 20))
+        with self.assertRaisesRegex(ValueError, "full"):
+            self.default.build_db({}, [*ops, {"op": "join", "pid": 132, "dst": 200, "out": None}])
+        m, now = self.squad(self.default.build_db({}, [*ops, {"op": "leave", "pid": 100, "src": 200}]))                          # a spare takes the lines
+        self.assertEqual((100 in now, len(now), sum(d[m.C["rosterstatus"]] for d in now.values())), (False, 27, 20))
+
+    def test_national_teams_refuse(self):
+        for op, why in (({"op": "leave", "pid": 100, "src": 200}, "no spare"), ({"op": "leave", "pid": 118, "src": 200}, "two goalies"),
+                        ({"op": "join", "pid": 100, "dst": 200, "out": None}, "already"), ({"op": "join", "pid": 124, "dst": 200, "out": 118}, "another position"),
+                        ({"op": "join", "pid": 124, "dst": 200, "out": 125}, "not on"), ({"op": "join", "pid": 124, "dst": 1, "out": None}, "not a national team"),
+                        ({"op": "leave", "pid": 124, "src": 200}, "not on")):
+            with self.assertRaisesRegex(ValueError, why):
+                self.default.build_db({}, [op])
+
+    def test_a_free_agent_on_a_national_team_only(self):
+        """Main team = the national team, as in the game's own roster; off it again: a free agent as before."""
+        there = self.save(ops=[{"op": "join", "pid": 244, "dst": 200, "out": None}])
+        r = RS.Roster(self.saves / there["slot"])
+        self.assertEqual([(m["team"], m["primary"]) for m in r.memberships(r.by_pid[244])], [(200, True)])
+        m = RM._model(bytearray(r.build_db({}, [{"op": "leave", "pid": 244, "src": 200}])))
+        self.assertEqual((m.r.g("cPbu", m.bio[244], "team"), m.r.n("QEoV")), (0, 1))
+
+    def test_pages_show_and_change_a_national_team(self):
+        rm = self.board()
+        rm.openRoster("base")
+        self.assertIn(("NATIONAL TEAMS (MEN)", 20), [(x["name"], x["count"]) for x in rm.leagues])
+        rm.setLeague("NATIONAL TEAMS (MEN)")
+        self.assertEqual((rm.info["teams"], rm.info["matches"]), (["ALL TEAMS", "WESTLAND"], 20))
+        rm.setTeam("WESTLAND")
+        self.assertEqual({x["team"] for x in rm.rows}, {"ALBA OWLS"})                                # on their clubs, and listed here
+        rm.select(124)
+        rm.setNation(rm.card["natOpts"][0])
+        rm.setNationOut(next(x for x in rm.card["natOutOpts"] if "TEST100 " in x))
+        rm.joinNation()
+        self.assertTrue(rm.info["opOk"], rm.info["opMsg"])
+        self.assertEqual((rm.info["matches"], [x["state"] for x in rm.card["squads"]]), (20, ["NEW"]))
+        self.assertIn(124, [x["pid"] for x in rm.rows])
+        self.assertEqual([x["text"] for x in rm.changes], ["TO WESTLAND · IN PLACE OF ÅKE0 TEST100"])
+        rm.select(100)
+        self.assertEqual([(x["state"], x["undo"]) for x in rm.card["squads"]], [("REPLACED BY ÅKE0 TEST124", True)])
+        rm.undoNation(200)
+        self.assertEqual((rm.info["pending"], [x["state"] for x in rm.card["squads"]]), (False, [""]))
+        rm.leaveNation(200)
+        self.assertFalse(rm.info["opOk"])                                                           # nobody to take the lines
+        rm.select(124)
+        rm.setNation(rm.card["natOpts"][0])
+        rm.joinNation()
+        rm.select(100)
+        rm.leaveNation(200)
+        self.assertEqual((len(rm._ops), rm.info["opOk"]), (2, True))
+        rm.removeOp(0)                                                                               # the spare is needed
+        self.assertEqual(len(rm._ops), 2)
+        rm._save()
+        self.assertTrue(rm.info["msgOk"], rm.info["msg"])
+        rm.setLeague("NATIONAL TEAMS (MEN)")
+        self.assertEqual((rm.info["matches"], {100, 124} & {x["pid"] for x in rm.rows}), (20, {124}))
+
+    def test_csv_of_a_national_team_has_everybody(self):
+        from nhl27core import rostercsv as RC
+        op = {"op": "join", "pid": 124, "dst": 200, "out": 100}
+        files = RC.export(self.default, self.d / "nat", league="NATIONAL TEAMS (MEN)")
+        self.assertEqual(sum(n for _, n in files), 20)
+        self.assertEqual(RC.read(self.default, [str(f) for f, _ in files], {}, [op])["ops"], [op])    # an import keeps the pending ones
 
     # ---------------------------------------------------------------- downloaded rosters
     def test_encrypted_and_broken_rosters_do_not_open(self):

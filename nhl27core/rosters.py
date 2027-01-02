@@ -220,17 +220,22 @@ class Roster:
                 best[pid] = (rank, (league, names[team]))
         return {pid: v for pid, (_, v) in best.items()}
 
-    def memberships(self, p: RPlayer) -> list[dict]:
-        """Every team row of the player: [{team, name, league, category, primary}] (ttOk by index; a player can be on
-        a club, a national team, all-star and alumni teams at once)."""
-        u, c = self.db.table("ulGe"), self.db.table("caBZ")
-        if not hasattr(self, "_entries"):
+    def teams_of(self, p: RPlayer) -> set[int]:
+        """The numbers of all teams the player is on."""
+        if not hasattr(self, "_mem"):
+            u, c = self.db.table("ulGe"), self.db.table("caBZ")
             self._entries = {c.get(i, "qEfv"): c.get(i, "qFky") for i in range(c.cur_records)}
             self._mem: dict[int, list[int]] = {}
             for i in range(u.cur_records):
                 pid = self._entries.get(u.get(i, "TWSX"))
                 if pid is not None:
                     self._mem.setdefault(pid, []).append(u.get(i, "BSXd"))
+        return set(self._mem.get(p.pid, []))
+
+    def memberships(self, p: RPlayer) -> list[dict]:
+        """Every team row of the player: [{team, name, league, category, primary}] (ttOk by index; a player can be on
+        a club, a national team, all-star and alumni teams at once)."""
+        self.teams_of(p)
         bio = self.db.table("cPbu")
         row = self._bio_row(p.pid)
         prim = bio.get(row, "BSXd") - 1 if row is not None else -1
@@ -367,7 +372,8 @@ class Roster:
         """changes: {pid: {code: value}} (rating codes, AMoQ, feBm) -> a new database: ratings set, overall and the
         categories recalculated, potential set; then `ops` in order (nhl27core.rostermoves, VERIFIED loading in-game):
         {"op": "move", "pid", "dst" (team number), "swap" (pid or None)} and {"op": "create", "first",
-        "last", "template" (pid), "team" (team number or None = free agent)}; every TDB checksum recomputed. Refused
+        "last", "template" (pid), "team" (team number or None = free agent)}; national teams: "join" and "leave"
+        (rosterbatch); every TDB checksum recomputed. Refused
         when the moves leave a consistency problem the source roster did not have."""
         return self._build(changes, ops)[0]
 
@@ -869,7 +875,7 @@ def _saved(home, event: str, r: Roster, slot: str, title: str, changes, ops, jer
     players = len(set(changes) | {o.get("newPid", o.get("pid")) for o in ops})
     home.log({"event": event, "slot": slot, "title": title, "from": r.slot.name, "players": len(changes),
               "fields": sum(len(v) for v in changes.values()), "moves": sum(o["op"] == "move" for o in ops),
-              "created": sum(o["op"] == "create" for o in ops), "jerseys": len(jerseys[0]), "jerseysOut": len(jerseys[1]),
+              "created": sum(o["op"] == "create" for o in ops), "squads": sum(o["op"] in ("join", "leave") for o in ops), "jerseys": len(jerseys[0]), "jerseysOut": len(jerseys[1]),
               "cells": len(cells or ()), "menus": len(menus or ()),
               "built": len(built[0]), "builtOut": len(built[1]), "logos": len(logos or ())})
     return {"slot": slot, "title": title, "players": players}
@@ -884,8 +890,13 @@ def _verify(r: Roster, changes: dict[int, dict], ops: list[dict]) -> None:
             got.update({f"{f['table']}.{f['code']}": f["value"] for f in r.field_rows(p)})
         if any(got.get(k) != v for k, v in ch.items()):
             raise ValueError(f"verification failed for {p.name}")
-    want = {}                                             # player -> the team the last move put them on (None: no team)
+    want, squads = {}, {}                                 # player -> the team the last move put them on (None: no team)
     for o in ops:
+        if o["op"] in ("join", "leave"):
+            squads[o["pid"], o["dst"] if o["op"] == "join" else o["src"]] = o["op"] == "join"
+            if o.get("out") is not None:
+                squads[o["out"], o["dst"]] = False
+            continue
         want[o.get("newPid", o.get("pid"))] = o["dst"] if o["op"] == "move" else o.get("team")
         if o.get("swap") is not None:
             want.pop(o["swap"], None)
@@ -893,3 +904,6 @@ def _verify(r: Roster, changes: dict[int, dict], ops: list[dict]) -> None:
         p = r.by_pid.get(pid)
         if p is None or team is not None and team not in {m["team"] for m in r.memberships(p)}:
             raise ValueError(f"verification failed: {p.name if p else pid} is not where the edit put them")
+    for (pid, team), on in squads.items():
+        if (team in {m["team"] for m in r.memberships(r.by_pid[pid])}) != on:
+            raise ValueError(f"verification failed: {r.by_pid[pid].name} is not where the edit put them")

@@ -16,7 +16,7 @@ Pick the club on **ROSTERS > TEAMS** and change it there. Names go into the game
 
 ## If it doesn't work
 
-- **No names to change:** national teams keep theirs.
+- **No names to change:** national teams keep theirs. To change who plays for them, see [Edit a roster](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Edit-a-roster-and-load-it-in-the-game).
 - **The old name shows:** the game was not started from NHL 27 Manager, or on Windows Faceoff still starts the normal folder. The commentators and the ice always keep the old name.
 - **The old colours show:** the roster is not the active one (step 7).
 - **No GOAL HORN to choose:** it shows only while the club plays in its own arena.

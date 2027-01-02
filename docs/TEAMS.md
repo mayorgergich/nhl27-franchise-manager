@@ -20,6 +20,7 @@ Change a club of any league: give it a new name, other colours, another goal hor
 
 ## National teams
 
+- **Change who plays:** that is on **PLAYERS**, not here: open a player's **TEAM** tab. [How it works](ROSTERS.md)
 - **Play a tournament in an NHL arena:** choose one under **HOME ARENA** for each national team. The team at home decides where a game is played.
 - Canada, for example, is four teams: men, juniors, men's and women's World Championship. Each is set on its own.
 - Their names stay as they are.

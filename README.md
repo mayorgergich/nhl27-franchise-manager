@@ -61,7 +61,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 
 - **Edit** anyone in any league: ratings, overall, potential and next season's growth, and nearly every other value the roster holds
 - **Move or swap** players between clubs, and **make new players**
-- **Teams:** a club's names, colours, helmets, gloves, goal horn and arena. National teams can have other colours, gear, goal horns and arenas
+- **Teams:** a club's names, colours, helmets, gloves, goal horn and arena. National teams can have other players, colours, gear, goal horns and arenas
 - **Headshots:** your own photo for any player, one by one or a whole folder at once
 - **Spreadsheets (CSV):** export and import whole leagues, with trades, signings, releases and new players
 - Saved as a new custom roster, or over one of yours, to play with and start a franchise with

@@ -4,7 +4,8 @@ Creates and moves give what rostermoves' single functions give (loaded in the ga
 (contractstatus), which the game's own rosters keep equal to "an NHL club holds the rights".
 
 Operations: {"op": "create", "first", "last", "template", "team" (number or None = free agent), "clearXf"} and {"op": "move",
-"pid", "dst" (team number, None = released to the free agents)}; moving a player who is on no club signs him."""
+"pid", "dst" (team number, None = released to the free agents)}; moving a player who is on no club signs him. National teams:
+{"op": "join", "pid", "dst", "out" (the player whose place it is, or None = a spare)} and {"op": "leave", "pid", "src"}; the club stays."""
 from __future__ import annotations
 
 from . import gamedata
@@ -13,6 +14,7 @@ from . import rostermoves as RM
 
 CLUBS = ("pro", "europe", "junior")
 SHEET = 40                                              # rows a team has room for
+SQUAD = 28                                              # players on a national team: the most on one in the game's own roster
 CONTRACT = (["contractdollars", "contractlength", "contractismultiyear", "contractis2way", "extensiondollars", "extensionlength", "extensionis2way",
              "retainedsalarytrades"] + [f"contractclause{k}" for k in range(10)] + [f"contractclausemntcnumteams{k}" for k in range(10)])
 XF = ("wmid", "owxo", "nlFL", "QaBX", "dlTn", "IzJi")   # the three X-Factors and their tiers
@@ -231,10 +233,75 @@ def _create(buf, ops):
     m.commit()
 
 
+def _squad(m, team) -> list[dict]:
+    if RM._category(team) != "national" or team not in m.r.trow or RM._world(team).get("sheet") != "full":
+        raise RM.RosterEditError(f"{RM._tname(m, team)} is not a national team")
+    return [d for d in m.u if d[m.C["team"]] == team]
+
+
+def _member(m, pid, team):
+    d = next((d for d in _squad(m, team) if m.pid(d) == pid), None)
+    if d is None:
+        raise RM.RosterEditError(f"{m.name(pid)} is not on {RM._tname(m, team)}")
+    return d
+
+
+def _gone(m, pid, row):
+    """After `row` of a national team was taken away: whose main team it was gets another one, and nobody is left on nothing."""
+    C, r = m.C, m.r
+    listed = any(m.entry.get(r.g("QEoV", k, "playerindex")) == pid for k in range(r.n("QEoV")))
+    left = rows_of(m, pid)
+    if not left and not listed:
+        RM._add_free_agent(r, row[C["playerindex"]])
+    if _bio(m, pid, "team") == row[C["team"]] + 1:
+        new = club_row(m, pid) or next(iter(left), None)
+        _bio(m, pid, "team", new[C["team"]] + 1 if new else 0)
+
+
+def _join(m, pid, team, out=None):
+    """Onto a national team, with a roster entry and a number of its own there; the club and everything else stay."""
+    C, squad = m.C, _squad(m, team)
+    if any(m.pid(d) == pid for d in squad):
+        raise RM.RosterEditError(f"{m.name(pid)} is on {RM._tname(m, team)} already")
+    places = {"flags": {}, "captain": 0, "rs": 0}
+    if out is None:
+        if len(squad) >= SQUAD:
+            raise RM.RosterEditError(f"{RM._tname(m, team)} is full ({SQUAD} players): choose whose place it is")
+    else:
+        old = _member(m, out, team)
+        if RM.GROUP[m.pos(pid)] != RM.GROUP[m.pos(out)]:
+            raise RM.RosterEditError(f"{m.name(out)} plays another position")
+        places = RM._slotinfo(m, old)
+        m.u = [d for d in m.u if d is not old]
+        _gone(m, out, old)
+    entry = RM._add_entry(m.r, pid)
+    m.entry[entry] = pid
+    _sheet_row(m, pid, team, entry, RM._free_jersey(m, team, _bio(m, pid, "jersey") or 1, pid))
+    RM._apply_slots(m, m.u[-1], places)
+    if not _bio(m, pid, "team"):                            # a free agent: the game's own have the national team there
+        _bio(m, pid, "team", team + 1)
+
+
+def _leave(m, pid, team):
+    """Off a national team; a spare of the position takes the lines."""
+    row = _member(m, pid, team)
+    if m.pos(pid) == 4 and sum(m.pos(m.pid(d)) == 4 for d in _squad(m, team)) <= 2:
+        raise RM.RosterEditError(f"{RM._tname(m, team)} needs two goalies: add another one in this place")
+    try:
+        _off(m, row, pid)
+    except RM.RosterEditError:
+        raise RM.RosterEditError(f"{RM._tname(m, team)} has no spare for {m.name(pid)}: add another player in this place") from None
+    _gone(m, pid, row)
+
+
 def _one(m, o):
-    pid, dst = o["pid"], o["dst"]
+    pid, dst = o["pid"], o.get("dst")
     if pid not in m.bio:
         raise RM.RosterEditError(f"unknown player id {pid}")
+    if o["op"] == "join":
+        return _join(m, pid, dst, o.get("out"))
+    if o["op"] == "leave":
+        return _leave(m, pid, o["src"])
     if dst is None:
         _release(m, pid)
     elif club_row(m, pid) is None:

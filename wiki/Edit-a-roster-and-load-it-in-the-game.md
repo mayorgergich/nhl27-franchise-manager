@@ -13,6 +13,15 @@ Change players under **ROSTERS**, save the roster, then choose it in the game un
 
 Changing a roster you saved before? **SAVE OVER** replaces it, after a backup.
 
+## Change a national team
+
+1. On **PLAYERS**, choose the team under **TEAM**, for example the USA juniors. You see the whole squad.
+2. Find the player you want to add and open the **TEAM** tab.
+3. Choose the national team at **ADD TO**. At **IN PLACE OF**, choose whose place they take, or leave it at **NOBODY: AS A SPARE**.
+4. Click **ADD TO SQUAD**. To take someone off, click **REMOVE** on their own **TEAM** tab.
+
+Players keep their club. They can only replace someone in the same position group: forward, defender or goalie. A squad has room for 28 players.
+
 ## If it doesn't work
 
 - **You see no change in the game:** the roster is not the active one (step 5). Franchises you already started keep their own players: [edit the franchise](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Edit-a-franchise) instead.

@@ -1745,7 +1745,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "report": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "design": None, "heads": None, "guidebug": None, "guidejersey": None, "guideheads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "squads": None, "teamedit": None, "presets": None, "report": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "design": None, "heads": None, "guidebug": None, "guidejersey": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1768,6 +1768,7 @@ class ShotRunner(QObject):
             (lambda: self._edit_click_steps(nav)) if script == "editclicks" else \
             (lambda: self._roster_steps(nav)) if script == "rosters" else \
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
+            (lambda: self._squad_steps(nav)) if script == "squads" else \
             (lambda: self._head_steps(nav)) if script == "heads" else \
             (lambda: self._teamedit_steps(nav)) if script == "teamedit" else \
             (lambda: self._guide_steps(nav)) if script in ("guidebug", "guidejersey", "guideheads") else \
@@ -2366,6 +2367,51 @@ class ShotRunner(QObject):
                 ("rosters-csv-library", lambda: nav("rlibrary")), (".rosters-csv-back", lambda: nav("rsave")),
                 (".rosters-discard", lambda: (rm.discard(), rm.setGroup("ALL")))]
 
+    def _squad_steps(self, nav):
+        """National teams in ROSTERS with a real mouse: the whole squad is listed, somebody takes a place, joins, leaves. Saves a new roster: copies only."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        w, rm, keep, team = self.win, self.rosters, {}, "USA - MENS JUNIORS"
+        at, move, click, want = self._mouse()
+
+        def pick(text):
+            """The option of the open drop-down that starts with `text`."""
+            for c in text:
+                QTest.keyClick(w, c)
+            QTest.keyClick(w, Qt.Key.Key_Return)
+
+        def squad():
+            return {p.pid for p in rm._r.players if rm._nation(team)["row"] in rm._squads_of(p.pid)}
+
+        def star(n):
+            """A good forward of an NHL club who is not on the team, found by name."""
+            on = squad()
+            p = sorted((p for p in rm._r.players if p.league == "NHL" and p.group == "F" and p.pid not in on), key=lambda p: (-rm._r.overall(p), p.pid))[n]
+            rm.showLeague("ALL LEAGUES")
+            rm.setSearch(p.name.strip())
+            keep[n] = p
+
+        def choose(n):
+            return [(".a", lambda: star(n)), (".a", lambda: click(keep[n].name.strip().upper(), ymin=270, xmin=90)), (".a", lambda: click("TEAM", ymin=290, ymax=340)),
+                    (".a", lambda: click("CHOOSE A NATIONAL TEAM")), (".a", lambda: pick("usa - mens jun")), (".a", lambda: want("typing finds the team", rm.card["nat"].split(" · ")[0], team))]
+        return [(".l", lambda: nav("rlibrary")), ("squads-library", lambda: click("WORLD JUNIORS", xmin=1000)),
+                (".l", lambda: want("the league leads to all of its players", (w.property("page"), rm.info["matches"]), ("rplayers", next(x["count"] for x in rm.leagues if x["name"] == "WORLD JUNIORS")))),
+                (".l", lambda: click("ALL TEAMS")), (".l", lambda: pick("usa")),
+                ("squads-team", lambda: (keep.update(was=squad()), want("the whole squad", (rm.info["matches"], rm.info["matches"] > 20), (len(keep["was"]), True)))),
+                *choose(0), (".s", lambda: click(rm.AS_SPARE)), ("squads-places", lambda: pick(rm.card["natOutOpts"][1])),
+                ("squads-chosen", lambda: (keep.update(out=rm._nat_out), want("in place of", rm.card["natOut"], rm.card["natOutOpts"][1]))),
+                (".s", lambda: click("ADD TO SQUAD")), ("squads-swapped", lambda: want("the place is taken", (rm.info["opOk"], squad()), (True, keep["was"] - {keep["out"]} | {keep[0].pid}))),
+                *choose(1), (".j", lambda: click("ADD TO SQUAD")), (".j", lambda: want("one more as a spare", len(squad()), len(keep["was"]) + 1)),
+                (".u", lambda: click("UNDO")), (".u", lambda: want("undone", len(rm._ops), 1)),
+                *choose(1), (".j", lambda: click("ADD TO SQUAD")),
+                (".r", lambda: rm.select(next(p.pid for p in sorted((rm._player(x) for x in squad() if rm._player(x).group == "F"), key=lambda p: (rm._r.overall(p), p.pid)) if p.pid not in (keep[0].pid, keep[1].pid)))),
+                (".r", lambda: (keep.update(off=rm._sel), click("REMOVE"))), ("squads-removed", lambda: want("removed", (rm.info["opOk"], keep["off"] in squad(), len(rm._ops)), (True, False, 3))),
+                (".v", lambda: nav("rsave")), ("squads-save", lambda: want("three edits listed", [x["text"].startswith(("TO " + team, "OFF " + team)) for x in rm.changes], [True] * 3)),
+                (".v", lambda: (keep.update(now=squad()), click("SAVE NEW ROSTER  ⟶"))), (".v", lambda: None), (".v", lambda: None),
+                ("squads-saved", lambda: want("saved and read back", (rm.info["msgOk"], rm._ops, squad() == keep["now"]), (True, [], True))),
+                (".e", lambda: nav("rlibrary")), (".e", lambda: click("WORLD JUNIORS", xmin=1000)), (".e", lambda: click("ALL TEAMS")), (".e", lambda: pick("usa")),
+                ("squads-after", lambda: want("the new squad is listed", ({x["pid"] for x in rm.rows}, rm.card != {}), (keep["now"], True)))]
+
     def _roster_click_steps(self, nav):
         """A roster edited and saved with a real mouse and keyboard. Writes a new roster into the save folder: copies only."""
         from PySide6.QtCore import Qt
@@ -2556,7 +2602,7 @@ class ShotRunner(QObject):
                 ("editclicks-edited", lambda: want("changes", pe.info["count"], len(had["xf"]) and 6)),
                 (".f", lambda: click("SAVE 6 CHANGES")), ("editclicks-ask", lambda: want("the dialog", pe.info["save"]["state"], "ask")),
                 (".f", lambda: want("still nothing written", store.slot_hash(bp.save_dir / bp.info["slot"]), had["hash"])),
-                (".g", lambda: click("SAVE")), (".g", lambda: None),
+                (".g", lambda: click("SAVE", ymin=300)), (".g", lambda: None),
                 ("editclicks-saved", lambda: want("saved", pe.info["save"]["state"], "done")),
                 (".h", lambda: want("in the save", [next(r["live"] for r in disk()["ratings"] if r["name"] == "slap shot power"), disk()["logic"]["tp"],
                                                     len(disk()["store"]["xfactors"]), len(disk()["logic"]["nodes"]) - len(had["pro"]["logic"]["nodes"])],
@@ -2645,7 +2691,7 @@ class ShotRunner(QObject):
     def maybe_start(self):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
-            (self.script in ("rosters", "rosterclicks", "heads", "guideheads", "teamedit") and self.win.property("mode") == "rosters") or \
+            (self.script in ("rosters", "rosterclicks", "squads", "heads", "guideheads", "teamedit") and self.win.property("mode") == "rosters") or \
             (self.script in ("presets", "report", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "guidejersey", "design") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:

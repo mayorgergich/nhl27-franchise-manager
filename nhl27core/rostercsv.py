@@ -218,7 +218,8 @@ def _league_rank(name: str) -> tuple:
 
 def export(r, prefix: Path, edits=None, ops=(), by_name: bool = False, league: str = "") -> list[tuple[Path, int]]:
     """Write <prefix>-skaters.csv, -goalies.csv and -columns.txt with the pending edits and moves applied -> [(file, players)].
-    Sorted by league, team, position and overall (NHL and AHL first, free agents last), or by last name; league: only that one."""
+    Sorted by league, team, position and overall (NHL and AHL first, free agents last), or by last name; league: only that one,
+    a national team's with everybody who is on it."""
     edits, prefix, out, guide, clubs = edits or {}, Path(prefix), [], [], Clubs(r, ops)
     for kind in ("skater", "goalie"):
         t, rows = Table(r, kind), []
@@ -228,7 +229,7 @@ def export(r, prefix: Path, edits=None, ops=(), by_name: bool = False, league: s
             ed = edits.get(p.pid, {})
             team, where = clubs.of(p)
             lg = clubs.league.get(team, "") if team is not None else FREE if where else ""
-            if league and lg.casefold() != league.casefold():
+            if league and lg.casefold() != league.casefold() and not any(m["category"] == "national" and m["league"].casefold() == league.casefold() for m in r.memberships(p)):
                 continue
             rat, typ, pos = t.values(p, ed), t.type(p, ed), t.pos(p, ed)
             res, age = R.compute(kind, typ, rat), r.age(p)
@@ -573,7 +574,7 @@ class Import:
                 del edits[pid]
         names = {(o["first"].casefold(), o["last"].casefold(), self.r.by_pid[o["template"]].kind) for o in self.new}
         ops = [o for o in self.old_ops if o["op"] == "move" and o["pid"] not in self.moves
-               or o["op"] == "create" and (o["first"].casefold(), o["last"].casefold(), self.r.by_pid[o["template"]].kind) not in names]
+               or o["op"] in ("join", "leave") or o["op"] == "create" and (o["first"].casefold(), o["last"].casefold(), self.r.by_pid[o["template"]].kind) not in names]
         kept = len(ops)
         for pid, dst in self.moves.items():
             team, text = self.clubs.of(self.r.by_pid[pid], pending=False)

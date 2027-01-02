@@ -22,6 +22,7 @@ The game has room for 11 custom rosters and shows them only as "Custom Roster 2"
 - **Ratings and potential:** change single ratings, or set the overall, and the app changes the ratings that move it most.
 - **Next season:** how likely a player is to grow in the first year of a new franchise, and which change makes it likely.
 - **Team:** move a player to any club in the NHL, AHL, ECHL, PWHL, junior or Europe, or swap two players. A spare takes the free place in the old club's lines.
+- **National teams:** choose a national team under **TEAM** to see its whole squad. On a player's **TEAM** tab, add them to a national team in someone's place or as a spare, or remove them. Their club stays the same.
 - **Copy to a new player:** start from a similar player, then choose the name, the club and whether to keep the X-Factors.
 - **Headshot:** click the picture on the player's card to use your own photo. Or import a whole folder of photos at once. [How it works](HEADSHOTS.md)
 - **Teams:** change a club's names, colours, helmets, gloves, goal horn and arena. [How it works](TEAMS.md)
@@ -55,4 +56,5 @@ Good for changing many players at once, in Excel, LibreOffice or Google Sheets.
 
 - Rosters the game downloads are encrypted and can't be opened. Start from the default roster instead.
 - Free agents can be signed through the spreadsheet only.
+- A national team has room for 28 players. The spreadsheet lists its players, but squads are changed on the **TEAM** tab only.
 - Tried in the game, on Linux: a roster with changed ratings, moves and new players was loaded, played with, and used to start a new franchise.
