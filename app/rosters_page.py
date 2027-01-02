@@ -56,6 +56,7 @@ class RosterManagerBoard(QObject):
         self._nations: list[dict] = []       # the national teams of the open roster (rostermoves.national_teams)
         self._nat, self._nat_out = -1, None  # TEAM tab: the national team to join, and in whose place (None = as a spare)
         self._places = None                  # who is where, with the pending edits of national teams (_where)
+        self._base = None                    # (roster, the same without pending edits)
         self._new = {"first": "", "last": "", "team": None, "clearXf": False}
         self._op_msg = ""
         self._op_ok = True
@@ -262,30 +263,38 @@ class RosterManagerBoard(QObject):
 
     def _where(self) -> dict:
         """Every team a player is on, not only the club: {"of": {pid: {(league, team)}}, "teams": {league: its teams}, "count":
-        {league: players}}, in capitals, with the pending changes of national teams."""
-        if self._places is None:
-            world, of, teams, count = RS._world()["teams"], {}, {}, Counter()
-            skip = {str(t) for t, w in world.items() if w.get("category") in ("custom", "special") or int(t) in RM.ALLSTAR}
-            for p in self._r.players:
-                on = {str(t) for t in self._r.teams_of(p)}
-                for o in self._ops:
-                    if o["op"] == "join":
-                        on = on | {str(o["dst"])} if o["pid"] == p.pid else on - {str(o["dst"])} if o["out"] == p.pid else on
-                    elif o["op"] == "leave" and o["pid"] == p.pid:
-                        on = on - {str(o["src"])}
-                own = (p.extra.get("leagueName", "").upper(), p.team.upper())
-                mine = {(world[t]["leagueName"].upper(), world[t]["name"].upper()) for t in on if t in world and t not in skip}
-                if self._nation(own[1]) is None:            # the club, as the list has it; a national team is in `on`
-                    mine.add(own)
-                of[p.pid] = mine
-                if p.first.startswith("SDB_CLASS"):
-                    continue
-                count.update({lg for lg, _ in mine if lg})
-                for lg, tm in mine:
-                    if tm:
-                        teams.setdefault(lg, set()).add(tm)
-            self._places = {"of": of, "teams": teams, "count": count}
-        return self._places
+        {league: players}}, in capitals, with the pending changes of national teams. The roster itself is read once."""
+        if self._places is not None:
+            return self._places
+        world = RS._world()["teams"]
+
+        def places(p, national):
+            """The club as the list has it, then the teams of sheets; the national ones as given."""
+            own = (p.extra.get("leagueName", "").upper(), p.team.upper())
+            on = [t for t in self._r.teams_of(p) if t not in nations and t not in RM.ALLSTAR] + list(national)
+            return ({own} if self._nation(own[1]) is None else set()) | {
+                (w["leagueName"].upper(), w["name"].upper()) for t in on if (w := world.get(str(t))) and w.get("category") not in ("custom", "special")}
+        nations = {x["row"] for x in self._nations}
+        if self._base is None or self._base[0] is not self._r:
+            of = {p.pid: places(p, self._r.teams_of(p) & nations) for p in self._r.players}
+            shown = [of[p.pid] for p in self._r.players if not p.first.startswith("SDB_CLASS")]
+            teams = {}
+            for lg, tm in {x for on in shown for x in on if x[1]}:
+                teams.setdefault(lg, set()).add(tm)
+            self._base = self._r, {"of": of, "teams": teams, "count": Counter(lg for on in shown for lg in {lg for lg, _ in on} if lg)}
+        b = self._base[1]
+        touched = {x for o in self._ops if o["op"] in ("join", "leave") for x in (o["pid"], o.get("out")) if x is not None}
+        if touched:
+            b = {"of": dict(b["of"]), "teams": {k: set(v) for k, v in b["teams"].items()}, "count": Counter(b["count"])}
+            for pid in touched:
+                new = places(self._player(pid), self._squads_of(pid))
+                b["count"].subtract({lg for lg, _ in b["of"][pid] if lg})
+                b["count"].update({lg for lg, _ in new if lg})
+                b["of"][pid] = new
+                for lg, tm in new:
+                    b["teams"].setdefault(lg, set()).add(tm)
+        self._places = b
+        return b
 
     def _nation(self, name):
         """The national team of this name (or number), or None."""
