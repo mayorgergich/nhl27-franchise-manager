@@ -45,7 +45,7 @@ More: [Rosters guide](ROSTERS.md), [photos for players](HEADSHOTS.md)
 
 ### Hear your own music
 
-1. Open **Music** and click **MY PLAYER EVERYWHERE**.
+1. Open **Music**, then **SOUNDTRACK**, and click **MY PLAYER EVERYWHERE**.
 2. For goals and horns click the line, then **FILE**. That needs FFmpeg; when it is missing, a button at the top right helps after you have chosen your first file.
 3. Start a song in your player, then click **START NHL 27**.
 

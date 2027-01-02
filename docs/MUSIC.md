@@ -12,7 +12,7 @@ Choose what plays at each moment: your own songs, your music player, silence, or
 
 ## In four steps
 
-1. Open **Music** and click **MY PLAYER EVERYWHERE**. Now your music player is heard wherever a player is possible.
+1. Open **Music**, then **SOUNDTRACK**, and click **MY PLAYER EVERYWHERE**. Now your music player is heard wherever a player is possible.
 2. Goals, horns and other short moments need a file: click the line, then **FILE**.
 3. Start a song in your player.
 4. Press **START NHL 27**. On Windows, press **PLAY** in Faceoff then, and keep the app open until the game runs.
@@ -37,8 +37,8 @@ Each line also has its **volume**, **how often** it plays, **FADE IN** and **FAD
 
 ## The four pages
 
-- **SOUNDTRACK:** what plays everywhere. Seven tabs, from the introductions to the menus.
-- **TEAMS:** other music in one team's arena. What you set there is marked **ITS OWN**; the rest plays as in SOUNDTRACK.
+- **TEAMS:** the music in one team's arena. MUSIC opens here. What you set is marked **ITS OWN**; the rest plays as in SOUNDTRACK.
+- **SOUNDTRACK:** what plays in every arena that has nothing of its own, and the music of the menus. Seven tabs.
 - **PLAYERS:** a goal song for a single player, or for your own pro. It is heard in every arena.
 - **GAME SONGS:** listen to every song of the game and of your own folders, or switch it off.
 

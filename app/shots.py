@@ -1424,7 +1424,9 @@ class ShotRunner(QObject):
             QMetaObject.invokeMethod(w, "go", Q_ARG("QVariant", name))
         file, folder = str(songs / "My goal song.wav"), str(songs)
         wait = [(f".w{n}", lambda: None) for n in range(12)]
-        return [("soundtrack-begin", lambda: want("page", (w.property("mode"), w.property("page")), ("music", "soundtrack"))), *wait,
+        return [("music-begin", lambda: want("page", (w.property("mode"), w.property("page")), ("music", "mteams"))), *wait,
+                ("music-first", lambda: want("it opens with a team", (mu.teamInfo["name"], len(mu.teamRows) > 50, mu.info["note"], line("goal-horn:anaheim", "source", "shows")), ("ANAHEIM", True, "", ("same", "game")))),
+                (".a0", lambda: page("soundtrack")), (".a1", lambda: None),
                 ("soundtrack", lambda: want("songs of the game", (mu.info["ready"], mu.info["note"], line("win", "what"), line("organ", "what")), (True, "", ("24 GAME SONGS",), ("6 GAME SOUNDS",)))),
                 (".a", lambda: row("organ")), (".b", lambda: click("source-silent")), (".b2", lambda: None),
                 ("line-silent", lambda: want("silence", (mu.selected, line("organ", "source", "what")), ("organ", ("silent", "SILENCE")))),
@@ -1492,7 +1494,7 @@ class ShotRunner(QObject):
                 (".sm", lambda: (mu._do("set", key="goal-home:vancouver", source="same"), mu._do("set", key="player-goal:Elias Pettersson", source="same"), mu._do("set", key="player-goal:Auston Matthews", source="same"))), (".sn", lambda: page("soundtrack")), (".sn2", lambda: None),
                 (".y", lambda: want("START takes the music", [m["name"] for m in json.loads(pr.build([], True).read_text())["mods"]] != [], True)),
                 (".z", lambda: click("toPresets")), ("to-presets", lambda: want("to the presets", w.property("page"), "presets")), (".za", lambda: self._menu("mode")), ("menu", lambda: None),
-                (".zb", lambda: QMetaObject.invokeMethod(w, "setMode", Q_ARG("QVariant", "music"))), (".zc", lambda: want("and back", w.property("page"), "soundtrack")),
+                (".zb", lambda: QMetaObject.invokeMethod(w, "setMode", Q_ARG("QVariant", "music"))), (".zc", lambda: want("and back", w.property("page"), "mteams")),
                 ("starting-with-error", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())),
                 ("play-in-faceoff", lambda: (setattr(pr, "_start_error", ""), setattr(pr, "_state", "play"), pr.changed.emit())), ("offline-ask", lambda: (setattr(pr, "_state", "ask"), pr.changed.emit())), (".zd0", lambda: want("the question names the music", item("askOn").property("text"), "ON: OWN MUSIC")),
                 (".zd", lambda: click("askCancel")), (".ze", lambda: want("question closed", pr._state, "")), (".zf0", lambda: setattr(mu, "_active", False)), *[(f".zf{k}", lambda: None) for k in (1, 2, 3)],

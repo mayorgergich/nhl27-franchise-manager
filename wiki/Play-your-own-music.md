@@ -3,7 +3,7 @@
 Open **MUSIC**, choose what plays at each moment, and start the game with **START NHL 27**. You can use your music player or browser, single files, or a whole folder.
 
 1. Click the name next to **NHL27** at the top left and choose **MUSIC**.
-2. On **SOUNDTRACK**, choose one:
+2. Open **SOUNDTRACK** and choose one:
    - **Quick way:** click **MY PLAYER EVERYWHERE**. Now your music player is heard wherever a player is possible.
    - **Line by line:** open a tab, for example **MENUS AND MORE**, click a line, for example **MENU SONGS**, and choose **MY PLAYER**, **FILE**, **FOLDER**, **SILENCE** or **GAME** on the right.
 3. Check that **OWN MUSIC** is on.
