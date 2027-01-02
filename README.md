@@ -69,6 +69,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 - **Presets:** gameplay changes you switch on and off; two are included
 - **Tuning:** about 250 settings with clear names, and more than 17,000 others, with sliders, search and favourites
 - **Jerseys:** see every jersey in the game, unlock the hidden ones for a team, and sort its jersey menu
+- **Design:** make your own jerseys from the game's designs, with any colours and your own logos anywhere on them
 - **Scorebugs:** make your own with a logo, colours and texts, in three layouts, also a different one for each club
 - **Files:** look at the game's pictures, sounds, videos and tables, and save them
 - **Share** presets and scorebugs as small files, and import those of others

@@ -22,6 +22,7 @@ KINDS = {"logo": ("contentlaunchsb", "ui/textures/common/teamlogos/large/t"),   
 JERSEY = re.compile(r"(\d+)_(\d+)_0_(\d+)_ui_textures_common_brt$")                   # cut, club, 0, variant
 PARTS = 6                                   # a picture's own bundle: list, three descriptions, the texture, its pixels
 BC1, BC3 = 0x36, (0x3C, 0x3D)
+BC1_COLOUR = 0x37                          # the same blocks, marked as a picture for the eye and not as numbers
 CLEAR = bytes(16)
 LIST = re.compile(r"_(ui_textures_common|arena_graphics_textures|ui_realm_textures_player_portraits)_brt")      # most pictures are listed twice, for the menus and for matches, faces once more
 
@@ -159,6 +160,45 @@ def _decode1(data, bw, bh, across) -> bytes:
     return b"".join(out)
 
 
+def sparse(info: bytes, pixels: bytes, step: int, box=None) -> tuple[int, int, bytes]:
+    """A small copy of a picture, quickly: the first pixel of every step-th block. box: only these blocks (left, top, right, bottom)."""
+    w, h = size(info)
+    one = info[0x0C] in (BC1, BC1_COLOUR)
+    x0, y0, x1, y1 = box or (0, 0, w // 4, h // 4)
+    known, out = {}, []
+    if one:
+        across, words, rows, cols, per, wide = (w + 127) // 128, struct.unpack(f"<{len(pixels) // 8}Q", pixels), _ROW1, _COL1, 512, 32
+    else:
+        across, words, rows, cols, per, wide = (w + 63) // 64, struct.unpack(f"<{len(pixels) // 8}Q", pixels), _ROW, _COL, 256, 16
+    for y in range(y0, y1, step):
+        base = (y >> 4) * across * per + rows[y & 15]
+        for x in range(x0, x1, step):
+            at = base + (x // wide) * per + cols[x % wide]
+            block = words[at] if one else words[2 * at + 1]
+            key = block & 0x3FFFFFFFF                               # its two colours and which one the first pixel has
+            if not one:
+                key |= (words[2 * at] & 0x7FFFF) << 34
+            if key not in known:
+                pal, i = _palette(block), block >> 32 & 3
+                if one and block & 0xFFFF <= block >> 16 & 0xFFFF and i > 1:
+                    got = bytes((pal[c] + pal[c + 4]) // 2 for c in range(4)) if i == 2 else bytes(4)
+                else:
+                    got = bytes(pal[4 * i:4 * i + 4])
+                known[key] = got if one else got[:3] + bytes([_first(words[2 * at])])
+            out.append(known[key])
+    return -(-(x1 - x0) // step), -(-(y1 - y0) // step), b"".join(out)
+
+
+def _first(block: int) -> int:
+    """How solid the first pixel of a BC3 block is."""
+    a, b, i = block & 255, block >> 8 & 255, block >> 16 & 7
+    if i < 2:
+        return b if i else a
+    if a > b:
+        return ((8 - i) * a + (i - 1) * b) // 7
+    return ((6 - i) * a + (i - 1) * b) // 5 if i < 6 else 255 * (i == 7)
+
+
 # ---------------------------------------------------------------- the other way: pixels into the game's blocks
 def _line(pixels) -> bytes:
     """Sixteen RGBA pixels as one block."""
@@ -212,6 +252,46 @@ def encode(w: int, h: int, rgba: bytes) -> bytes:
     return bytes(out)
 
 
+def encode1(w: int, h: int, rgba: bytes) -> bytes:
+    """The same for a picture without transparency (BC1), whose sides are multiples of 128 and 64."""
+    if len(rgba) != 4 * w * h or w % 128 or h % 64:
+        raise ValueError("the picture has another size")
+    across, line = w // 128, 4 * w
+    out, known = [0] * (len(rgba) // 64), {}
+    for y in range(h // 4):
+        base, at = (y >> 4) * across * 512 + _ROW1[y & 15], 4 * y * line
+        four = [rgba[at + i * line:at + (i + 1) * line] for i in range(4)]
+        a, b, c, d = four
+        for x in range(w // 4):
+            p = 16 * x
+            key = a[p:p + 16] + b[p:p + 16] + c[p:p + 16] + d[p:p + 16]
+            block = known.get(key)
+            if block is None:
+                block = struct.unpack("<QQ", _line([(*key[i:i + 3], 255) for i in range(0, 64, 4)]))[1]
+                hi, lo = block & 0xFFFF, block >> 16 & 0xFFFF
+                if hi < lo:                                         # the other way round would mean: with a see-through colour
+                    block = lo | hi << 16 | (block >> 32 ^ 0x55555555) << 32
+                elif hi == lo:
+                    block &= 0xFFFFFFFF
+                known[key] = block
+            out[base + (x >> 5) * 512 + _COL1[x & 31]] = block
+    return struct.pack(f"<{len(out)}Q", *out)
+
+
+def unpacked(old: bytes, data: bytes) -> bytes:
+    """`data` in the place of stored pixels `old`: pieces that are not packed, each behind eight bytes."""
+    new, p = bytearray(old), 0
+    while p < len(old):
+        n, codec, high, low = struct.unpack_from(">IBBH", old, p)
+        n &= 0xFFFFFF
+        if codec & 0x7F or n != (high & 15) << 16 | low or not n or len(data) < n:
+            raise GameFilesError("the game keeps this picture in a way the app cannot write")
+        new[p + 8:p + 8 + n], data, p = data[:n], data[n:], p + 8 + n
+    if data or len(new) != len(old):
+        raise GameFilesError("the game keeps this picture in a way the app cannot write")
+    return bytes(new)
+
+
 def size(info: bytes) -> tuple[int, int]:
     return struct.unpack_from("<HH", info, 0x16)
 
@@ -227,23 +307,15 @@ def plan(g, name: str, rgba: bytes) -> tuple[list[tuple[str, int, bytes]], list[
             info = decompress(g._range(locs[-2]), zstd())
             if info[0x0C] not in BC3 or image(info, decompress(g._range(locs[-1]), zstd())) is None:
                 raise GameFilesError("the game keeps this picture in a way the app cannot write")
-            data, old = encode(*size(info), rgba), g._range(locs[-1])
-            new, p = bytearray(old), 0
-            while p < len(old):                             # pieces that are not packed, each behind eight bytes
-                n, codec, high, low = struct.unpack_from(">IBBH", old, p)
-                n &= 0xFFFFFF
-                if codec & 0x7F or n != (high & 15) << 16 | low or not n or len(data) < n:
-                    raise GameFilesError("the game keeps this picture in a way the app cannot write")
-                new[p + 8:p + 8 + n], data, p = data[:n], data[n:], p + 8 + n
-            if data or len(new) != len(old):
-                raise GameFilesError("the game keeps this picture in a way the app cannot write")
+            old = g._range(locs[-1])
+            new = unpacked(old, encode(*size(info), rgba))
             manifest = g._range(locs[0])
             at = manifest.find(hashlib.sha1(old).digest())
             if at < 0:
                 raise GameFilesError("the game lists this picture in a way the app does not know")
-            writes[g.archive(locs[-1]), locs[-1][3]] = bytes(new)
+            writes[g.archive(locs[-1]), locs[-1][3]] = new
             writes[g.archive(locs[0]), locs[0][3] + at] = hashlib.sha1(new).digest()
-            want.append((locs[-1], bytes(new)))
+            want.append((locs[-1], new))
     if not want:
         raise GameFilesError(f"the picture {name} was not found in this game folder")
     return [(a, o, b) for (a, o), b in writes.items()], want

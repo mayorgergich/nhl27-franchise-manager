@@ -39,6 +39,7 @@ class JerseyUnlock(QObject):
         self._picked = ("", -1)                              # jersey, and the team chosen for it
         self._msg, self._ok, self._saving, self._blocked = "", True, False, None
         self._names_kept = self._teams_kept = None
+        self.maker = None                                    # app.jerseydesign_page: own jerseys that are saved with the rest
         jerseys.jerseyChanged.connect(self.changed)
         backend.headerChanged.connect(self._on_lock)
 
@@ -109,13 +110,17 @@ class JerseyUnlock(QObject):
         mine = [a for a, j in self._hidden().items() if j["at"] == club]
         return [a for a in mine if a not in now], [a for a in mine if a in now]
 
+    def _built(self, team=None) -> int:
+        """How many lines more the jerseys of the DESIGN page need."""
+        return self.maker.extra(team) if self.maker else 0
+
     def _fits(self, add: list[tuple[int, str]]) -> str:
         """"" when the lines still fit, else what to say."""
-        left = self._room + len(self._out) - len(self._add)
+        left = self._room + len(self._out) - len(self._add) - self._built()
         if len(add) > left:
             return f"THE ROSTER IS FULL: ROOM FOR {left} MORE" if left else "THE ROSTER IS FULL"
         team = add[0][0]
-        left = self._team_room.get(team, 0) - sum(row == team for row, _ in self._add)
+        left = self._team_room.get(team, 0) - sum(row == team for row, _ in self._add) - self._built(team)
         return "" if len(add) <= left else f"{self._teams()[team].split(' · ')[0]}: ROOM FOR {left} MORE"
 
     # ------------------------------------------------------------------ the order of a menu
@@ -124,6 +129,8 @@ class JerseyUnlock(QObject):
         if team not in self._menus:
             self._menus[team] = RT.menu(self._dec, team) if self._dec else []
         now = [x["key"] for x in self._menus[team] if (team, x["key"]) not in self._out] + [a for row, a in self._add if row == team]
+        if self.maker:
+            now = self.maker.menu(team, now)
         order = self._order.get(team, [])
         return [a for a in order if a in now] + [a for a in now if a not in order]
 
@@ -155,7 +162,8 @@ class JerseyUnlock(QObject):
         if not getattr(self, "_all", None):
             self._all = {j["key"]: j["name"] for lg in JE.every() for c in lg["clubs"] for j in c["jerseys"]}
         m = self._menu(team)
-        return {"order": [{"key": a, "name": self._all.get(a, a), "pic": MD.jersey_url(a), "mark": ("HOME", "AWAY")[i] if i < 2 else "", "first": i == 0, "last": i == len(m) - 1} for i, a in enumerate(m)],
+        own = {a: self.maker.shown(team, a) for a in m} if self.maker else {}
+        return {"order": [{"key": a, "name": (own.get(a) or {}).get("name") or self._all.get(a, a), "pic": (own.get(a) or {}).get("pic") or MD.jersey_url(a), "mark": ("HOME", "AWAY")[i] if i < 2 else "", "first": i == 0, "last": i == len(m) - 1} for i, a in enumerate(m)],
                 "orderTeam": self._teams()[team], "orderCan": self._can_order(team)}
 
     @Slot(str)
@@ -188,7 +196,7 @@ class JerseyUnlock(QObject):
         team = self._target(address) if can else -1
         cur = next((x for x in self._lib if x["key"] == self._key), None)
         slot = RS.next_free(self.b.save_dir) if self._lib else None
-        n, rows = len(self._add) + len(self._out) + len(self._sorted()), []
+        n, rows = len(self._add) + len(self._out) + len(self._sorted()) + (self.maker.pending() if self.maker else 0), []
         more, there = self._club(address, team) if can else ([], [])
         every = "" if len(more) + len(there) < 2 else f"UNLOCK ALL  ·  {len(more)}" if more else f"TAKE ALL OUT  ·  {len(there)}"
         for row, a in self._now() + self._out:
@@ -199,7 +207,7 @@ class JerseyUnlock(QObject):
                 "roster": (cur["title"] + (f" · {cur['game']}" if cur["game"] and cur["game"] != cur["title"] else "")) if cur else "NONE",
                 "can": can, "why": "" if can or not j else "NO MENU CAN SHOW IT" if j.get("hidden") else "IN THE GAME'S MENU",
                 "teams": list(self._teams().values()) if self._dec else [], "team": self._teams().get(team, ""), "every": every, "everyOf": self._hidden()[address]["club"] if can else "", "has": can and (team, address) in self._now(),
-                "rows": rows, "count": len(self._now()), "room": self._room - len(self._add) + len(self._out), "pending": n, "unlocked": {a: True for _, a in self._now()},
+                "rows": rows, "count": len(self._now()), "room": self._room - len(self._add) + len(self._out) - self._built(), "pending": n, "unlocked": {a: True for _, a in self._now()},
                 "target": slot[1].upper() if slot else "", "locked": lock.blocked,
                 "canSave": bool(n and slot and not lock.blocked and not self._saving), "msg": self._msg, "ok": self._ok,
                 "over": cur["game"] if cur else "", "overName": cur["title"] if cur else "",
@@ -286,11 +294,14 @@ class JerseyUnlock(QObject):
         e = next(x for x in self._lib if x["key"] == self._key)
         name = "" if over else e["title"] if e["title"].endswith(ADDED) else e["title"][:50] + ADDED
         try:
-            out = (RS.save_over if over else RS.save_new)(RS.Roster(Path(e["path"])), self.b.folder, self.b.home, name, {}, jerseys=(tuple(self._add), tuple(self._out)), menus=self._sorted())
+            out = (RS.save_over if over else RS.save_new)(RS.Roster(Path(e["path"])), self.b.folder, self.b.home, name, {}, jerseys=(tuple(self._add), tuple(self._out)), menus=self._sorted(),
+                                                           built=self.maker.changes() if self.maker else ((), ()))
         except (store.SafetyError, OSError, ValueError, KeyError) as ex:
             self._msg, self._ok = f"NOT SAVED: {ex}".upper(), False
             self.changed.emit()
             return
+        if self.maker:
+            self.maker.saved()
         self._add, self._out, self._order, self._key = [], [], {}, out["slot"]
         self._saved, self._msg, self._ok = RS.game_label(out["slot"]).upper(), "SAVED", True
         self.refresh()                                       # goes on from what was just saved

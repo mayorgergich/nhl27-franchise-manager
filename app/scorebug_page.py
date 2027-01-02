@@ -10,7 +10,7 @@ player chooses it there once. A design can belong to clubs: then the game folder
 one of the home club, or else of the away club, and the one in use in every other match. After an update of the game the folder is out of date: it is not used until it is made again.
 Registered in QML as `Scorebug`, the preview is image://clock/<n>. settings: scorebug (the folder in use, "" = the game's own),
 scorebug_clubs ({club: the folder of its design}), scorebug_made (which state of the designs the game folder holds), heads_made (which state of the headshots, app.headshots),
-names_made (the same of the clubs' new names, app.teams_page)."""
+names_made (the same of the clubs' new names, app.teams_page), jerseys_made (the same of the own jerseys, app.jerseydesign_page)."""
 from __future__ import annotations
 
 import hashlib
@@ -63,6 +63,7 @@ class ScorebugBoard(QObject):
         self._kit_error, self._designs, self._art = "", {}, {}
         self._done.connect(lambda f: f())
         self.heads = None                                    # app.headshots: pictures() and state()
+        self.shirts = None                                   # app.jerseydesign_page: the same
         self.names = None                                    # app.teams_page: texts(), state() and shorts()
         presets.root, presets.game = self.root, self.game
         presets.changed.connect(self.changed)
@@ -96,7 +97,7 @@ class ScorebugBoard(QObject):
 
     def root(self) -> Path:
         """For START: the second folder while a score clock, a headshot or a new name is in use and the folder fits the game."""
-        if (self._used() or self.b.home.settings().get("scorebug_made") or self.b.home.settings().get("heads_made") or self.b.home.settings().get("names_made")) and not FO.WINDOWS:
+        if (self._used() or self.b.home.settings().get("scorebug_made") or self.b.home.settings().get("heads_made") or self.b.home.settings().get("names_made") or self.b.home.settings().get("jerseys_made")) and not FO.WINDOWS:
             made = GF.state(self.folder())
             if made and not made["old"]:
                 return self.folder()
@@ -483,6 +484,7 @@ class ScorebugBoard(QObject):
         design, art = (dict(self._design(pick)), QImage(self._picture(pick))) if own else ({}, None)
         faces, state = (heads.pictures(), heads.state()) if heads else ({}, "")
         named, shorts = (self.names.state(), self.names.shorts()) if self.names else ("", {})
+        shirts, worn = (self.shirts.pictures(), self.shirts.state()) if self.shirts else (dict, "")
         others = list(dict.fromkeys(k for k in clubs.values() if k != pick))
         theirs = [(dict(self._design(k)), QImage(self._picture(k))) for k in others]
 
@@ -490,6 +492,7 @@ class ScorebugBoard(QObject):
             if emulator.find_emulators():
                 raise ValueError("close NHL 27 first")
             more = {"pictures": faces, "texts": self.names.texts(game), "language": TX.LANGUAGES} if named else {"pictures": faces}
+            more["jerseys"] = shirts()
             if clubs:
                 first = (design, art) if own else (self._dir() / pick / CLOCK).read_bytes() if pick else SB.original(game)
                 swf, pictures, place = clockset.build(SB.original(game), [first, *theirs], {c: others.index(k) + 1 if k != pick else 0 for c, k in clubs.items()}, self._kit, shorts)
@@ -498,7 +501,7 @@ class ScorebugBoard(QObject):
                 GF.make(game, folder, CA.clock(SB.original(game), design, not art.isNull()), design["name"], **{**more, "pictures": {**CA.pictures(design, art, self._kit), **faces}}, place=CA.place(design))
             elif pick:
                 GF.make(game, folder, (self._dir() / pick / CLOCK).read_bytes(), pick, **more)
-            elif faces or named:
+            elif faces or named or worn:
                 GF.make(game, folder, None, "", **more)
             else:
                 GF.remove(folder)
@@ -506,11 +509,11 @@ class ScorebugBoard(QObject):
                     folder.parent.rmdir()
 
         def after(_):
-            self.b.home.save_settings(scorebug=pick, scorebug_made=made, heads_made=state, names_made=named)
+            self.b.home.save_settings(scorebug=pick, scorebug_made=made, heads_made=state, names_made=named, jerseys_made=worn)
             self._say("")                                    # the list says what is in use
             self._presets.changed.emit()
             then()
-        self._later("MAKING THE GAME FOLDER…" if pick or clubs or faces or named else "PUTTING IT BACK…", work, after)
+        self._later("MAKING THE GAME FOLDER…" if pick or clubs or faces or named or worn else "PUTTING IT BACK…", work, after)
 
     @Slot()
     def remove(self):

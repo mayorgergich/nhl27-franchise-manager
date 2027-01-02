@@ -96,10 +96,9 @@ def _turned(points, left, down):
         yield x, y * cb - z * sb, y * sb + z * cb
 
 
-def layers(files, piece, w=420, h=340, view=None, detail=0) -> dict:
-    """{"size": (w, h), "shares": [one byte a pixel for each colour], "details": RGBA, "light": one byte a pixel, "cover": one byte a pixel}"""
-    _, details, masks, colours, usual = PIECES[piece]
-    meshes = [([*_turned(p, *(view or usual))], uv, ix) for p, uv, ix in shape(files, piece, detail)]
+def seen(shapes, view, w, h) -> tuple[list, bytes]:
+    """(the place in the picture (u, v) each pixel shows or None, the light on it) of `sections` turned left and tilted down by `view` degrees."""
+    meshes = [([*_turned(p, *view)], uv, ix) for p, uv, ix in shapes]
     every = [p for points, _, ix in meshes for p in (points[i] for i in set(ix))]
     lo, hi = [min(p[i] for p in every) for i in (0, 1)], [max(p[i] for p in every) for i in (0, 1)]
     k = min((w - 8) / (hi[0] - lo[0]), (h - 8) / (hi[1] - lo[1]))
@@ -147,6 +146,13 @@ def layers(files, piece, w=420, h=340, view=None, detail=0) -> dict:
                         deep[at] = z
                         light[at] = min(255, int(255 * (fa * la + fb * lb + fc * lc)))
                         where[at] = fa * ua + fb * ub + fc * uc, fa * va + fb * vb + fc * vc
+    return where, bytes(light)
+
+
+def layers(files, piece, w=420, h=340, view=None, detail=0) -> dict:
+    """{"size": (w, h), "shares": [one byte a pixel for each colour], "details": RGBA, "light": one byte a pixel, "cover": one byte a pixel}"""
+    _, details, masks, colours, usual = PIECES[piece]
+    where, light = seen(shape(files, piece, detail), view or usual, w, h)
 
     def looked_up(name):
         """RGBA of every pixel."""
@@ -161,4 +167,4 @@ def layers(files, piece, w=420, h=340, view=None, detail=0) -> dict:
     for name in masks:
         got = looked_up(name)
         shares += [got[c::4] for c in range(3)]
-    return {"size": (w, h), "shares": shares[:colours], "details": looked_up(details), "light": bytes(light), "cover": bytes(255 if t else 0 for t in where)}
+    return {"size": (w, h), "shares": shares[:colours], "details": looked_up(details), "light": light, "cover": bytes(255 if t else 0 for t in where)}

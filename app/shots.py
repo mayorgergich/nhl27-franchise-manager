@@ -486,7 +486,7 @@ class ShotRunner(QObject):
                 if (it.objectName() if name else it.property("text")) != text:
                     continue
                 at = it.mapToScene(QPointF(it.width() / 2, it.height() / 2))
-                if xmin * k <= at.x() <= xmax * k and ymin * k < at.y() < w.height() or (text in ("JERSEYS", "FILES", "SCOREBUG") and not xmin and at.y() < 64 * k):
+                if xmin * k <= at.x() <= xmax * k and ymin * k < at.y() < w.height() or (text in ("JERSEYS", "FILES", "SCOREBUG", "DESIGN") and not xmin and at.y() < 64 * k):
                     # through the event queue, as a real mouse: QTest.mouseClick keeps Python locked meanwhile, and the first
                     # picture's thread needs Python too (the page would never open)
                     for what, down in ((QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton), (QEvent.Type.MouseButtonRelease, Qt.MouseButton.NoButton)):
@@ -516,6 +516,8 @@ class ShotRunner(QObject):
             return self._own_scorebug_steps(click, want)
         if self.script == "scorebug":
             return self._scorebug_steps(click, want)
+        if self.script == "design":
+            return self._design_steps(click, want, keys, items)
         return [
             (".ja", lambda: click("JERSEYS")),
             ("jerseys-nhl", lambda: want("the page without a franchise", (w.property("page"), self.b.header["ready"], je.info["title"]), ("jerseys", False, "NHL"))),
@@ -545,6 +547,74 @@ class ShotRunner(QObject):
             (".jw", lambda: (je.show("Winnipeg Jets"), QTimer.singleShot(0, lambda: w.setProperty("page", "tuning")))), (".jx", lambda: click("JERSEYS")),
             ("jerseys-far-down", lambda: want("a team far down the list is in view", any(it.property("text") == "WINNIPEG JETS" and it.mapToScene(QPointF(0, 0)).x() < 440 * w.property("k")
                                                                                        and 160 * w.property("k") < it.mapToScene(QPointF(0, 0)).y() < w.height() - 20 for it in items()), True)),
+        ]
+
+    def _design_steps(self, click, want, keys, items):
+        """DESIGN with a real mouse, from a new jersey into a roster and the second game folder: for copies of the saves and a folder of its own."""
+        import os
+        from pathlib import Path
+        from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtTest import QTest
+        from nhl27core import jerseybuild as JB, jerseyunlock as JU
+        from nhl27core.container import read_slot
+        from nhl27core.gamefiles import gamefolder as GF
+        w, mk, un, sb, keep = self.win, self.maker, self.unlock, self.scorebug, {}
+        idle = [(".zz", lambda: None)] * 2
+        own = lambda: mk._j()                                # noqa: E731
+
+        def spot(x, y):
+            st = next(it for it in items() if it.objectName() == "designStage")
+            p = st.mapToScene(QPointF(x * st.width(), y * st.height()))
+            return QPoint(round(p.x()), round(p.y()))
+
+        def pull(a, b):
+            QTest.mousePress(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, spot(*a))
+            for k in (0.3, 0.6, 1):
+                QTest.mouseMove(w, spot(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k))
+                mk.drag(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+            QTest.mouseRelease(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, spot(*b))
+
+        def built():
+            return JB.there(read_slot(Path(self.b.save_dir) / un._key).dec)
+
+        def tile(n):
+            return lambda: click(f"tile{n}", name=True)
+
+        def one():
+            l = own()["logos"][mk._logo]
+            return round(l["x"], 2), round(l["y"], 2), round(l["turn"])
+        return [
+            (".a", lambda: click("DESIGN")), *idle, ("design-empty", lambda: want("read, nothing there", (mk.info["ready"], mk.info["has"], w.property("page")), (True, False, "design"))),
+            (".b", lambda: click("designNew", name=True)), *idle, ("design-new", lambda: want("a first jersey", (own()["name"], own()["design"] == own()["slot"], own()["variant"], mk.info["inRoster"]), ("MY JERSEY", True, 30, False))),
+            (".c", lambda: mk.setTeam(next(t for t in mk.info["teams"] if t.startswith("MONTREAL CANADIENS")))), (".c2", lambda: click("designTeamColours", name=True)),
+            (".d", tile(16)), *idle, ("design-other", lambda: want("another design", (own()["design"], own()["slot"]), (16, 16))),
+            (".d2", lambda: click("view-back", name=True)), *idle, ("design-back", lambda: None), (".d3", lambda: click("view-left", name=True)), *idle, ("design-left", lambda: None),
+            (".d4", lambda: click("view-flat", name=True)), *idle, ("design-flat", lambda: None), (".d5", lambda: click("view-front", name=True)),
+            (".e", lambda: click("sw0", name=True)), (".e2", lambda: keys("123456")), (".e3", lambda: self._key_return()), ("design-colour", lambda: want("a typed colour", own()["colours"]["jersey"][0], 0x123456)),
+            (".f", lambda: click("NUMBERS")), ("design-numbers", lambda: None), (".f2", tile(4)), *idle, ("design-font", lambda: want("another font", own()["font"], 4)),
+            (".g", lambda: click("SOCKS")), (".g2", tile(3)), ("design-socks", lambda: want("socks", own()["sock"], 3)), (".g3", lambda: click("PANTS")), (".g4", tile(2)), ("design-pants", lambda: want("pants", own()["pant"], 2)),
+            (".h", lambda: click("GEAR")), *idle, ("design-gear", lambda: want("helmet and gloves are drawn", len(mk.info["gear"]), 2)),
+            (".i", lambda: click("LOGOS")), ("design-logos", lambda: None), (".i2", lambda: mk.addPicture(os.environ["NHL27FM_TEST_LOGO"])), *idle,
+            ("design-own-logo", lambda: want("an own picture on the chest", (len(own()["logos"]), one()), (1, (.5, .74, 0)))),
+            (".j", lambda: pull((.5, .4), (.5, .55))), ("design-moved", lambda: want("pulled down", one()[1] > .78 and len(own()["logos"]) == 1, True)),
+            (".j2", lambda: click("UNDO" if False else "designUndo", name=True)), (".j3", lambda: want("undone in one step", one(), (.5, .74, 0))),
+            (".k", lambda: click("logoSearch", name=True)), (".k2", lambda: keys("rhino")), *idle, *idle, ("design-search", lambda: want("found", 0 < len(mk.tiles) < 10, True)),
+            (".k3", lambda: click("view-right", name=True)), *idle, (".k4", lambda: click(f"tile{mk.tiles[0]['id']}", name=True)), *idle, ("design-sleeve", lambda: want("on the sleeve, upright", one(), (.12, .5, 90))),
+            (".l", lambda: click("logoCopy", name=True)), (".l2", lambda: click("logoOther", name=True)), (".l3", lambda: click("view-left", name=True)), *idle, ("design-other-side", lambda: want("copied to the other sleeve", (len(own()["logos"]), one()[2]), (4, -90))),
+            (".l4", lambda: click("logoSw0", name=True)), (".l5", lambda: keys("00FF00")), (".l6", lambda: self._key_return()), *idle, ("design-logo-colour", lambda: want("its colour", own()["logos"][3]["colours"][0], 0x00FF00)),
+            (".l7", lambda: click("logoRemove", name=True)), (".l8", lambda: want("removed", len(own()["logos"]), 3)),
+            (".m", lambda: click("designAdd", name=True)), (".m2", lambda: keep.update(names=[p.name for p in Path(self.b.save_dir).iterdir()])), ("design-added", lambda: want("waits to be saved", (mk.info["inRoster"], un.info["pending"], un.info["canSave"]), (True, 1, True))),
+            (".n", lambda: click("designSave", name=True)), *idle, *idle, ("design-saved", lambda: want("in a new roster and in the game folder", (un.info["msg"], un.info["pending"], mk.info["inGame"], mk.info["rows"][0]["state"], GF.state(sb.folder())["jerseys"], sb.root() == sb.folder(), len(built())),
+                                                                                                  ("SAVED", 0, True, "IN ROSTER", [[own()["cut"], own()["slot"]]], True, 1))),
+            (".o", lambda: click("view-front", name=True)), (".o2", lambda: mk.pickLogo(0)), (".o3", lambda: mk.zoom(1.3)), *idle, ("design-stale", lambda: want("only the picture changed", (un.info["pending"], mk.info["inGame"]), (0, False))),
+            (".o4", lambda: click("designToGame", name=True)), *idle, (".o5", lambda: want("in the game again", mk.info["inGame"], True)),
+            (".p", lambda: click("designCopy", name=True)), *idle, ("design-copy", lambda: want("another number and another picture", (len(mk._all), len({d["variant"] for d in mk._all.values()}), len({(d["cut"], d["slot"]) for d in mk._all.values()}), len({d["design"] for d in mk._all.values()})), (2, 2, 2, 1))),
+            (".p2", lambda: mk.setCut("CLASSIC")), *idle, ("design-classic", lambda: want("the other cut", own()["cut"], 1)), (".p3", lambda: click("designShuffle", name=True)),
+            (".p4", lambda: click("designAdd", name=True)), (".p5", lambda: un.saveOver()), *idle, *idle, ("design-two", lambda: want("both in the roster", (un.info["msg"], len(built()), len(GF.state(sb.folder())["jerseys"])), ("SAVED", 2, 2))),
+            (".q", lambda: click("JERSEYS")), (".q2", lambda: click("MENU ORDER")), (".q3", lambda: un.setOrderTeam(next(t for t in un.info["teams"] if t.startswith("MONTREAL CANADIENS")))),
+            ("design-order", lambda: want("they are in the menu by name", [x["name"] for x in un.info["order"]][-2:], ["MY JERSEY", "MY JERSEY 2"])), (".q4", lambda: click("DESIGN")),
+            (".r", lambda: click("designAdd", name=True)), (".r1", lambda: un.saveOver()), *idle, *idle, (".r2", lambda: want("taken out", len(built()), 1)), (".r3", lambda: mk.remove()), *idle, ("design-removed", lambda: want("one left", (len(mk._all), mk.info["inGame"]), (1, False))),
+            (".s", lambda: w.setProperty("page", "jerseys")),
         ]
 
     def _files_steps(self, click, want, keys, left):
@@ -1561,7 +1631,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "design": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1589,7 +1659,7 @@ class ShotRunner(QObject):
             (lambda: self._guide_steps(nav)) if script in ("guidebug", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
-            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug") else \
+            (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "design") else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
         self.i = 0
         self.part = tuple(int(x) for x in part.split("/")) if part else (1, 1)
@@ -2461,7 +2531,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks", "heads", "guideheads", "teamedit") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "design") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -2492,7 +2562,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
                 (self.script == "music" and self._songs_due()) or \
-                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads", "teamedit") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "files" and self.files._busy) or (self.script == "design" and bool(self.maker.busy() or self.scorebug._busy or self.unlock._saving)) or (self.script in ("heads", "guidebug", "guideheads", "teamedit") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)
@@ -2531,4 +2601,4 @@ class ShotRunner(QObject):
                 fh.write(msg + "\n")
         self.i += 1
         nxt = self.steps[self.i - 1][0]
-        QTimer.singleShot(30 if not self._in_part(self.i - 1) else 250 if nxt.startswith(".") else self.delay, self.step)
+        QTimer.singleShot(30 if not self._in_part(self.i - 1) else 120 if self.script == "design" and nxt.startswith(".") else 250 if nxt.startswith(".") else self.delay, self.step)
