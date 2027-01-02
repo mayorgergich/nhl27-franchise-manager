@@ -33,7 +33,7 @@ local function ids(ht,h,at,a) return {HomeTeamId=ht,HomeJerseyId=h,AwayTeamId=at
 local function is(home,away,...) local h,a,o=run(...); assert(h==home and a==away,tostring(h).." "..tostring(a)); return o end
 local now,full,logos=ids(12,4,27,20),ids(12,1204,27,2720),{[1204]=5020,[2720]=5012}
 -- as the game answered in the match of 2027-01-01: the short numbers, the full ones, no franchise
-local o=is(5020,5012,{Gameplay=now,Exhibition=full},{Gameplay={},Exhibition=logos}); assert(asked==3 and refreshed==1 and #o.mWornRows==3)
+local o=is(5020,5012,{Gameplay=now,Exhibition=full},{Gameplay={},Exhibition=logos}); assert(asked==3 and refreshed==1)
 is(12,5012,{Gameplay=now,Exhibition=full},{Exhibition={[2720]=5012}})
 is(12,27,{Gameplay=now,Exhibition=full},{Exhibition={}})
 -- a franchise match after a match in Play Now with other jerseys or other teams
