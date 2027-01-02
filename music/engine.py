@@ -154,7 +154,7 @@ class Engine:
             threading.Thread(target=job, daemon=True).start()
         try:
             while not self.ended.wait(1):
-                if self.windows or self.m.conn or self.m.reading is not None or time.monotonic() < self.expected:
+                if self.needed():
                     self.seen = time.monotonic()
                 elif time.monotonic() > self.seen + ALONE:
                     break
@@ -168,6 +168,12 @@ class Engine:
         except (OSError, ValueError, KeyError):
             pass
         self.listen.stop(); self.flush(); self.m.reset(); self.m.notes.close()          # the player goes back to the speakers
+
+    def needed(self):
+        """Is there a Manager or a game? A game that was started may take long, but once it has come nothing more is waited for after it."""
+        if self.m.conn:
+            self.expected = 0
+        return bool(self.windows or self.m.conn or self.m.reading is not None or time.monotonic() < self.expected)
 
     def serve_game(self):
         while True:                             # the port can be taken by the Music Manager: again when that is closed

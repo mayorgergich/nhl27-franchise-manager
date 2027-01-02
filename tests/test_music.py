@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -304,6 +305,16 @@ class Engine(unittest.TestCase):
         self.assertTrue(self.link.ask("view")["connected"])
         self.assertEqual((self.folder / "engine.log").read_text(encoding="utf-8").count("Traceback"), 1)     # said once
         game.s.close()
+
+    def test_it_does_not_wait_for_a_game_that_is_over(self):
+        sys.path.insert(0, str(ROOT / "music")); self.addCleanup(sys.path.remove, str(ROOT / "music"))
+        import engine
+        e = types.SimpleNamespace(windows=0, m=types.SimpleNamespace(conn=None, reading=None), expected=time.monotonic() + engine.STARTED)
+        self.assertTrue(engine.Engine.needed(e))                                                   # START was pressed
+        e.m.conn = object()
+        self.assertTrue(engine.Engine.needed(e))
+        e.m.conn = None
+        self.assertFalse(engine.Engine.needed(e))                                                  # it came, and was closed
 
     def test_only_one_and_only_for_the_manager(self):
         pid = self.link.ask("here")["pid"]
