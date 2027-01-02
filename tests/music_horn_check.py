@@ -91,7 +91,8 @@ if a.part == 1:
     h, v = goal(2); wait(1.5); both("the next goal has the file from its beginning", h, v, 3, 5.6)
 elif a.part == 2:
     puck(); h, v = goal(1, horn=6, song=3); wait(1.5); both("the game's goal song begins 3 s before the horn is over", h, v, 3, 6.6, 3.6)
-    early = {n for _, n, _, _ in standin.look(v, .2, 2.4)}; ok(early == {None}, f"and is silent until then: {early}")
+    early = {n for _, n, _, _ in standin.look(v, .2, 2.4)}; ok(early == {3}, f"and has the file from its own beginning: {early}")
+    late = {n for _, n, _, _ in standin.look(h, 4.2, 1.5)}; ok(late == {None}, f"the rest of the horn is silent then: {late}")
     gap = sum(n is None for _, n, _, _ in standin.look(v, 2.9, 1)) * .08; ok(gap < .4, f"the break between them: {gap:.2f} s"); puck(v)
     h, v = goal(2); wait(.8); n = len(v["heard"]) / 50; v["paused"] = True; wait(4); v["paused"] = False; wait(1.2); x = heard(v, n + .3)
     ok(x[0] == 3 and abs(x[1] - 5.3 - n) < .8, f"the whole game stood still for 4 s: song {x[0]} goes on at {x[1]} s, expected {5.3 + n:.1f}")

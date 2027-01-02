@@ -55,6 +55,10 @@ Panel {
         Line { visible: d.kind === "list"; label: "SHUFFLE"; Toggle { objectName: "musicShuffle"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.shuffle; can: d.can; onClicked: Music.toggleShuffle() } }
         Line { visible: !!d.l.can_goal_song; label: "GOES ON AS GOAL SONG"; Info { x: 176; anchors.verticalCenter: parent.verticalCenter; tip: "For one file with the horn and the goal song: after a goal it plays on until the puck is dropped. A goal song set for a team, a player or a moment goes first" }
                Toggle { objectName: "musicGoalSong"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.goal_song; can: d.can; onClicked: Music.toggleGoalSong() } }
+        Line { visible: !!d.l.can_quiet_intro; label: "NO HORN IN TEAM INTRO"
+               Toggle { objectName: "musicIntroHorn"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.no_intro_horn; can: d.can; onClicked: Music.toggleIntroHorn() } }
+        Line { visible: !!d.l.can_quiet_intro && (d.kind === "song" || d.kind === "list") && !d.l.no_intro_horn; label: "INTRO HORN VOLUME"
+               Slide { objectName: "musicIntroVolume"; anchors.right: parent.right; enabled: d.can; from: 50; to: 400; step: 25; now: parseInt(d.l.intro_volume || "100"); say: v => v + " %"; onPicked: function(v) { Music.introVolume(v + " %") } } }
         Line { visible: d.kind === "player"; label: "NEW SONG EACH TIME"; Toggle { objectName: "musicFresh"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.fresh; can: d.can; onClicked: Music.toggleFresh() } }
         Line { visible: d.own; label: "PLAYS"; Drop { objectName: "musicPlays"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: 34; label: ""; value: d.l.plays || ""; options: d.i.plays || []; enabled: d.can; onPicked: function(v) { Music.plays(v) } } }
         Line { visible: d.own; label: "VOLUME"

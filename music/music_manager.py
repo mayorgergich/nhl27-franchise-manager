@@ -20,7 +20,7 @@ CONFIG.json: {"port": 27127, "songs": "songs.json", "state": "state", "player": 
          (everywhere else, so every whistle has its own song)
 The game gets the music through a patch file (faceoff.py, game_patch.py), or through a Faceoff with our addition and KYTY_NHL_MUSIC_PORT=<port>.
 The messages are described in docs/music-swap.md."""
-import argparse, array, json, math, operator, os, re, shlex, socket, struct, sys, threading, time, traceback
+import argparse, array, copy, json, math, operator, os, re, shlex, socket, struct, sys, threading, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import faceoff, ffmpeg, game_folder, game_patch, game_songs, player
 
@@ -222,6 +222,8 @@ class PlayOn(Event):
         self.penalty, self.first, self.heard = penalty, first, False
         self.base, self.fade_in, self.single = line, self.fade_in if first else max(self.fade_in, CUT), False
         self.fade_out = max(0.0, min(5.0, float(penalty.conf.get("fade_out", usual_fade(line)))))
+        if penalty.base == "goal-horn":         # one file: carry on as it is, up to the puck drop
+            self.fade_in, self.fade_out = 0.0, 0.0
         self.ready = self.gain, self.fade_in
 
     own = property(lambda self: True, lambda self, new: None)       # the penalty song has had its turn already
@@ -781,6 +783,14 @@ class Manager:
                         swapped.add(s)
                     break
         self.swapped = swapped
+        if self.opening and not sum(self.facts.get("score", ())) and time.monotonic() > self.scored + GOAL_HORN:
+            for s in self.keys:
+                if (self.keys_now(s) or [""])[-1] != "goal-horn":
+                    continue
+                team = self.horns.get(self.places.get(s, ""), self.home)
+                off = self.conf.get("intro_horn_off", {})
+                if off.get(team, off.get("", False)):
+                    rules = [r for r in rules if r[0] != s] + [(s, SILENT, 0)]
         if self.conn and rules != self.last_rules:
             self.send(RULES, b"".join(struct.pack("<III", *r) for r in rules))
             self.last_rules = rules
@@ -1054,6 +1064,8 @@ class Manager:
         finally:
             if keys[-1] == "goal-horn":
                 self.horn_begins(voice, e, action, total)
+                if action == OWN:
+                    self.intro_horn(voice, song)
                 if action == OWN and e is not None and e.source is not None and self.now:
                     self.horn_goes_on(e)
                 known, self.goal = self.goal, time.monotonic() + 30
@@ -1114,6 +1126,9 @@ class Manager:
             return                              # another layer of the same horn: silent
         if e is not None and action == OWN and e.source is not None and (e.base in BACKGROUND or isinstance(e, PlayOn)):
             owner = self.voices.get(e.source.voice)
+            if isinstance(e, PlayOn) and owner and not owner.paused and owner.event.base == "goal-horn" and not getattr(e.source, "live", False):
+                self.move_horn(voice, e, owner, total)
+                return
             if owner and not owner.paused and owner.event.base not in (*BACKGROUND, *MENUS):
                 v = self.voices[voice] = Voice(e, b"", total)
                 v.waited = True
@@ -1177,6 +1192,42 @@ class Manager:
             self.playing = now
         self.send_popup()
         print(f"[{label(e.key)}] {now[1] or 'silence'}" + ("" if now[2] else "   (the game's own)"))
+
+    def move_horn(self, voice, e, horn, total):
+        """The same file from the same place, now in the goal song. What the horn still had lying ready is taken back."""
+        s, old = e.source, e.source.voice
+        s.give_back(horn.left())
+        self.ask(old, horn)
+        self.drop_cues(s)
+        s.voice, s.flow = voice, 0
+        v = self.voices[voice] = Voice(e, b"", total)
+        v.before = old
+        data = s.read(RATE)
+        heard = self.shape(v, data)
+        v.add(data)
+        self.send(REPLACE, struct.pack("<I", voice) + louder(heard, e.gain))
+        v.expect(v.have)
+        e.own = e.decide()
+        self.playing, self.shown = (e.key, s.name, True), voice
+        self.event(event="take", voice=voice, name=s.name)
+        self.send_rules()
+        self.send_popup()
+
+    def intro_horn(self, voice, song):
+        """The horn as the team skates out: its own loudness, for a file of the player."""
+        v = self.voices.get(voice)
+        if not v or not self.opening or sum(self.facts.get("score", ())) or time.monotonic() < self.scored + GOAL_HORN:
+            return
+        team = self.horns.get(self.places.get(song, ""), self.home)
+        set_to = self.conf.get("intro_horn_volume", {})
+        factor = set_to.get(team, set_to.get("", 1.0))
+        if factor == 1:
+            return
+        v.event = copy.copy(v.event)
+        v.event.gain = round(v.event.gain * (factor * factor if factor > 1 else factor), 3)   # 400 %: about 3 dB more
+        ready = v.left()
+        if ready:
+            self.send(REPLACE, struct.pack("<I", voice) + louder(ready, v.event.gain))
 
     def next_song(self, source, old):
         """A new song. A player needs about two seconds for that: the song that runs in the game plays on so long. Returns for how long."""
