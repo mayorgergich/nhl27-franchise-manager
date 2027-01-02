@@ -120,7 +120,7 @@ class MusicBoard(QObject):
         self._got.connect(self._on_got)
         self._portraits = None                         # of the players in the game's own rosters
         self._faces.connect(self._on_faces)
-        presets.music_part, presets.music_used = self.part, self.used
+        presets.music_part, presets.music_used, presets.music_keep = self.part, self.used, self.keep
 
     # ------------------------------------------------------------------ beside the window
     def _work(self):
@@ -248,7 +248,7 @@ class MusicBoard(QObject):
             elif not self._alone:
                 self._alone = time.monotonic()
             elif time.monotonic() - self._alone > NOT_OURS:     # the music part is not in this game: started in Faceoff, or once more without START
-                title, sub = "No music in this game", "Close it and press START NHL 27"
+                title, sub = "No music in this game", "Close it and start it again" if self.presets.kept() else "Close it and press START NHL 27"
         names = {p["id"]: p["name"] for p in v.get("players", [])}
         chosen = v.get("player", "auto")
         if chosen != "auto" and chosen not in names:
@@ -633,5 +633,17 @@ class MusicBoard(QObject):
         except ML.Problem as e:
             if str(e).startswith(OPEN):                # it has the game's port, so it makes the music
                 return FO.music_patch(self.presets.faceoff(), title)
+            raise GP.Refused(str(e)) from e
+        return Path(path) if path else None
+
+    def keep(self, root: Path, start=False) -> Path | None:
+        """The same for a game that may be started in Faceoff at any time. start: one was started now. None also while the Music Manager is open, which does this itself."""
+        if not (self.folder / "config.json").is_file() and not FO.music_settings().is_file():
+            return None
+        try:
+            path = self.link.ask("patch", root=str(root), start=start)["path"]
+        except ML.Problem as e:
+            if str(e).startswith(OPEN):
+                return None
             raise GP.Refused(str(e)) from e
         return Path(path) if path else None

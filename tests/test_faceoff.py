@@ -101,10 +101,11 @@ class Windows(Tmp):
 
     def test_leftovers_without_a_note(self):
         mine = {"emu": {"env": {}, "extra_args": "--fast 1"}}
-        for again in (False, True):                                          # the note is gone; then a new start on top of it
+        for name, again in ((n, a) for n in FO.OURS for a in (False, True)):  # the note is gone; then a new start on top of it
             self.cfg.write_text(json.dumps(mine))
-            FO.arm(self.fo, TITLE, self.patch, self.note)
-            self.make("F/" + FO.PATCH)
+            FO.arm(self.fo, TITLE, self.fo / name, self.note)
+            self.make("F/" + name)
+            self.assertTrue(FO.armed(self.fo, TITLE, self.fo / name))
             self.note.unlink()
             if again:
                 FO.arm(self.fo, TITLE, self.patch, self.note)

@@ -486,15 +486,16 @@ class Engine:
         if m.reading is None and (again or m.list_problem or os.path.realpath(m.root) != os.path.realpath(root)):
             threading.Thread(target=m.read_game, args=(root,), daemon=True).start()
 
-    def do_patch(self, root):
-        """Before the game is started: what has to be put into it. No path: the player uses no music of their own."""
+    def do_patch(self, root, start=True):
+        """What has to be put into the game. No path: the player uses no music of their own. start: a game is started now."""
         self.free()
         self.flush()
         if not self.used():
             return dict(path="")
         path = os.path.join(self.folder, "nhl27-music.json")
         game_patch.update(root, path, self.m.conf["port"])
-        self.expected = time.monotonic() + STARTED
+        if start:
+            self.expected = time.monotonic() + STARTED
         return dict(path=path)
 
     def do_install(self):

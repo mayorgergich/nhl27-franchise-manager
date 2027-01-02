@@ -17,6 +17,8 @@ Choose what plays at each moment: your own songs, your music player, silence, or
 3. Start a song in your player.
 4. Press **START NHL 27**. On Windows, press **PLAY** in Faceoff then, and keep the app open until the game runs.
 
+On Windows your music also plays when you start the game in Faceoff yourself, as long as this app is open and **OWN MUSIC** is on. Presets still need **START NHL 27**. When you close the app, Faceoff's settings are as they were.
+
 The dot at the top right turns green when the game is connected. Changes are heard at once, also while you play. You can close the app: the music goes on and ends with the game.
 
 Started in another way, the game has its own music.
@@ -69,14 +71,15 @@ Your own music works online with **Faceoff 0.73 or later** and an online ID. Onl
 - **Linux:** make the online ID with Faceoff's `online.py`, then switch on **ONLINE PLAY** here.
 - Presets, scorebugs, headshots, new team names, pause menu logos and jerseys of your own stay out of online play. With one of them on, the app asks first. On Windows, choose your normal game folder in Faceoff again before you go online.
 
-With an older Faceoff your music plays offline only.
+With an older Faceoff your music plays offline only. On Windows it then needs **START NHL 27** each time, once Faceoff has an online ID.
 
 ## If the music is not right
 
 | What happens | What to do |
 |---|---|
 | Only the game's own music | Start the game with **START NHL 27** and check that **OWN MUSIC** is on |
-| The dot at the top right stays grey, or the page says **NO MUSIC IN THIS GAME** | The game was started before the app, or in another way. Close it and press **START NHL 27**. That is needed each time you start the game, on Windows too |
+| The dot at the top right stays grey, or the page says **NO MUSIC IN THIS GAME** | The game was started before the app, or in another way. Close it, keep the app open and press **START NHL 27**. On Windows, **PLAY** in Faceoff is enough while the app is open |
+| **NO MUSIC WHEN STARTED IN FACEOFF** (Windows) | The app says why. Another mod's patch file in Faceoff, or a game version it does not know, are the usual reasons |
 | No sound from your player | Start a song in it first, or choose it under **MUSIC PLAYER** |
 | Your files are silent | See [FFmpeg](#what-you-need) |
 | The app asks you to close the Music Manager | Only one of the two can be open |

@@ -4,6 +4,7 @@ Windows: Faceoff's app and its script add the options of builds/<build>/cfg<titl
 `arm` puts --game-patch there, Faceoff's own PLAY starts the game, and `disarm` takes it out as soon as the game runs: the
 emulator of a Faceoff before 0.73 refuses to start when the option is there twice, and Faceoff's online play uses it too. What was
 there before is kept in a note, so that it is put back even after a crash.
+Own music alone stays in there while the app is open (KEPT, a file of its own), so that a game started in Faceoff has it too.
 Online play together with own music needs a Faceoff that takes several patch files (`takes_several`).
 Linux: Faceoff's start script takes no options, so the game is started from here the way that script does it."""
 from __future__ import annotations
@@ -20,6 +21,8 @@ from .settings import atomic_write_json
 
 WINDOWS = sys.platform == "win32"
 PATCH = "nhl27-manager-mods.json"
+KEPT = "nhl27-manager-music.json"                           # own music alone, for games that are started in Faceoff while the app is open
+OURS = (PATCH, KEPT)
 MUSIC = "nhl27-music.json"                                  # the patch file of the NHL 27 Music Manager, which looks after its own option
 ONLINE_ID = "crosscrease-identity.json"                      # made by Faceoff for online play; only looked for, never opened
 OPTION = re.compile(r'\s*--game-patch(?:\s+|=)("[^"]*"|\S+)')
@@ -151,7 +154,13 @@ def other_patch(faceoff: Path, title: str) -> Path | None:
     if named_patch(_options(_settings(build / "cfgGlobal.json"))):
         raise Problem("Faceoff already loads another patch file for every game")
     p = named_patch(_options(_settings(build / f"cfg{title}.json")))
-    return p if p and p.name != PATCH else None
+    return p if p and p.name not in OURS else None
+
+
+def armed(faceoff: Path, title: str, patch: Path) -> bool:
+    """Would a game started in Faceoff now load this patch file of ours?"""
+    build = build_folder(faceoff)
+    return bool(build) and patch.is_file() and named_patch(_options(_settings(build / f"cfg{title}.json"))) == patch
 
 
 def arm(faceoff: Path, title: str, patch: Path, note: Path) -> None:
@@ -163,7 +172,7 @@ def arm(faceoff: Path, title: str, patch: Path, note: Path) -> None:
     d = _settings(path)
     before = _options(d)
     old = named_patch(before)
-    if old and old.name == PATCH:                           # left over, and its note is gone: not something to put back
+    if old and old.name in OURS:                            # left over, and its note is gone: not something to put back
         before = OPTION.sub("", " " + before).strip()
     atomic_write_json(note, {"path": str(path), "there": d is not None, "before": before})
     if d is None:
@@ -187,7 +196,7 @@ def disarm(note: Path) -> None:
     d = _settings(path)
     now = _options(d)
     p = named_patch(now)
-    if d is not None and p and p.name == PATCH:
+    if d is not None and p and p.name in OURS:
         old = named_patch(before)
         rest = OPTION.sub("", " " + now).strip()
         if old and old.name != MUSIC and old.is_file():     # the Music Manager puts its own option back while it is open
@@ -207,14 +216,15 @@ def sweep(faceoff: Path) -> None:
     """Our option out of every build of this Faceoff, for when the note is gone or Faceoff took the settings to another build."""
     for path in faceoff.glob("builds/*/cfg*.json"):
         try:
-            if PATCH not in path.read_text(encoding="utf-8", errors="replace"):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if not any(name in text for name in OURS):
                 continue
         except OSError:
             continue
         d = _settings(path)
         now = _options(d)
         p = named_patch(now)
-        if d is None or not p or p.name != PATCH:
+        if d is None or not p or p.name not in OURS:
             continue
         d["emu"]["extra_args"] = OPTION.sub("", " " + now).strip()
         if not d["emu"]["extra_args"]:

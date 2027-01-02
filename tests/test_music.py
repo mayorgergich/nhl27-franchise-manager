@@ -316,6 +316,16 @@ class Engine(unittest.TestCase):
         e.m.conn = None
         self.assertFalse(engine.Engine.needed(e))                                                  # it came, and was closed
 
+    def test_a_game_that_may_be_started_any_time_is_not_waited_for(self):
+        sys.path.insert(0, str(ROOT / "music")); self.addCleanup(sys.path.remove, str(ROOT / "music"))
+        import engine
+        e = types.SimpleNamespace(free=lambda: None, flush=lambda: None, used=lambda: True, folder=str(self.folder), m=types.SimpleNamespace(conf={"port": 1}), expected=0)
+        with mock.patch.object(engine.game_patch, "update", lambda *a: True):
+            self.assertTrue(engine.Engine.do_patch(e, "x", start=False)["path"])                   # the window is open: that is enough
+            self.assertEqual(e.expected, 0)
+            engine.Engine.do_patch(e, "x")
+            self.assertGreater(e.expected, time.monotonic())
+
     def test_only_one_and_only_for_the_manager(self):
         pid = self.link.ask("here")["pid"]
         r = subprocess.run([*ML.command(), "--folder", str(self.folder), "--port", str(self.port)], timeout=30)

@@ -26,15 +26,16 @@ Panel {
             Txt { id: with_; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, start.p.waiting ? 420 : 520); elide: Text.ElideRight
                   readonly property int n: (start.p.on || []).length
                   readonly property string loads: [start.p.music && start.i.used ? "MUSIC" : "", n ? n + (n > 1 ? " PRESETS" : " PRESET") : ""].filter(x => x).join(" AND ")
-                  text: start.p.canStart ? "STARTS WITH " + (loads || "THE GAME'S OWN MUSIC") : start.p.text || ""
+                  text: start.p.canStart ? "STARTS WITH " + (loads || "THE GAME'S OWN MUSIC") + (start.p.kept && !n ? ", FROM FACEOFF TOO" : "") : start.p.text || ""
                   color: start.p.bad ? "#FF8A8A" : start.p.canStart ? "#3DDC7A" : "#FFB547" }
             Chip { objectName: "cancelPlay"; visible: !!start.p.waiting; height: 30; fontSize: 14; text: "CANCEL"; onClicked: Presets.cancel() } }
-        Txt { visible: !!start.p.error; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: start.p.error || ""; font.pixelSize: 18; color: "#FF8A8A" }
+        Txt { visible: text !== ""; width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 18; color: "#FF8A8A"
+              text: start.p.error || (start.p.keepError ? "NO MUSIC WHEN STARTED IN FACEOFF: " + start.p.keepError : "") }
         Rectangle { width: parent.width; height: 1; color: "#2B3240" }
         Item { width: parent.width; height: 30
                Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
                      Txt { text: "OWN MUSIC"; font.pixelSize: 22 }
-                     Info { anchors.verticalCenter: parent.verticalCenter; tip: "From the next start of the game with this button. Off: the game's own music." } }
+                     Info { anchors.verticalCenter: parent.verticalCenter; tip: start.p.windows ? "While this app is open, every game that Faceoff starts has your music. Off: the game's own music." : "From the next start of the game with this button. Off: the game's own music." } }
                Toggle { objectName: "switch-music"; anchors.right: parent.right; on: !!start.p.music; onClicked: Presets.toggleMusic() } }
         OnlineRow { height: 30 }
         Item { width: parent.width; height: 30

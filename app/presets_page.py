@@ -23,6 +23,7 @@ from PySide6.QtCore import Property, QObject, QStandardPaths, QTimer, QUrl, Sign
 
 from nhl27core import emulator, faceoff as FO, gamepatch as GP, store, tuningtext as TT
 
+KEEP = 10                                    # seconds between two looks at the music in Faceoff's settings (Windows)
 STARTING = 90                                # seconds the game may take to show up (Linux)
 
 
@@ -44,11 +45,13 @@ class PresetsBoard(QObject):
     _started = Signal(str)
     _compared = Signal(object)
     _looked = Signal(object)
+    _kept = Signal(bool, str)
 
     def __init__(self, backend, save_dir=None, game_dir=None, allow_start=True):
         super().__init__()
         self.b, self.allow_start, self.save_dir, self.game_dir = backend, allow_start, save_dir, game_dir
         self._note = backend.home.root / "faceoff-options.json"
+        self._lock = threading.RLock()       # one at a time in Faceoff's settings
         if allow_start:
             self._disarm()                   # left over from a crash
         self._presets: list[dict] = []
@@ -63,6 +66,10 @@ class PresetsBoard(QObject):
         self._seen = False                   # a game started here with a patch file: its result is shown
         self._patched = False
         self.music_part = lambda root, title: FO.music_patch(self.faceoff(), title)       # with the MUSIC mode: its own (music_page.py)
+        self.music_keep = None               # the music's part for games that are started in Faceoff itself; set by the MUSIC mode
+        self._keeping = False                # Windows: own music is in Faceoff's settings now, without START
+        self._keep_busy, self._keep_next, self._keep_made, self._keep_title, self._keep_error = False, 0.0, None, (None, ""), ""
+        self._kept.connect(self._on_kept)
         self.music_used = lambda: False      # does the player have music of their own? Set by the MUSIC mode; asked only on Windows
         self.game = lambda: self.root()      # the installed game, also while a scorebug or headshot has a folder of its own (scorebug_page.py)
         self.game_changes = lambda: []       # what is changed in the folder that will be started: SCOREBUG, HEADSHOTS, TEAM NAMES (scorebug_page.py)
@@ -77,6 +84,8 @@ class PresetsBoard(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(2000)
         self._timer.timeout.connect(self.poll)
+        if allow_start and FO.WINDOWS:
+            self._timer.start()              # own music goes into Faceoff as soon as the app is open, whatever page is shown
 
     # ------------------------------------------------------------------ settings and folders
     def _set(self, key, default):
@@ -96,10 +105,12 @@ class PresetsBoard(QObject):
     def _disarm(self) -> bool:
         """Faceoff's settings without our patch file. False = they could not be changed."""
         try:
-            FO.disarm(self._note)
-            fo = self.faceoff() if FO.WINDOWS else None
-            if fo:
-                FO.sweep(fo)
+            with self._lock:
+                self._keeping = False
+                FO.disarm(self._note)
+                fo = self.faceoff() if FO.WINDOWS else None
+                if fo:
+                    FO.sweep(fo)
             return True
         except (FO.Problem, OSError) as e:
             self.b.home.log({"event": "faceoff-options", "error": str(e)})
@@ -113,9 +124,84 @@ class PresetsBoard(QObject):
     @Slot()
     def close(self):
         """The window closes: Faceoff's settings as they were."""
-        self._closed = True
-        if self._state in ("starting", "play"):
-            self._disarm()
+        with self._lock:                     # a start or the music's own thread is through, or sees that the window is closed
+            self._closed = True
+            if self._state in ("starting", "play") or self._keeping:
+                self._disarm()
+
+    # ------------------------------------------------------------------ own music for games that are started in Faceoff itself
+    def _wants_keep(self) -> bool:
+        """Windows: may every game that Faceoff starts have the music? The rules of online play are those of START: together with an
+        online ID only in a Faceoff that takes several patch files, and not with a changed game folder."""
+        if not FO.WINDOWS or not self.allow_start or self._closed or self.music_keep is None or not self._music():
+            return False
+        fo = self.faceoff()
+        return bool(fo) and self.music_used() and (not FO.online_id(fo) or FO.takes_several(fo) and not self.game_changes())
+
+    def _keep(self):
+        """Called by poll, with no START under way: own music is in Faceoff's settings, or nothing of ours is."""
+        if not self._wants_keep():
+            self._keep_error = ""
+            if self._keeping:
+                self._disarm()
+            return
+        if not self._keep_busy and (time.monotonic() >= self._keep_next or not self._keeping and not self._keep_error):
+            self._keep_busy = True
+            threading.Thread(target=self._keep_worker, daemon=True).start()
+
+    def _keep_worker(self):
+        on, error = False, ""
+        try:
+            on = self._keep_now()
+        except (GP.Refused, FO.Problem, OSError, ValueError, KeyError) as e:
+            error = str(e) or type(e).__name__
+            with self._lock:
+                if not self._state:          # a patch file that does not fit would keep the game from starting
+                    self._disarm()
+        self._kept.emit(on, error)
+
+    def _keep_now(self) -> bool:
+        root, fo = self.root(), self.faceoff()
+        part = self.music_keep(root)
+        if part is None:
+            return self._leave()
+        st = (root / "eboot.bin").stat()
+        key = (str(root), st.st_mtime_ns, st.st_size)
+        if self._keep_title[0] != key:
+            self._keep_title = (key, GP.Game(root).title)
+        title = self._keep_title[1]
+        if FO.other_patch(fo, title):        # the Music Manager's, or somebody else's
+            return self._leave()
+        made = key, str(fo), [(str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in (part, *FO.trust_files(fo))], bool(self.game_changes()), FO.online_id(fo), FO.takes_several(fo)
+        path = fo / FO.KEPT
+        if made != self._keep_made or not path.is_file():
+            path = self.build([], True, FO.KEPT, part)
+            self._keep_made = made
+        with self._lock:
+            if self._closed or self._state or not self._wants_keep():        # meanwhile: closed, START, switched off
+                return False
+            if not FO.armed(fo, title, path):
+                FO.arm(fo, title, path, self._note)
+            self._keeping = True
+        return True
+
+    def _leave(self) -> bool:
+        with self._lock:
+            if not self._state and self._keeping:
+                self._disarm()
+        return False
+
+    @Slot(bool, str)
+    def _on_kept(self, on, error):
+        self._keep_busy, self._keep_next = False, time.monotonic() + KEEP
+        if error and error != self._keep_error:
+            self.b.home.log({"event": "faceoff-music", "error": error})
+        self._keep_error = error
+        self.changed.emit()
+
+    def kept(self) -> bool:
+        """Does a game have own music now when it is started in Faceoff itself?"""
+        return self._keeping
 
     @Slot(str)
     def chooseFaceoff(self, url):
@@ -423,6 +509,7 @@ class PresetsBoard(QObject):
                 "canOnline": bool(self._found) and FO.online_id(self._found), "online": self._online(), "musicOnline": self._several(), "on": [p["name"].upper() for p in on],
                 "noOnline": bool(self._found) and FO.no_online_play(self._found), "gameChanges": self.game_changes() if self._state == "ask" else [],
                 "active": [a.upper() for a in self._active or []], "known": self._active is not None,
+                "kept": self._keeping, "keepError": self._keep_error.upper() if not self._state and not self._running else "",
                 "last": self._seen, "folder": str(self.b.home.root / "presets")}
 
     info = Property("QVariantMap", _info, notify=changed)
@@ -478,11 +565,11 @@ class PresetsBoard(QObject):
         self.changed.emit()
         threading.Thread(target=self._start_worker, args=(on, music, online), daemon=True).start()
 
-    def build(self, presets, music) -> Path | None:
-        """The patch file for these presets and the music; None = nothing to patch."""
+    def build(self, presets, music, name=FO.PATCH, part=None) -> Path | None:
+        """The patch file for these presets and the music; None = nothing to patch. part: the music's, when it is there already."""
         root, fo = self.root(), self.faceoff()
         game = GP.Game(root)
-        part = self.music_part(root, game.title) if music else None
+        part = part or (self.music_part(root, game.title) if music else None)
         hold = FO.WINDOWS and bool(self.game_changes()) and bool(fo) and (self._online() or bool(FO.trust_files(fo)))
         if not presets and not part and not hold:
             return None
@@ -498,7 +585,7 @@ class PresetsBoard(QObject):
         except (GP.Refused, ValueError, KeyError, TypeError) as e:
             raise GP.Refused(f"Music: {e}" if part else str(e)) from e
         # on Windows in Faceoff's own folder: its path has to get through a script and a command line
-        path = (fo if FO.WINDOWS else self.b.home.root / "game-patch") / FO.PATCH
+        path = (fo if FO.WINDOWS else self.b.home.root / "game-patch") / name
         store.atomic_write_json(path, joined)
         return path
 
@@ -513,7 +600,9 @@ class PresetsBoard(QObject):
                 other = FO.other_patch(fo, GP.Game(self.root()).title)
                 if other and other.name != FO.MUSIC:
                     raise GP.Refused(f"Faceoff loads another patch file: {other.name}")
-                FO.arm(fo, GP.Game(self.root()).title, patch, self._note)
+                with self._lock:
+                    self._keeping = False
+                    FO.arm(fo, GP.Game(self.root()).title, patch, self._note)
             elif FO.WINDOWS:
                 self._without()
             if self._closed:                 # the window closed meanwhile
@@ -550,11 +639,20 @@ class PresetsBoard(QObject):
             self.b.home.log({"event": "game-start", "presets": [p["key"] for p in self._on()], "music": self._music()})
         self.changed.emit()
 
+    def _came(self):
+        """A game was started in Faceoff itself: the music waits for it as after START, also when the window is closed now."""
+        try:
+            self.music_keep(self.root(), True)
+        except (GP.Refused, OSError, ValueError) as e:
+            self.b.home.log({"event": "faceoff-music", "error": str(e)})
+
     # ------------------------------------------------------------------ what runs
     @Slot()
     def poll(self):
         before = (self._running, self._state, self._start_error, self._active)
         was, self._running = self._running, bool(emulator.find_emulators())
+        if self._running and not was and self._keeping and not self._state:
+            threading.Thread(target=self._came, daemon=True).start()
         if self._running and (self._state == "play" or self._state == "starting" and self._wait_until):
             self._state, self._wait_until, self._seen = "", 0.0, self._patched
             self._disarm()                   # the game has its options: Faceoff's settings as they were, also for online play
@@ -567,5 +665,7 @@ class PresetsBoard(QObject):
             self._active = FO.loaded(self.faceoff(), self._began)
         if was and not self._running:
             self._began = 0.0
+        if not self._state:
+            self._keep()
         if before != (self._running, self._state, self._start_error, self._active):
             self.changed.emit()

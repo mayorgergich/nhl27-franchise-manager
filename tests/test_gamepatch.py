@@ -6,6 +6,7 @@ import os
 import struct
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -667,6 +668,122 @@ class BoardTests(unittest.TestCase):
         b._state = "starting"
         b._start_worker(b._on(), False)
         self.assertEqual((len(started), "--game-patch" in cfg.read_text()), (n, False))
+
+    def test_own_music_is_in_faceoff_while_the_app_is_open(self):
+        """Windows: a game that Faceoff starts without START has the music too, as with the Music Manager before."""
+        started, running, asked = [], [], []
+        b, FO = self.board, self.P.FO
+        cfg, online = self.windows(started)
+        part = self.dir / "part.json"
+        part.write_text("{}")
+        (self.dir / "eboot.bin").write_bytes(b"x")
+        used = [True]
+        def build(on, music, name=FO.PATCH, part=None):
+            (self.fo / name).write_text("{}")
+            return self.fo / name
+        def keep(root, start=False):
+            asked.append(start)
+            return part
+        for p in (mock.patch.object(self.P.emulator, "find_emulators", lambda: list(running)), mock.patch.object(b, "build", build)):
+            p.start()
+            self.addCleanup(p.stop)
+        b.music_keep, b.music_used = keep, lambda: used[0]
+        b.b.home.save_settings(presets_on=[])
+        names = lambda: [n for n in (FO.PATCH, FO.KEPT) if cfg.is_file() and n in cfg.read_text()]
+        def look():
+            b._keep_next = 0
+            b.poll()
+            self.wait(lambda: not b._keep_busy)
+        look()
+        self.assertEqual((names(), b.kept(), b.info["kept"], b.info["canStart"], asked), ([FO.KEPT], True, True, True, [False]))
+        before = cfg.stat().st_mtime_ns
+        look()
+        self.assertEqual(cfg.stat().st_mtime_ns, before)                             # nothing to do: not written again
+
+        running.append(1)                                                            # PLAY in Faceoff, and once more after that
+        b.poll()
+        self.wait(lambda: True in asked)                                             # the music waits for this game
+        look()
+        self.assertEqual(names(), [FO.KEPT])
+        running.clear()
+        look()
+        self.assertEqual(names(), [FO.KEPT])
+
+        b.b.home.save_settings(presets_on=["k"])                                     # START puts the presets in, for this one game only
+        b.start()
+        self.wait(lambda: b._state == "play")
+        self.assertEqual((names(), b.kept()), ([FO.PATCH], False))
+        b.poll()
+        self.assertEqual(names(), [FO.PATCH])
+        running.append(1)
+        b.poll()
+        self.wait(lambda: not b._keep_busy)
+        self.assertEqual(names(), [FO.KEPT])
+        running.clear()
+        b.b.home.save_settings(presets_on=[])
+
+        for name, off, back in (("switch", lambda: b.b.home.save_settings(presets_music=False), lambda: b.b.home.save_settings(presets_music=True)),
+                                ("no own music", lambda: used.__setitem__(0, False), lambda: used.__setitem__(0, True)),
+                                ("online, old Faceoff", lambda: online.write_text("new"), online.unlink)):
+            off()
+            b.poll()                                                                 # at once, not with the next look
+            self.assertEqual((names(), b.kept()), ([], False), name)
+            back()
+            look()
+            self.assertEqual(names(), [FO.KEPT], name)
+
+        online.write_text("new")
+        with mock.patch.object(FO, "takes_several", lambda fo: True):                # the rules of online play are those of START
+            look()
+            self.assertEqual(names(), [FO.KEPT])
+            b.game_changes = lambda: ["SCOREBUG"]
+            b.poll()
+            self.assertEqual(names(), [])
+            b.game_changes = lambda: []
+        online.unlink()
+
+        b.music_keep = mock.Mock(side_effect=self.P.GP.Refused("does not fit"))      # a game that our code does not know: it must start all the same
+        look()
+        look()
+        self.assertEqual((names(), b.info["keepError"]), ([], "DOES NOT FIT"))
+        b.music_keep = keep
+        look()
+        self.assertEqual((names(), b.info["keepError"]), ([FO.KEPT], ""))
+
+        cfg.write_text(json.dumps({"emu": {"env": {}, "extra_args": '--game-patch "C:/x/other.json"'}}))      # somebody else's stays
+        look()
+        self.assertEqual((FO.named_patch(json.loads(cfg.read_text())["emu"]["extra_args"]).name, b.kept()), ("other.json", False))
+        cfg.unlink()
+        look()
+        self.assertEqual(names(), [FO.KEPT])
+
+        slow = threading.Event()                                                     # START while the other thread is at work: START's file wins
+        b.music_keep = lambda root, start=False: (slow.wait(10), part)[1]
+        b._keep_next = 0
+        b.poll()
+        b.start()
+        self.wait(lambda: b._state == "play")
+        slow.set()
+        self.wait(lambda: not b._keep_busy)
+        self.assertEqual(names(), [FO.PATCH])
+        b.cancel()
+        b.music_keep = keep
+        look()
+        self.assertEqual(names(), [FO.KEPT])
+        b.close()                                                                    # Faceoff is as it was
+        self.assertEqual((cfg.exists(), b._note.exists()), (False, False))
+        look()
+        self.assertEqual(cfg.exists(), False)
+
+    def test_own_music_stays_out_of_faceoff_elsewhere(self):
+        b = self.board
+        b.music_keep, b.music_used = mock.Mock(), lambda: True
+        with mock.patch.object(self.P.emulator, "find_emulators", lambda: []), mock.patch.object(self.P.FO, "WINDOWS", False):
+            b.poll()
+        b.allow_start = False                                                        # the picture scripts
+        with mock.patch.object(self.P.emulator, "find_emulators", lambda: []), mock.patch.object(self.P.FO, "WINDOWS", True):
+            b.poll()
+        self.assertEqual((b._keep_busy, b.music_keep.called), (False, False))
 
     @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
     def test_presets_hold_the_places_of_online_play(self):
