@@ -334,7 +334,7 @@ class Engine:
                         match_log=self.m.notes.on)
 
     def used(self):
-        return bool(self.off) or any(c.get("source", "game") != "game" for c in self.events.values())
+        return bool(self.off) or any(self.m.conf.get("intro_horn_off", {}).values()) or any(c.get("source", "game") != "game" for c in self.events.values())
 
     # --- what the Manager changes
 
@@ -352,6 +352,11 @@ class Engine:
             raise Refused("There is no such line")
         return moment
 
+    def choice(self, name, team, value, usual):
+        """One more choice for a team, "" = for all. The same as without it: the team has none of its own, and follows the one for all again."""
+        had = {k: v for k, v in self.m.conf.get(name, {}).items() if k != team}
+        return had if value == (had.get("", usual) if team else usual) else {**had, team: value}
+
     def do_set(self, key, **c):
         """A line: source and the settings that belong to it. source "same" = as set for all teams."""
         self.free()
@@ -359,12 +364,12 @@ class Engine:
         with self.lock:
             if moment == "goal-horn" and "no_intro_horn" in c:   # each team's own choice; "" = all teams without one
                 team = key.partition(":")[2]
-                self.m.conf["intro_horn_off"] = {**self.m.conf.get("intro_horn_off", {}), team: bool(c["no_intro_horn"])}
+                self.m.conf["intro_horn_off"] = self.choice("intro_horn_off", team, bool(c["no_intro_horn"]), False)
                 self.change()
                 return
             if moment == "goal-horn" and "intro_volume" in c:
                 team = key.partition(":")[2]
-                self.m.conf["intro_horn_volume"] = {**self.m.conf.get("intro_horn_volume", {}), team: max(.5, min(4.0, float(c["intro_volume"])))}
+                self.m.conf["intro_horn_volume"] = self.choice("intro_horn_volume", team, max(.5, min(2.0, float(c["intro_volume"]))), 1)
                 self.m.save()
                 return
             old = self.events.get(key, {})

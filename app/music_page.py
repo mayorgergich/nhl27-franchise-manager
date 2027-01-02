@@ -618,7 +618,7 @@ class MusicBoard(QObject):
         mine = self.folder / "config.json"
         try:
             d = json.loads((mine if mine.is_file() else FO.music_settings()).read_text(encoding="utf-8"))
-            if d.get("off") or any(c.get("source", "game") != "game" for c in d.get("events", {}).values()):
+            if d.get("off") or any(d.get("intro_horn_off", {}).values()) or any(c.get("source", "game") != "game" for c in d.get("events", {}).values()):
                 return True
         except (OSError, ValueError, AttributeError):
             pass

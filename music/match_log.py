@@ -111,6 +111,8 @@ class MatchLog:
     def tell_settings(self):
         m = self.m; events = m.conf["events"]
         now = [f"  Music player: {'automatic' if m.conf.get('player') == 'auto' else short(m.conf.get('player'))}", *(self.setting(k, events[k]) for k in events),
+               *(f"  Horn in the team intro{': ' + team_name(t) if t else ''}: {'off' if x else 'on'}" for t, x in m.conf.get("intro_horn_off", {}).items()),
+               *(f"  Intro horn volume{': ' + team_name(t) if t else ''}: {x:g}" for t, x in m.conf.get("intro_horn_volume", {}).items()),
                "  Everything else: the game's own", *([f"  Songs switched off: {len(m.conf['off'])}"] if m.conf.get("off") else []), *([f"  Missing: {', '.join(m.missing)}"] if m.missing else [])]
         if now != self.settings:
             self.put("\n".join(["SETTINGS" if self.settings is None else "SETTINGS CHANGED", *now, ""]))

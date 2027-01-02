@@ -223,7 +223,7 @@ class PlayOn(Event):
         self.base, self.fade_in, self.single = line, self.fade_in if first else max(self.fade_in, CUT), False
         self.fade_out = max(0.0, min(5.0, float(penalty.conf.get("fade_out", usual_fade(line)))))
         if penalty.base == "goal-horn":         # one file: carry on as it is, up to the puck drop
-            self.fade_in, self.fade_out = 0.0, 0.0
+            self.fade_in, self.fade_out = 0.0, CUT      # without a click where the game's goal song ends before it
         self.ready = self.gain, self.fade_in
 
     own = property(lambda self: True, lambda self, new: None)       # the penalty song has had its turn already
@@ -688,6 +688,10 @@ class Manager:
         f = self.facts
         return self.team_keys.get(f["teams"][0]) if f and (f["type"] != NO_MATCH or self.match) else None
 
+    def horn_team(self, song):
+        """Whose arena a horn of the introduction is heard in: as in link(). Many clubs share one horn there, so the game's word goes first."""
+        return self.home if self.home_team() else self.horns.get(self.places.get(song, ""), self.home)
+
     def set_home(self, team):
         if team != self.home:
             self.home = team
@@ -783,14 +787,11 @@ class Manager:
                         swapped.add(s)
                     break
         self.swapped = swapped
-        if self.opening and not sum(self.facts.get("score", ())) and time.monotonic() > self.scored + GOAL_HORN:
-            for s in self.keys:
-                if (self.keys_now(s) or [""])[-1] != "goal-horn":
-                    continue
-                team = self.horns.get(self.places.get(s, ""), self.home)
-                off = self.conf.get("intro_horn_off", {})
-                if off.get(team, off.get("", False)):
-                    rules = [r for r in rules if r[0] != s] + [(s, SILENT, 0)]
+        off = self.conf.get("intro_horn_off", {})
+        if any(off.values()) and self.opening and not sum(self.facts.get("score", ())) and time.monotonic() > self.scored + GOAL_HORN:
+            quiet = [s for s in self.keys if (self.keys_now(s) or [""])[-1] == "goal-horn" and off.get(self.horn_team(s), off.get("", False))]
+            gone = set(quiet)
+            rules = [r for r in rules if r[0] not in gone] + [(s, SILENT, 0) for s in quiet]
         if self.conn and rules != self.last_rules:
             self.send(RULES, b"".join(struct.pack("<III", *r) for r in rules))
             self.last_rules = rules
@@ -1218,7 +1219,7 @@ class Manager:
         v = self.voices.get(voice)
         if not v or not self.opening or sum(self.facts.get("score", ())) or time.monotonic() < self.scored + GOAL_HORN:
             return
-        team = self.horns.get(self.places.get(song, ""), self.home)
+        team = self.horn_team(song)
         set_to = self.conf.get("intro_horn_volume", {})
         factor = set_to.get(team, set_to.get("", 1.0))
         if factor == 1:
