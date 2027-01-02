@@ -555,6 +555,7 @@ class ShotRunner(QObject):
         from pathlib import Path
         from PySide6.QtCore import QPoint, QPointF, Qt
         from PySide6.QtTest import QTest
+        from nhl27core import faceoff as FO
         from nhl27core import emulator, jerseybuild as JB, jerseyunlock as JU
         from nhl27core.container import read_slot
         from nhl27core.gamefiles import gamefolder as GF
@@ -605,7 +606,7 @@ class ShotRunner(QObject):
             (".l4", lambda: click("logoSw0", name=True)), (".l5", lambda: keys("00FF00")), (".l6", lambda: self._key_return()), *idle, ("design-logo-colour", lambda: want("its colour", own()["logos"][3]["colours"][0], 0x00FF00)),
             (".l7", lambda: click("logoRemove", name=True)), (".l8", lambda: want("removed", len(own()["logos"]), 3)),
             (".m", lambda: click("designAdd", name=True)), (".m2", lambda: keep.update(names=[p.name for p in Path(self.b.save_dir).iterdir()])), ("design-added", lambda: want("waits to be saved", (mk.info["inRoster"], un.info["pending"], un.info["canSave"]), (True, 1, True))),
-            (".n", lambda: click("designSave", name=True)), *idle, *idle, ("design-saved", lambda: want("in a new roster and in the game folder", (un.info["msg"], un.info["pending"], mk.info["inGame"], mk.info["rows"][0]["state"], GF.state(sb.folder())["jerseys"], sb.root() == sb.folder(), len(built())),
+            (".n", lambda: click("designSave", name=True)), *idle, *idle, ("design-saved", lambda: want("in a new roster and in the game folder", (un.info["msg"], un.info["pending"], mk.info["inGame"], mk.info["rows"][0]["state"], GF.state(sb.folder())["jerseys"], (sb.root() == sb.folder()) != FO.WINDOWS, len(built())),
                                                                                                   ("SAVED", 0, True, "IN ROSTER", [[own()["cut"], own()["slot"]]], True, 1))),
             (".o", lambda: click("view-front", name=True)), (".o2", lambda: mk.pickLogo(0)), (".o3", lambda: mk.zoom(1.3)), *idle, ("design-stale", lambda: want("only the picture changed", (un.info["pending"], mk.info["inGame"]), (0, False))),
             (".o4", lambda: click("designToGame", name=True)), *idle, (".o5", lambda: want("in the game again", mk.info["inGame"], True)),
