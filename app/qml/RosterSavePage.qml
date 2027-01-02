@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Dialogs
 import Nhl27
 
 // Roster Manager save: the pending edits of the open roster, and saving them under a name: as a new custom roster (the next
@@ -73,14 +74,23 @@ Item {
         }
         Column {                                 // the headshots: into the game after saving
             readonly property var h: Heads.info || ({})
-            id: hs; visible: !!h.any; x: 24; y: 420; width: parent.width - 48; spacing: 10
-            Small { text: "PICTURES"; color: "#8D95A6"; font.pixelSize: 13 }
-            Txt { objectName: "headsText"; width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16
+            readonly property var m: h["import"] || ({})
+            id: hs; visible: !!h.any || !!rs.i.ready; x: 24; y: 420; width: parent.width - 48; spacing: 10
+            Row { spacing: 8
+                  Small { anchors.verticalCenter: parent.verticalCenter; text: "PICTURES"; color: "#8D95A6"; font.pixelSize: 13 }
+                  Info { anchors.verticalCenter: parent.verticalCenter
+                         tip: "IMPORT PHOTOS takes every picture of a folder (PNG, JPG, WebP) and gives it to the player it is called after: First Last.png. Two players with the same name? Put the player's ID behind it: First Last 12345.png.\n\nThey are pending edits: save the roster to keep them. Change one by clicking the picture on the player's card." } }
+            Txt { objectName: "headsText"; visible: !!hs.h.any; width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.DemiBold; font.pixelSize: 16
                   text: hs.h.working || (hs.h.inGame ? (hs.h.choose ? "CHOOSE THIS GAME IN FACEOFF:  " + hs.h.choose : "IN THE GAME · START IT FROM NHL 27 MANAGER") : hs.h.error || "NOT IN THE GAME YET")
                   color: hs.h.working ? "#C6CCD8" : hs.h.inGame && !hs.h.choose ? "#3DDC5A" : "#FFB547" }
             Row { spacing: 10
                   Chip { objectName: "headsToGame"; visible: !!hs.h.wait; text: "PUT THEM IN THE GAME"; height: 38; fontSize: 16; enabled_: !rs.i.locked; onClicked: Heads.toGame() }
-                  Chip { text: "SHOW FILES"; height: 38; fontSize: 16; onClicked: App.openFolder(hs.h.all) } }
+                  Chip { objectName: "headsImport"; text: "IMPORT PHOTOS"; height: 38; fontSize: 16; enabled_: !!hs.h.can && !!rs.i.ready; onClicked: photoFolder.open() }
+                  Chip { visible: !!hs.h.any; text: "SHOW FILES"; height: 38; fontSize: 16; onClicked: App.openFolder(hs.h.all) } }
+            Row { spacing: 8; visible: !!hs.m.busy || !!hs.m.msg
+                  Txt { objectName: "headsImported"; text: hs.m.busy || hs.m.msg || ""; color: hs.m.busy ? "#C6CCD8" : hs.m.ok ? "#3DDC5A" : "#FF8A8A"; font.weight: Font.DemiBold; font.pixelSize: 16 }
+                  Info { anchors.verticalCenter: parent.verticalCenter; visible: !!hs.m.left; tip: "Left out:\n" + (hs.m.left || "") } }
+            FolderDialog { id: photoFolder; title: "Choose the folder with the photos"; onAccepted: Heads.importFolder(selectedFolder.toString()) }
         }
         RosterCsv { x: 24; y: parent.height - height - 24; width: parent.width - 48 }
     }

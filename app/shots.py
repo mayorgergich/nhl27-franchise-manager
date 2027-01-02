@@ -680,6 +680,17 @@ class ShotRunner(QObject):
         def edits():
             return {k.split(".")[1]: v for k, v in rm._edits.get(rm._sel, {}).items()}
 
+        def album():
+            top = Path(os.environ["NHL27FM_CSV_DIR"]) / "photos é"
+            top.mkdir(parents=True, exist_ok=True)
+            names = [p.name for p in rm._r.players]
+            pick = [p for p in rm._r.players if names.count(p.name) == 1 and p.team and p.name != who and "'" not in p.name][40:43]
+            keep["pids"] = [p.pid for p in pick]
+            for n in (pick[0].name.upper(), f"{pick[1].name} {pick[1].pid}", str(pick[2].pid), "Nobody Here"):
+                (top / f"{n}.png").write_bytes(Path(photo).read_bytes())
+            (top / "broken.jpg").write_bytes(b"no picture")
+            h.importFolder(str(top))
+
         def written():
             r = RS.Roster(Path(rm.info["saveDir"]) / rm._key)
             return r.db.table("cPbu").get(r._bio_row(keep["pid"]), "rnOl"), r.db.table("cPbu").get(r._bio_row(keep["pid"]), "LcvS")
@@ -705,6 +716,10 @@ class ShotRunner(QObject):
             (".ho", lambda: sb.pick("")), (".ho2", lambda: sb.use()), *idle, (".ho3", lambda: want("the scorebug goes, the headshot stays", (GF.state(sb.folder())["pictures"], sb.info["inUse"]), ([f"common/playerportraits/p{keep['n']}"], True))),
             (".hp", lambda: (nav("rplayers"), rm.selectName(who))), (".hp2", lambda: click("cardPicture")), ("heads-again", lambda: want("still there to change", (h.info["own"], place()), (True, keep["place"]))),
             (".hq", lambda: click("headRemove")), (".hq2", lambda: want("taken off again", edits().get("LcvS"), 0)),
+            (".hr", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".hr1", lambda: (rm.discard(), nav("rsave"))), (".hr2", lambda: want("the button is there", (named(w.contentItem(), "headsImport").property("enabled_"), rm.info["pending"]), (True, False))),
+            (".hs", album), *idle, *idle, ("heads-folder", lambda: want("a folder of photos", (h.info["import"]["msg"], h.info["import"]["left"], sorted(rm._edits) == sorted(keep["pids"]), len({e["cPbu.rnOl"] for e in rm._edits.values()}), len(rm.changes)),
+                                                                        ("3 PHOTOS ADDED · 2 LEFT OUT", "broken: no such player\nNobody Here: no such player", True, 3, 3))),
+            (".ht", lambda: rm.save()), *idle, *idle, (".ht1", lambda: None), *idle, ("heads-folder-saved", lambda: want("saved, and all in the game", (rm.info["msgOk"], h.info["inGame"], len(GF.state(sb.folder())["pictures"])), (True, True, len(h._all)))),
         ]
 
     def _teamedit_steps(self, nav):
@@ -712,7 +727,7 @@ class ShotRunner(QObject):
         from pathlib import Path
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
-        from nhl27core import emulator, rosters as RS, rostertables as RT
+        from nhl27core import emulator, faceoff as FO, rosters as RS, rostertables as RT
         from nhl27core.gamefiles.archive import GameFiles
         from nhl27core.gamefiles.tables import read_strings
         emulator.find_emulators = lambda *a: []              # the owner may be playing: nothing of that game is touched here
@@ -796,7 +811,7 @@ class ShotRunner(QObject):
             (".ti", lambda: write("name_city", "Testville")), (".ti1", lambda: write("name_nickname", "Bears")), (".ti2", lambda: write("name_abbr", "tor")),
             ("teams-taken", lambda: want("TOR is taken, the full name follows", (names(), te.info["names"]["error"]), (["Testville", "Bears", "Testville Bears", "MTL"], "TOR IS TORONTO MAPLE LEAFS"))),
             (".tj", lambda: write("name_abbr", "tst")), ("teams-names", lambda: want("names wait", (names()[3], te.info["names"]["wait"]), ("TST", True))),
-            (".tk", lambda: click("namesToGame")), *idle, *idle, ("teams-in-game", lambda: want("in the game's second folder, in every language", (te.info["names"]["inGame"], texts(sb.folder()), sb.root() == sb.folder()), (True, new * 2, True))),
+            (".tk", lambda: click("namesToGame")), *idle, *idle, ("teams-in-game", lambda: want("in the game's second folder, in every language", (te.info["names"]["inGame"], texts(sb.folder()), sb.root() == (sb.game() if FO.WINDOWS else sb.folder())), (True, new * 2, True))),
             (".tl", lambda: nav("rsave")), ("teams-pending", lambda: want("one team on the SAVE page", [(x["name"], x["text"]) for x in rm.changes], [("MONTREAL CANADIENS", "MENUS · HELMET · GLOVES · GOAL HORN · ARENA NAME")])),
             (".tm", lambda: rm.save()), *idle, *idle, ("teams-saved", lambda: want("in the new roster", (rm.info["msgOk"], written(), rm.info["pending"]), (True, (0x00C040, True, True), False))),
             (".tn", lambda: nav("rteams")), ("teams-again", lambda: want("opened again", (club()["colours"][0]["items"][0]["value"], names()[2]), ("#00C040", "Testville Bears"))),
@@ -2492,7 +2507,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
                 (self.script == "music" and self._songs_due()) or \
-                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads", "teamedit") and bool(self.heads._busy or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "files" and self.files._busy) or (self.script in ("heads", "guidebug", "guideheads", "teamedit") and bool(self.heads._busy or self.heads._import["busy"] or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

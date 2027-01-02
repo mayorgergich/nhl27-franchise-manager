@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -31,6 +32,35 @@ ADDED = range(40000, 50000)     # numbers other mods add to the game (portrait p
 def free_number(faces, taken) -> int:
     """The highest portrait of the game itself that nobody in `taken` has; 0 = none."""
     return max((n for n in set(faces) - set(taken) if 0 < n < 65535 and n not in ADDED), default=0)
+
+
+PHOTOS = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def words(name) -> str:
+    """A name as it is compared: no accents, capitals or punctuation."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", MD.plain(name)).split())
+
+
+def match(files, players) -> tuple[list, list[str], list[str]]:
+    """([(file, player)], files without a player, files that fit several players). A file is called like its player, "First Last.png";
+    the player's ID may follow or stand alone, and decides between two players with one name."""
+    by_name, by_pid = {}, {p.pid: p for p in players}
+    for p in players:
+        by_name.setdefault(words(p.name), []).append(p)
+    found, none, several = {}, [], []
+    for f in files:
+        name, _, last = words(f.stem).rpartition(" ")
+        p = by_pid.get(int(last)) if last.isdigit() and len(last) < 10 else None
+        if p and name in ("", words(p.name)):
+            found[p.pid] = (f, p)
+            continue
+        fits = by_name.get(words(f.stem)) or (by_name.get(name) if last.isdigit() else None) or []
+        if len(fits) == 1:
+            found.setdefault(fits[0].pid, (f, fits[0]))
+        else:
+            (several if fits else none).append(f.stem)
+    return list(found.values()), none, several
 
 
 class HeadPictures(QQuickImageProvider):
@@ -61,6 +91,7 @@ class HeadshotBoard(QObject):
         self._all: dict[int, dict] = {}                      # number -> headshot.json with "dir"
         self._pid, self._photo, self._cut = -1, QImage(), None          # the player being worked on; _cut: None = not tried, empty = not a plain backdrop
         self._state = None, ""
+        self._import = {"busy": "", "msg": "", "ok": True, "left": ""}
         self._load()
         self._later_write = QTimer(self, singleShot=True, interval=400)
         self._later_write.timeout.connect(self._write)
@@ -209,7 +240,7 @@ class HeadshotBoard(QObject):
     def choose(self, url):
         """A photo for the player: cut out, placed, and his portrait from now on."""
         p, path = self._player(), Path(QUrl(url).toLocalFile() if url.startswith("file:") else url)
-        if p is None or self._busy:
+        if p is None or self._busy or self._import["busy"]:
             return
         photo = HA.read(path)
         if photo.isNull():
@@ -248,12 +279,75 @@ class HeadshotBoard(QObject):
             self._say("")
         self._run(work, after)
 
-    def _run(self, work, after):
+    @Slot(str)
+    def importFolder(self, url):
+        """Every photo of a folder for the player it is called after; pending edits of the open roster, like one photo."""
+        ro, folder, im = self.r._r, Path(QUrl(url).toLocalFile() if url.startswith("file:") else url), self._import
+        if ro is None or self._busy or im["busy"]:
+            return
+        self.flush()
+        im.update(busy="READING…", msg="", left="")
+        self.changed.emit()
+
+        def step(text):
+            im["busy"] = text
+            self.changed.emit()
+
+        def work():
+            files = sorted((f for f in folder.iterdir() if f.suffix.lower() in PHOTOS and f.is_file()), key=lambda f: f.name.lower())
+            found, none, several = match(files, ro.players)
+            bad, got, mine = [], [], {(d["pid"], d["name"]): d for d in self._all.values()}
+            taken = self._numbers() | set(self._all)
+            for n, (f, p) in enumerate(found, 1):
+                if self.r._r is not ro:
+                    break
+                self._done.emit(lambda n=n: step(f"PHOTO {n} OF {len(found)}"))
+                photo, had = HA.read(f), mine.get((p.pid, p.name))
+                number = 0 if photo.isNull() else had["number"] if had else free_number(MD.faces(), taken)
+                if not number:
+                    bad.append(f.stem)
+                    continue
+                taken.add(number)
+                cut = QImage() if HA.clear(photo) else HA.cut(photo)
+                base = photo if cut.isNull() else HA.soften(cut)
+                size, x, y = HA.auto(base)
+                at = had["dir"] if had else customs.make(self._dir(), f"{p.name} {p.pid}")
+                photo.save(str(at / PHOTO))
+                HA.draw(base, size, x, y).save(str(at / PORTRAIT))
+                got.append((p, {"number": number, "pid": p.pid, "name": p.name, "size": size, "x": x, "y": y, "cut": True, "dir": at}, had))
+            return len(files), got, none, several, bad
+
+        def after(res):
+            count, got, none, several, bad = res
+            im["busy"] = ""
+            if self.r._r is not ro:                          # another roster is open now: nothing of it stays
+                for _, d, had in got:
+                    if not had:
+                        customs.remove(d["dir"])
+                im.update(ok=False, msg="ANOTHER ROSTER WAS OPENED: NOTHING IMPORTED")
+                return self.changed.emit()
+            for p, d, had in got:
+                d["was"] = had["was"] if had else list(self._now(p))
+                self._all[d["number"]] = d
+                store.atomic_write_json(d["dir"] / FILE, {k: d[k] for k in WHAT})
+            self._files()
+            self.r.set_portraits({p.pid: (d["number"], 1) for p, d, _ in got})
+            left = [*(f"{x}: no such player" for x in none), *(f"{x}: several players, put the ID behind the name" for x in several), *(f"{x}: can't be read" for x in bad)]
+            im.update(ok=bool(got), left="\n".join(left[:25]) + (f"\n… and {len(left) - 25} more" if len(left) > 25 else ""),
+                      msg=" · ".join([f"{len(got)} PHOTO{'' if len(got) == 1 else 'S'} ADDED"] + ([f"{len(left)} LEFT OUT"] if left else [])) if count else "NO PICTURES IN THIS FOLDER")
+            self.changed.emit()
+
+        def failed(text):
+            im.update(busy="", ok=False, msg=text)
+            self.changed.emit()
+        self._run(work, after, failed)
+
+    def _run(self, work, after, failed=None):
         def run():
             try:
                 got = work()
             except (OSError, ValueError, LookupError) as e:
-                self._done.emit(lambda e=e: self._say(f"NOT DONE: {e}"))
+                self._done.emit(lambda e=e: (failed or self._say)(f"NOT DONE: {e}".upper()))
             else:
                 self._done.emit(lambda: after(got))
         threading.Thread(target=run, daemon=True).start()
@@ -320,7 +414,7 @@ class HeadshotBoard(QObject):
         inside = self._in_game() if self._all and not sb._busy else False
         made = GF.state(sb.folder()) if self._all else None
         text = sb._busy if self._all else ""
-        return {"pid": self._pid, "name": p.name.upper() if p else "", "own": d is not None and not self._photo.isNull(), "cut": bool(d and d["cut"]),
+        return {"import": dict(self._import), "can": self.r._r is not None and not self._import["busy"], "pid": self._pid, "name": p.name.upper() if p else "", "own": d is not None and not self._photo.isNull(), "cut": bool(d and d["cut"]),
                 "plain": not (self._cut is not None and self._cut.isNull()), "clear": not self._photo.isNull() and HA.clear(self._photo),
                 "picture": f"image://heads/edit/{self._shown}" if d and self._shown else MD.face(art) if has else "",
                 "busy": self._busy, "msg": self._msg, "any": bool(self._all), "pending": pending, "inGame": inside, "working": text,

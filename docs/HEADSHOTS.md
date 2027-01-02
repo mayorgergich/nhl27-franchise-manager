@@ -14,6 +14,16 @@ Give a player of your roster a photo, for example someone you created. It shows 
 |---|---|
 | ![A player's card with a headshot](headshot-card.jpg) | ![The save page with the line about the pictures](headshot-saved.jpg) |
 
+## Many photos at once
+
+1. Put the photos in one folder and name each one after its player: `First Last.png`. Accents and capitals don't matter.
+2. Close the game, open the roster, and go to **SAVE**.
+3. Under **PICTURES** press **IMPORT PHOTOS** and choose the folder.
+4. Check the list of changes, then press **SAVE NEW ROSTER**.
+
+- Photos without a player are left out. Point at the **i** beside the result to see which ones.
+- Two players with the same name? Put the player's ID behind the name: `First Last 12345.png`. **ALL FIELDS** on the player's card shows the ID.
+
 ## Which photo works best
 
 - Face to the front, head and shoulders, in front of a plain wall. **CUT OUT BACKGROUND** then removes the backdrop.

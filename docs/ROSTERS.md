@@ -23,7 +23,7 @@ The game has room for 11 custom rosters and shows them only as "Custom Roster 2"
 - **Next season:** how likely a player is to grow in the first year of a new franchise, and which change makes it likely.
 - **Team:** move a player to any club in the NHL, AHL, ECHL, PWHL, junior or Europe, or swap two players. A spare takes the free place in the old club's lines.
 - **Copy to a new player:** start from a similar player, then choose the name, the club and whether to keep the X-Factors.
-- **Headshot:** click the picture on the player's card to use your own photo. [How it works](HEADSHOTS.md)
+- **Headshot:** click the picture on the player's card to use your own photo. Or import a whole folder of photos at once. [How it works](HEADSHOTS.md)
 - **Teams:** change a club's names, colours, helmets, gloves, goal horn and arena. [How it works](TEAMS.md)
 - **All fields:** every value the roster holds for a player, with a search. Most can be changed.
 

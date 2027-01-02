@@ -34,6 +34,16 @@ class Numbers(unittest.TestCase):
         self.assertEqual(HS.free_number([30421, 40000], {30421}), 0)
 
 
+class Album(unittest.TestCase):
+    def test_a_photo_finds_its_player_by_name_or_id(self):
+        p = lambda pid, name: SimpleNamespace(pid=pid, name=name)                                                     # noqa: E731
+        who = [p(1, "Théo Example"), p(2, "Jean-Luc O'Test"), p(3, "Sam Twin"), p(4, "Sam Twin"), p(5, "Al Third")]
+        files = [Path(f) for f in ("theo example.png", "Jean Luc O Test.jpg", "Sam Twin.png", "Sam Twin 4.png", "5.webp", "Al Nobody.png", "Théo Example 77.png", "Al Nobody 5.png")]
+        found, none, several = HS.match(files, who)
+        self.assertEqual({x.pid: f.name for f, x in found}, {1: "theo example.png", 2: "Jean Luc O Test.jpg", 4: "Sam Twin 4.png", 5: "5.webp"})
+        self.assertEqual((none, several), (["Al Nobody", "Al Nobody 5"], ["Sam Twin"]))
+
+
 class Cut(unittest.TestCase):
     def photo(self, back):
         im = QImage(600, 600, QImage.Format.Format_RGB32)
