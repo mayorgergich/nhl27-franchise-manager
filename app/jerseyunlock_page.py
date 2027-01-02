@@ -1,7 +1,7 @@
-"""UNLOCK on the JERSEYS page: hidden jerseys into a team's jersey menu, saved as a NEW custom roster.
+"""UNLOCK on the JERSEYS page: hidden jerseys into a team's jersey menu, saved as a NEW custom roster or over the chosen one.
 
-What is chosen here is only a list until SAVE; nhl27core.rosters.save_new has the safety rules (never overwrites, refuses
-while the game runs), nhl27core.jerseyunlock and nhl27core.rostertables the format. MENU ORDER sorts a team's menu; its first two are home and away. No franchise is touched. Registered in QML as `Unlock`."""
+What is chosen here is only a list until SAVE; nhl27core.rosters has the safety rules (a backup before anything is
+replaced, nothing while the game runs), nhl27core.jerseyunlock and nhl27core.rostertables the format. MENU ORDER sorts a team's menu; its first two are home and away. No franchise is touched. Registered in QML as `Unlock`."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -202,6 +202,8 @@ class JerseyUnlock(QObject):
                 "rows": rows, "count": len(self._now()), "room": self._room - len(self._add) + len(self._out), "pending": n, "unlocked": {a: True for _, a in self._now()},
                 "target": slot[1].upper() if slot else "", "locked": lock.blocked,
                 "canSave": bool(n and slot and not lock.blocked and not self._saving), "msg": self._msg, "ok": self._ok,
+                "over": cur["game"] if cur else "", "overName": cur["title"] if cur else "",
+                "canOver": bool(n and cur and cur["game"] and not lock.blocked and not self._saving),
                 "step": f"IN THE GAME: CUSTOMIZE > ACTIVE ROSTER > {self._saved}" if self._saved and not n else ""}
 
     info = Property("QVariantMap", _get_info, notify=changed)
@@ -265,18 +267,26 @@ class JerseyUnlock(QObject):
 
     @Slot()
     def save(self):
-        if not self._get_info()["canSave"]:
-            return
+        if self._get_info()["canSave"]:
+            self._soon(False)
+
+    @Slot()
+    def saveOver(self):
+        """Over the chosen custom roster, which is backed up first (the page has asked)."""
+        if self._get_info()["canOver"]:
+            self._soon(True)
+
+    def _soon(self, over):
         self._saving, self._msg, self._ok = True, "SAVING…", True
         self.changed.emit()
-        QTimer.singleShot(50, self._save)                    # a few seconds of work: show that first
+        QTimer.singleShot(50, lambda: self._save(over))      # a few seconds of work: show that first
 
-    def _save(self):
+    def _save(self, over=False):
         self._saving = False
         e = next(x for x in self._lib if x["key"] == self._key)
-        name = e["title"] if e["title"].endswith(ADDED) else e["title"][:50] + ADDED
+        name = "" if over else e["title"] if e["title"].endswith(ADDED) else e["title"][:50] + ADDED
         try:
-            out = RS.save_new(RS.Roster(Path(e["path"])), self.b.folder, self.b.home, name, {}, jerseys=(tuple(self._add), tuple(self._out)), menus=self._sorted())
+            out = (RS.save_over if over else RS.save_new)(RS.Roster(Path(e["path"])), self.b.folder, self.b.home, name, {}, jerseys=(tuple(self._add), tuple(self._out)), menus=self._sorted())
         except (store.SafetyError, OSError, ValueError, KeyError) as ex:
             self._msg, self._ok = f"NOT SAVED: {ex}".upper(), False
             self.changed.emit()

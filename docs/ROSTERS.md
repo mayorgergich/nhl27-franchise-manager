@@ -12,7 +12,9 @@ Edit the rosters you play with and start new franchises with.
 4. On **SAVE**, check the list of your edits, type a name and press **SAVE NEW ROSTER**.
 5. In the game choose it under **Customize > Active Roster**. A new franchise can start with it: choose **Custom**.
 
-It is always a **new** custom roster; the one you started from stays as it is. The game has room for 11 and shows them only as "Custom Roster 2" and so on. The app tells you which one is yours.
+**SAVE NEW ROSTER** leaves the roster you started from as it is. **SAVE OVER** replaces it: the app asks first and makes a full backup, and **PUT BACK THE ROSTER FROM BEFORE** on the same page brings the old one back. The default roster can't be replaced.
+
+The game has room for 11 custom rosters and shows them only as "Custom Roster 2" and so on. The app tells you which one is yours.
 
 ## What you can change
 
@@ -27,7 +29,7 @@ It is always a **new** custom roster; the one you started from stays as it is. T
 
 | | |
 |---|---|
-| ![Organisation: a club, its farm team and the players it holds the rights to](roster-organisation.jpg) | ![Save: the list of edits, the name of the new roster and the spreadsheet buttons](roster-save.jpg) |
+| ![Organisation: a club, its farm team and the players it holds the rights to](roster-organisation.jpg) | ![Save: the list of edits, the two ways to save and the spreadsheet buttons](roster-save.jpg) |
 | ![Headshot: a photo with its background cut out, placed on a player](roster-headshot.jpg) | ![Rosters: your rosters, the one the game uses and the players of every league](roster-library.jpg) |
 
 ## Use a spreadsheet (CSV)
@@ -36,7 +38,7 @@ Good for changing many players at once, in Excel, LibreOffice or Google Sheets.
 
 1. Press **EXPORT CSV**. Choose all players or one league, sorted by team or by name. You get a file for skaters, one for goalies, and one that explains every column.
 2. Change what you like and save the file as CSV.
-3. Press **IMPORT CSV**. The app lists every difference. Check it on **SAVE**, then save the new roster.
+3. Press **IMPORT CSV**. The app lists every difference. Check it on **SAVE**, then save the roster.
 
 | You want | Do this |
 |---|---|

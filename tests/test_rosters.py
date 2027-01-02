@@ -228,6 +228,157 @@ class Rosters(unittest.TestCase):
         self.assertEqual(self.save()["slot"], "RosterCustom2")
         self.assertEqual({k: v for k, v in tree(self.saves).items() if not k.startswith("RosterCustom2/")}, before)
 
+    # ---------------------------------------------------------------- saving over the open one
+    def mine(self, name="Mine"):
+        """A roster the app wrote, opened."""
+        return RS.Roster(self.saves / self.save(name=name)["slot"])
+
+    def over(self, r, value=91, name=""):
+        return RS.save_over(r, self.folder, self.home, name, {100: {"oRUd": value}})
+
+    def rating(self, slot="RosterCustom0"):
+        r = RS.Roster(self.saves / slot)
+        return r.ratings(r.by_pid[100])["oRUd"]
+
+    def backups(self, slot="RosterCustom0"):
+        return sorted(p for p in (self.home.root / "backups" / slot).glob("*") if p.is_dir())
+
+    def test_over_itself_with_a_backup_and_back_again(self):
+        for n in range(1, 11):                               # every place is used: over itself still works
+            slot(self.saves, f"RosterCustom{n}", self.db)
+        r, first = self.mine(), tree(self.saves)
+        out = self.over(r)
+        self.assertEqual((out, self.rating()), ({"slot": "RosterCustom0", "title": "Mine", "players": 1}, 91))
+        second = tree(self.saves)
+        self.assertEqual({k: v for k, v in second.items() if not k.startswith("RosterCustom0/")}, {k: v for k, v in first.items() if not k.startswith("RosterCustom0/")})
+        self.assertEqual(tree(self.backups()[0] / "RosterCustom0"), {k[14:]: v for k, v in first.items() if k.startswith("RosterCustom0/")})
+        self.over(RS.Roster(self.saves / "RosterCustom0"), 95, "Renamed")
+        self.assertEqual((self.rating(), RS.manager_names(self.home.root)["RosterCustom0"]["name"]), (95, "Renamed"))
+        for files, value in ((second, 91), (first, 88)):     # one step back at a time, byte for byte
+            self.assertTrue(RS.before_over(self.home.root, "RosterCustom0"))
+            self.assertEqual(RS.undo_over(self.folder, self.home, "RosterCustom0"), {"slot": "RosterCustom0", "title": "Mine"})
+            self.assertEqual((tree(self.saves), self.rating()), (files, value))
+        with self.assertRaisesRegex(ValueError, "no roster to put back"):
+            RS.undo_over(self.folder, self.home, "RosterCustom0")
+        self.assertEqual(len(self.backups()), 4)             # what an undo replaced is kept as well
+        self.assertEqual(list(self.folder.staging_dir().iterdir()), [])
+
+    def test_over_a_roster_made_in_the_game(self):
+        r = RS.Roster(slot(self.saves, "RosterCustom4", self.db, "The game's"))
+        before = tree(self.saves)
+        self.assertEqual(self.over(r)["slot"], "RosterCustom4")
+        RS.undo_over(self.folder, self.home, "RosterCustom4")
+        self.assertEqual(tree(self.saves), before)
+        self.assertNotIn("RosterCustom4", RS.manager_names(self.home.root))
+
+    def test_over_is_refused(self):
+        r = self.mine()
+        before = tree(self.saves)
+        for looks in ([True], [False, True], [False, False, True]):     # the game: from the start, while preparing, right before the swap
+            with self.subTest(looks), self.assertRaises(store.SafetyError):
+                self.running = list(looks)
+                self.over(r)
+            self.nothing_written(before)
+        self.running, self.folder.menu_ok = [True], lambda: True        # at its main menu: a franchise may be written then, a roster not
+        with self.assertRaises(store.SafetyError):
+            self.folder.guard("RosterCustom0")
+        self.running = [False]
+        for other in (self.default, RS.Roster(slot(self.d, "RosterCustom0", self.db)), RS.Roster(slot(self.saves, "RosterDownload0", self.db))):
+            with self.subTest(other.slot), self.assertRaisesRegex(ValueError, "only a custom roster"):
+                self.over(other)
+        with self.assertRaisesRegex(ValueError, "nothing to save"):
+            RS.save_over(r, self.folder, self.home, "", {})
+        with mock.patch.object(RS.Roster, "build_db", lambda r, c, o: r.sd.dec), self.assertRaisesRegex(ValueError, "verification"):
+            self.over(r)
+        self.over(RS.Roster(self.saves / "RosterCustom0"), 70)          # somebody else saved it meanwhile
+        before = tree(self.saves)
+        with self.assertRaisesRegex(store.SaveChanged, "changed since it was opened"):
+            self.over(r)
+        self.nothing_written(before)
+
+    def test_over_changed_right_before_the_swap(self):
+        r = self.mine()
+
+        def swap(folder, *a, **kw):
+            (self.saves / "RosterCustom0" / "NAME").write_bytes(b"the game was here")
+            real(folder, *a, **kw)
+        real = store.SaveFolder._swap
+        with mock.patch.object(store.SaveFolder, "_swap", swap), self.assertRaises(store.SaveChanged):
+            self.over(r)
+        self.assertEqual(((self.saves / "RosterCustom0" / "NAME").read_bytes(), self.rating()), (b"the game was here", 88))
+
+    def test_over_takes_a_failed_swap_back(self):
+        r = self.mine()
+        before = tree(self.saves)
+
+        def move(a, b):
+            if Path(b) == self.saves / "RosterCustom0" and "new" in Path(a).parts:
+                raise OSError("disk")
+            real(a, b)
+        real = store.move
+        with mock.patch.object(store, "move", move), self.assertRaisesRegex(store.SafetyError, "previous save is in place"):
+            self.over(r)
+        self.nothing_written(before)
+
+    def test_over_cut_off_is_finished_at_the_next_start(self):
+        for cut in (1, 2):                                   # power cut before / after the new roster came in
+            with self.subTest(cut):
+                r, n = self.mine(), [0]
+
+                def move(a, b):
+                    n[0] += 1
+                    if n[0] > cut:
+                        raise KeyboardInterrupt
+                    real(a, b)
+                    if n[0] == 2:
+                        raise KeyboardInterrupt
+                real = store.move
+                with mock.patch.object(store, "move", move), self.assertRaises(KeyboardInterrupt):
+                    RS.save_over(r, self.folder, self.home, "", {100: {"oRUd": 91}})
+                self.assertEqual((self.saves / r.slot.name).exists(), cut == 2)
+                self.assertEqual(len(self.folder.recover()), 1)
+                self.assertEqual((self.rating(r.slot.name), self.folder.pending_journals()), (91, []))
+
+    def test_undo_is_refused(self):
+        self.over(self.mine())
+        before = tree(self.saves)
+        self.running = [True]
+        with self.assertRaises(store.SafetyError):
+            RS.undo_over(self.folder, self.home, "RosterCustom0")
+        self.running = [False]
+        f = self.backups()[0] / "RosterCustom0" / "DATA"
+        good = f.read_bytes()
+        f.write_bytes(good[:-1] + bytes([good[-1] ^ 1]))     # a damaged backup
+        with self.assertRaises(store.SafetyError):
+            RS.undo_over(self.folder, self.home, "RosterCustom0")
+        f.write_bytes(good)
+        self.nothing_written(before)
+        h = RS.manager_names(self.home.root)["RosterCustom0"]
+        RS.remember_name(self.home.root, "RosterCustom0", "Mine", "another", before=h["before"])        # saved in the game since
+        with self.assertRaisesRegex(store.SaveChanged, "nothing was put back"):
+            RS.undo_over(self.folder, self.home, "RosterCustom0")
+        self.nothing_written(before)
+
+    def test_pages_save_over_and_put_back(self):
+        rm = self.board()
+        rm.openRoster("base")
+        rm.select(100)
+        rm.bumpOverall(3)
+        self.assertEqual((rm.info["over"], rm.info["canOver"], rm.info["canSave"]), ("", False, True))
+        rm.setName("My roster")
+        rm._save()
+        self.assertEqual((rm.info["over"], rm.info["canOver"], rm.info["canUndo"]), ("CUSTOM ROSTER 1", False, False))
+        rm.select(100)
+        was = rm.card["ovr"]
+        rm.bumpOverall(2)
+        self.assertEqual((rm.info["canOver"], rm.info["overName"]), (True, "MY ROSTER"))
+        rm._save(over=True)
+        self.assertEqual((rm.info["msgOk"], rm.info["key"], rm.info["title"], rm.info["pending"], rm.info["canUndo"]), (True, "RosterCustom0", "MY ROSTER", False, True), rm.info["msg"])
+        self.assertEqual(len([x for x in rm.library if x["slot"]]), 1)
+        rm._undo_over()
+        rm.select(100)
+        self.assertEqual((rm.info["msgOk"], rm.info["title"], rm.info["canUndo"], rm.card["ovr"]), (True, "MY ROSTER", False, was), rm.info["msg"])
+
     def test_only_slots_0_to_10(self):
         for n in range(11):
             (self.saves / f"RosterCustom{n}").mkdir()

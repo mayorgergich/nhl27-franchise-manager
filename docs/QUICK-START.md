@@ -38,7 +38,7 @@ More: [Be a Pro guide](BE-A-PRO.md)
 ### Edit a roster
 
 1. Close the game. Open **Rosters** and the default roster, and change players.
-2. On **SAVE** press **SAVE NEW ROSTER**.
+2. On **SAVE** press **SAVE NEW ROSTER**. Later you can also **SAVE OVER** it.
 3. In the game choose it under **Customize > Active Roster**.
 
 More: [Rosters guide](ROSTERS.md), [photos for players](HEADSHOTS.md)
@@ -97,7 +97,7 @@ A new roster is not used by itself: choose it in the game under **Customize > Ac
 
 ## Your saves
 
-Nothing is written until you press **APPLY** or **SAVE**. Before every change to a franchise or a pro the app makes a full backup, and rosters are
-always saved as new ones. Music and presets never touch your saves.
+Nothing is written until you press **APPLY** or **SAVE**. Before every change to a franchise or a pro, and before a
+roster is saved over, the app makes a full backup. Music and presets never touch your saves.
 
 Something wrong? [Tell us](https://github.com/mayorgergich/nhl27-franchise-manager/issues).

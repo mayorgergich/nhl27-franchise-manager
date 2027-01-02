@@ -62,7 +62,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 - **Teams:** a club's names, colours, helmets, gloves, goal horn and arena
 - **Headshots:** your own photo for any player
 - **Spreadsheets (CSV):** export and import whole leagues, with trades, signings, releases and new players
-- Saved as a new custom roster that you can play with and start a franchise with
+- Saved as a new custom roster, or over one of yours, to play with and start a franchise with
 
 ### Mods
 
@@ -122,10 +122,10 @@ The app then reads the game's tables and texts once, which takes a few seconds, 
 
 ## Your saves are safe
 
-- **Nothing is written until you say so:** **APPLY** for a franchise, **SAVE** for a pro, **SAVE NEW ROSTER** for a roster.
+- **Nothing is written until you say so:** **APPLY** for a franchise, **SAVE** for a pro, **SAVE NEW ROSTER** or **SAVE OVER** for a roster.
 - **Backup first:** before it changes a franchise or a pro, the app makes a full backup, builds the new save beside it, checks it, and only then swaps the two.
 - **Trades, signings and new names** always go into a new franchise slot. Your franchise stays as it was.
-- **Rosters** are always saved as new ones.
+- **Rosters** are saved as new ones, or over the one you opened: after a full backup, which the app can put back.
 - **While NHL 27 runs**, a franchise can be changed only when you confirm that you are at the main menu. A pro or a roster can be saved only while the game is closed.
 - **The game's own files** stay as they are. Scorebugs and headshots go into a second game folder beside it.
 

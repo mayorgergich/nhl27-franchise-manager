@@ -54,7 +54,7 @@ All 1,972 jerseys in the game, by league and team. 531 of them are in no menu of
 
 1. Close the game. Open **JERSEYS** and click **HIDDEN**.
 2. Pick a jersey, choose the team that gets it, and click **UNLOCK**. One by one, or all of a team at once.
-3. Click **SAVE NEW ROSTER**.
+3. Click **SAVE NEW ROSTER**, or **SAVE OVER** to replace the roster you started from.
 4. In the game choose that roster under **Customize > Active Roster**. The jerseys are at the end of the team's list, in Play Now and in new and existing franchises.
 
 - The game calls an unlocked jersey **ALTERNATE**. Helmet and gloves keep the team's own colours.
