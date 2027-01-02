@@ -86,9 +86,9 @@ With an older Faceoff your music plays offline only.
 
 1. Switch on **MATCH LOG** under the start button.
 2. Play until it happens again.
-3. Press **OPEN FOLDER** and add the newest file to your [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues).
+3. Open the **NHL27** menu, click **REPORT A PROBLEM** and switch on **MUSIC LOG**. [How to send it](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Report-a-problem).
 
-It names your song files, your settings and the players who score, but no folders. The last 20 files are kept, and only on your PC.
+The log on your PC names your song files, your settings and the players who score, but no folders. In the report the names are masked. The last 20 files are kept, and only on your PC.
 
 ## Good to know
 
