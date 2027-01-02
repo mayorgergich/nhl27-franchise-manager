@@ -18,7 +18,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QImage                       
 
 from app import jerseyart as A, jerseydesign_page as D                           # noqa: E402
 from nhl27core import gamedata, jerseybuild as JB, jerseyunlock as JU, rostertables as RT, tdb  # noqa: E402
-from nhl27core.gamefiles import gamefolder as F, jerseykit as K, pictures as P   # noqa: E402
+from nhl27core.gamefiles import cloth as C, gamefolder as F, jerseykit as K, pictures as P   # noqa: E402
 from nhl27core.gamefiles.archive import GameFiles, GameFilesError                # noqa: E402
 
 GAME = os.environ.get("NHL27FM_TEST_GAME")
@@ -101,6 +101,79 @@ class Drawing(unittest.TestCase):
     def test_upright(self):
         self.assertEqual([D.upright(*at) for at in ((.5, .74), (.5, .2), (.1, .5), (.9, .5), (.39, .5), (.61, .5))], [0, 180, 90, -90, 90, -90])
         self.assertTrue(all(D.upright(x, y) == turn for x, y, _, turn in D.SPOTS.values()))
+
+
+class Cloth(unittest.TestCase):
+    """A flat square as a jersey: its front towards us, the picture upright on it."""
+    SHAPE = [([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [(0, 1), (1, 1), (1, 0), (0, 0)], (0, 1, 2, 0, 2, 3))]
+
+    def test_relief(self):
+        rng = random.Random(5)
+        block = bytes((200, 40)) + (0b001_000 | 7 << 45).to_bytes(6, "little")        # the second pixel is the other end, the last the last step
+        data = bytearray(rng.randbytes(64 * 64))
+        data[0:16] = block + bytes((10, 250)) + (6 << 3 | 7 << 6).to_bytes(6, "little")
+        w, h, right, up = C.relief(_relief(64, 64), bytes(data))
+        self.assertEqual((w, h, len(right), len(up)), (64, 64, 4096, 4096))
+        self.assertEqual((right[0], right[1], right[2], right[64 * 3 + 3]), (200, 40, 200, (200 + 6 * 40) // 7))
+        self.assertEqual((up[0], up[1], up[2]), (10, 0, 255))
+        self.assertRaises(GameFilesError, C.relief, _relief(64, 64), bytes(100))
+        self.assertRaises(GameFilesError, C.relief, b"", b"")
+
+    def test_places(self):
+        at = C.View(self.SHAPE, 0, tilt=0, rim=0).places(8, 8)
+        self.assertEqual(list(at), list(range(64)))
+        self.assertEqual(set(C.View(self.SHAPE, 180, tilt=0, rim=0).places(8, 8)), {64})      # from behind: nothing
+
+    def test_light(self):
+        def light(x, y):
+            plane = (4, 4, bytes(16 * [x]), bytes(16 * [y]))
+            return C.View(self.SHAPE, 0, tilt=0).light(40, plane, (1, 1, b"\x80", b"\x80"))[0][20 * 40 + 20]
+        even = light(128, 128)
+        self.assertTrue(light(60, 128) > even > light(200, 128))             # leaning left, to the light
+        self.assertTrue(light(128, 200) > even > light(128, 60))             # and up
+
+    def test_side(self):
+        n = 8
+        at = C.View(self.SHAPE, 0, tilt=0, rim=0.2).places(n, n)
+        glass = A.blank(4, 4)
+        side = A.Side(at, glass, n, n)
+        flat = A.blank(n, n)
+        flat.fill(QColor("#336699"))
+        flat.setPixelColor(4, 4, QColor("red"))
+        got = side.show(flat)
+        self.assertEqual((got.pixelColor(0, 0).alpha(), got.pixelColor(3, 3).name()), (0, "#336699"))
+        self.assertEqual(sum(got.pixelColor(x, y).name() == "#ff0000" for x in range(n) for y in range(n)), sum(i == 36 for i in at))
+        self.assertEqual((side.place(0, 0), side.place(0.5, 0.5) is None), (None, False))
+        half = side.smaller(2)
+        self.assertEqual((half.size, half.show(flat).width()), (4, 4))
+        small = side.smaller(2, 4)
+        self.assertTrue(all(i <= 16 for i in small.at))
+        side.rest()
+        self.assertEqual(side.show(flat), got)
+
+    def test_shade(self):
+        glass = A.Side.washed(bytes([255, 128, 0, 255]), bytes([0, 0, 0, 255]), 4, 1)
+        self.assertEqual([glass.pixelColor(x, 0).alpha() for x in range(4)], [0, 127, 255, 255])
+        self.assertGreater(glass.pixelColor(3, 0).lightness(), 200)
+
+    def test_seams(self):
+        w = h = 100
+        flat = bytes([128]) * (w * h)
+        self.assertEqual(A.relief(w, h, flat, flat).pixelColor(50, 70).alpha(), 0)
+        right = bytearray(flat)
+        for x, y in ((50, 70), (50, 10)):
+            right[y * w + x] = 30                                             # leaning left, on the front and on the back
+        im = A.relief(w, h, bytes(right), flat)
+        front, back = im.pixelColor(50, 70), im.pixelColor(50, 10)
+        self.assertTrue(front.alpha() > 0 and front.red() > 250)
+        self.assertTrue(back.alpha() > 0 and back.red() == 0)                  # the back lies upside down
+
+
+def _relief(w, h):
+    d = bytearray(184)
+    d[0x0C] = C.RELIEF
+    struct.pack_into("<HH", d, 0x16, w, h)
+    return bytes(d)
 
 
 class Unlock(QObject):
@@ -224,6 +297,13 @@ class WithGame(unittest.TestCase):
 
     def test_options(self):
         self.assertEqual({k: len(v) for k, v in self.o.items()}, {"designs": 89, "fonts": 43, "socks": 32, "pants": 20, "logos": 1087})
+
+    def test_cloth(self):
+        with GameFiles(GAME) as g:
+            for cut, n in ((2, 7), (1, 4)):
+                self.assertEqual([C.folds(g, cut)[0] >= 1024, C.shadows(g, cut)[:2], C.seams(g, cut, n)[:2]], [True, (512, 512), (2048, 2048)])
+                at = C.View(K.mesh(g, cut), 0).places(100, 64)
+                self.assertTrue(4000 < sum(i != 64 * 64 for i in at) < 9000)
 
     def test_roster(self):
         free = JB.numbers(self.dec, 15, 15)

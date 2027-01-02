@@ -67,8 +67,8 @@ Item {
                 id: stage; objectName: "designStage"
                 readonly property real side: Math.min(mid.width - 24, mid.bodyHeight - 116)
                 x: (mid.width - side) / 2; y: 106; width: side; height: side; focus: true
-                Rectangle { anchors.fill: parent; radius: 4; gradient: Gradient { GradientStop { position: 0; color: "#232A38" } GradientStop { position: 1; color: "#10141C" } } }
-                Image { anchors.fill: parent; cache: false; source: dp.i.stage || ""; fillMode: Image.Stretch; smooth: true }
+                Image { anchors.fill: parent; source: "image://maker/glow"; fillMode: Image.Stretch }
+                Image { anchors.fill: parent; cache: false; source: dp.i.stage || ""; fillMode: Image.Stretch; smooth: true; mipmap: true }
                 Txt { visible: !dp.i.stage; anchors.centerIn: parent; text: "…"; font.pixelSize: 40; color: "#8D95A6" }
                 Keys.onPressed: function(e) {
                     var s = e.modifiers & Qt.ShiftModifier ? 8 : 1, d = ({ [Qt.Key_Left]: [-s, 0], [Qt.Key_Right]: [s, 0], [Qt.Key_Up]: [0, -s], [Qt.Key_Down]: [0, s] })[e.key]

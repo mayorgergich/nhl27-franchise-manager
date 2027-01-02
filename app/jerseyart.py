@@ -7,19 +7,21 @@ from __future__ import annotations
 
 import math
 from array import array
+from itertools import groupby
 from operator import itemgetter
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QImage, QImageReader, QPainter, QPen
+from PySide6.QtGui import QColor, QImage, QImageReader, QPainter, QPen, QRadialGradient
 
-from nhl27core.gamefiles import gear, pictures
+from nhl27core.gamefiles import pictures
 from nhl27core.gamefiles.jerseykit import SIZE
 
 MODE, FORM = QPainter.CompositionMode, QImage.Format
-SIDE = 1024                                                 # of the flat picture on the page
+SIDE = 2048                                                 # of the flat picture on the page
 VIEWS = {"front": 0, "left": -75, "back": 180, "right": 75}  # how far the player is turned
-STAGE = (760, 760)
-SMALL, TILE = 256, (150, 150)                               # the same of a design to choose from
+STAGE, DRAFT = 1520, 2                                      # pixels of the jersey on the player; while something moves every second one
+LIGHT = 760                                                 # the light needs fewer
+SMALL, TILE = 256, 5                                        # a design to choose from: its flat picture, and every how many pixels of the stage
 LOGO = 1024                                                 # the largest side of a logo's picture
 NAME, NUMBER = "PLAYER", "27"
 ROWS = (("ABCDEFGHIJKL'M.NO", 0, 97), ("PQRSTUVWXYZ", 97, 202), ("01234", 202, 481), ("56789", 481, 737), ("0123456789", 737, 896))      # a font's picture, of 1024
@@ -151,8 +153,9 @@ def frame(im: QImage, art: QImage, logo: dict) -> None:
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     _place(p, side, logo["x"], logo["y"], logo["turn"])
     for colour, style in ((QColor(0, 0, 0, 170), Qt.PenStyle.SolidLine), (QColor(255, 255, 255), Qt.PenStyle.DashLine)):
-        p.setPen(QPen(colour, 2.4, style))
-        p.drawRect(QRectF(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8))
+        k = side / 1024
+        p.setPen(QPen(colour, 2.4 * k, style))
+        p.drawRect(QRectF(-w / 2 - 4 * k, -h / 2 - 4 * k, w + 8 * k, h + 8 * k))
     p.restore()
     p.end()
 
@@ -232,44 +235,133 @@ class Letters:
 
 
 # ---------------------------------------------------------------- on the player
-class Side:
-    """The jersey from one side: which pixel of the flat picture each pixel shows, and the light."""
+def _wash(table, plane, w, h) -> QImage:
+    """One of 256 colours for each byte. table: [(r, g, b, alpha)], not multiplied."""
+    im = QImage(bytes(plane), w, h, w, FORM.Format_Indexed8)
+    im.setColorTable([(a << 24) | r << 16 | g << 8 | b for r, g, b, a in table])
+    return im.convertToFormat(FORM.Format_ARGB32_Premultiplied)
 
-    def __init__(self, at: array, light: bytes, size=STAGE, side=SIDE):
-        self.size, self.at, self.light, self.side = size, at, light, side
-        self._get = itemgetter(*at)
 
-    @classmethod
-    def make(cls, shapes, turn, size=STAGE, side=SIDE, tilt=4):
-        where, light = gear.seen(shapes, (turn, tilt), *size)
-        none = side * side
-        return cls(array("I", (none if t is None else int(t[1] % 1 * side) * side + int(t[0] % 1 * side) for t in where)), light, size, side)
+def relief(w, h, right, up) -> QImage:
+    """Seams, stitches and weave (nhl27core.gamefiles.cloth.seams) as light and dark to lay over the flat picture. The light comes from the upper
+    left of the player, so its way over the flat picture is another one on the back and on each sleeve."""
+    out = blank(w, h)
+    mean = [sum(p[::97]) / len(p[::97]) for p in (right, up)]
+    grey8, ramp = FORM.Format_Grayscale8, bytes(range(256))
 
-    def show(self, flat: QImage) -> QImage:
-        w, h = self.size
-        pixels = array("I")
-        pixels.frombytes(flat.constBits())
-        pixels.append(0)
-        out = QImage(array("I", self._get(pixels)).tobytes(), w, h, 4 * w, FORM.Format_ARGB32_Premultiplied).copy()
+    def plane(data, middle, way):
+        """128 = flat; way: 1 or -1."""
+        return QImage(data.translate(bytes(max(0, min(255, round(127.5 + way * (v - middle)))) for v in ramp)), w, h, w, grey8).copy()
+    x, y = ({way: plane(d, m, way) for way in (1, -1)} for d, m in zip((right, up), mean))
+    table = []
+    for v in range(256):
+        r = max(-0.5, min(0.5, 1.4 * (v - 128) / 127.5))
+        table.append((255, 255, 255, round(255 * r * 0.5)) if r > 0 else (0, 0, 0, round(-255 * r)))
+    for (u0, v0, u1, v1), (wx, wy) in (((0, 0, 1, 0.43), (1, -1)), ((0, 0.43, 1, 1), (-1, 1)), ((0, 0.3, 0.32, 0.7), (1, 1)), ((0.68, 0.3, 1, 0.7), (-1, -1))):
+        at = QRect(round(u0 * w), round(v0 * h), round((u1 - u0) * w), round((v1 - v0) * h))
+        both = x[wx].copy(at).convertToFormat(FORM.Format_RGB32)
+        p = QPainter(both)
+        p.setOpacity(0.5)
+        p.drawImage(0, 0, y[wy], at.x(), at.y(), at.width(), at.height())
+        p.end()
+        both = both.convertToFormat(grey8)
+        line, n = both.bytesPerLine(), at.width()
+        data = bytes(both.constBits())
+        part = _wash(table, b"".join(data[i * line:i * line + n] for i in range(at.height())), n, at.height())
         p = QPainter(out)
-        p.setCompositionMode(MODE.CompositionMode_SourceAtop)
-        p.drawImage(0, 0, self._shade())
+        p.setCompositionMode(MODE.CompositionMode_Source)
+        p.drawImage(at.topLeft(), part)
+        p.end()
+    return out
+
+
+def lay(flat: QImage, over: QImage) -> None:
+    p = QPainter(flat)
+    p.drawImage(QRect(0, 0, flat.width(), flat.height()), over)
+    p.end()
+
+
+def glow(n=512) -> QImage:
+    """The wall behind the jersey: a soft light in the middle."""
+    im = blank(n, n)
+    g = QRadialGradient(0.5 * n, 0.42 * n, 0.72 * n)
+    for at, colour in ((0, "#3B475C"), (0.45, "#232B3A"), (1, "#0D1017")):
+        g.setColorAt(at, QColor(colour))
+    p = QPainter(im)
+    p.fillRect(0, 0, n, n, g)
+    p.end()
+    return im
+
+
+class Side:
+    """The jersey from one side: which pixel of the flat picture each pixel shows, and the light on it."""
+
+    def __init__(self, at: array, glass: QImage, size, side=SIDE):
+        """at: for size x size pixels; side * side = nothing. glass: shade and shine, of any size."""
+        self.size, self.at, self.glass, self.side = size, at, glass, side
+        none = side * side
+        self._runs, self._wanted = [], array("I")            # the stretches of pixels that show something
+        for y in range(size):
+            line = at[y * size:(y + 1) * size]
+            if min(line) == none:
+                continue
+            x = 0
+            for empty, cells in groupby(line, none.__eq__):
+                n = len(list(cells))
+                if not empty:
+                    self._runs.append((4 * (y * size + x), 4 * len(self._wanted), 4 * n))
+                    self._wanted.extend(line[x:x + n])
+                x += n
+
+    @staticmethod
+    def washed(keep, shine, w, h) -> QImage:
+        """What `cloth.View.light` gives, as one picture to lay over the jersey."""
+        out = _wash([(0, 0, 0, 255 - v) for v in range(256)], keep, w, h)
+        p = QPainter(out)
+        p.drawImage(0, 0, _wash([(220, 240, 255, v) for v in range(256)], shine, w, h))
         p.end()
         return out
 
-    def _shade(self) -> QImage:
-        """The light as a dark glass: black, more of it where less light is."""
-        if not hasattr(self, "_glass"):
-            w, h = self.size
-            self._glass = grey(self.light.translate(bytes(max(0, 250 - v) * 9 // 10 for v in range(256))), w, h)
-        return self._glass
+    def smaller(self, by: int, side=None) -> Side:
+        """Every `by`-th pixel, for a flat picture of another size."""
+        n, side = self.size // by, side or self.side
+        rows = (self.at[(y * by + by // 2) * self.size + by // 2:(y * by + by // 2) * self.size + self.size:by][:n] for y in range(n))
+        at = array("I")
+        for row in rows:
+            at.extend(row)
+        if side != self.side:
+            k, old, none = self.side // side, self.side, self.side ** 2
+            at = array("I", (side * side if i == none else i // old // k * side + i % old // k for i in at))
+        return Side(at, self.glass, n, side)
+
+    def show(self, flat: QImage) -> QImage:
+        """On nothing: the page's own background shows around it."""
+        n = self.size
+        if not hasattr(self, "_get"):
+            self._get = itemgetter(*self._wanted)
+            self._over = self.glass.scaled(n, n, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        pixels = array("I")
+        pixels.frombytes(flat.constBits())
+        got, out = memoryview(array("I", self._get(pixels))).cast("B"), bytearray(4 * n * n)
+        for to, start, many in self._runs:
+            out[to:to + many] = got[start:start + many]
+        im = QImage(out, n, n, 4 * n, FORM.Format_ARGB32_Premultiplied).copy()
+        p = QPainter(im)
+        p.setCompositionMode(MODE.CompositionMode_SourceAtop)
+        p.drawImage(0, 0, self._over)
+        p.end()
+        return im
+
+    def rest(self) -> None:
+        """Not shown now: what makes it quick takes much memory."""
+        if hasattr(self, "_get"):
+            del self._get, self._over
 
     def place(self, x: float, y: float) -> tuple[float, float] | None:
         """(u, v) of the flat picture at (x, y) of the view, both from 0 to 1."""
-        w, h = self.size
         if not (0 <= x < 1 and 0 <= y < 1):
             return None
-        i = self.at[int(y * h) * w + int(x * w)]
+        i = self.at[int(y * self.size) * self.size + int(x * self.size)]
         return None if i == self.side ** 2 else ((i % self.side + 0.5) / self.side, (i // self.side + 0.5) / self.side)
 
 

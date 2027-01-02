@@ -14,7 +14,7 @@ from pathlib import Path
 from PySide6.QtGui import QImage
 
 from app import jerseyart as A
-from nhl27core.gamefiles import gamefolder as GF, jerseykit as K
+from nhl27core.gamefiles import cloth, gamefolder as GF, jerseykit as K
 from nhl27core.gamefiles.archive import GameFiles
 
 LOOK = 2                                                    # raised when something is kept in another way
@@ -51,6 +51,8 @@ class Parts:
             if p.is_dir() and len(p.name) == 12 and p.name != mark:
                 shutil.rmtree(p, ignore_errors=True)
         (self.dir / "logos").mkdir(parents=True, exist_ok=True)
+        for p in self.dir.glob("side_*"):                    # kept by the page before it drew cloth
+            p.unlink(missing_ok=True)
 
     def _keep(self, name, data: bytes) -> None:
         new = self.dir / f"{name}.{os.getpid()}.tmp"
@@ -130,7 +132,7 @@ class Parts:
             with GameFiles(self.game) as g:
                 got = K.masks(g, kind, cut, number)
             return [self._smaller(x, A.SIDE) for x in got]
-        return A.Part(self._masks(f"{kind}_{cut}_{number}", make))
+        return A.Part(self._masks(f"{kind}_{cut}_{number}_{A.SIDE}", make))
 
     @staticmethod
     def _smaller(mask, side):
@@ -144,19 +146,36 @@ class Parts:
         with GameFiles(self.game) as g:
             return K.spots(g, cut, design)
 
-    def side(self, cut, view, size=A.STAGE, grain=A.SIDE) -> A.Side:
-        f = self.dir / f"side_{cut}_{view}_{size[0]}"
-        n = size[0] * size[1]
+    def side(self, cut, view) -> A.Side:
+        f, n, m = self.dir / f"view_{cut}_{view}", 4 * A.STAGE ** 2, A.LIGHT ** 2
         try:
             data = zlib.decompress(f.read_bytes())
-            if len(data) == 5 * n:
-                return A.Side(array("I", data[:4 * n]), data[4 * n:], size, grain)
         except (OSError, zlib.error):
-            pass
-        with GameFiles(self.game) as g:
-            got = A.Side.make(K.mesh(g, cut), A.VIEWS[view], size, grain)
-        self._keep(f.name, zlib.compress(got.at.tobytes() + got.light, 1))
-        return got
+            data = b""
+        if len(data) != n + 2 * m:
+            with GameFiles(self.game) as g:
+                shape = cloth.View(K.mesh(g, cut), A.VIEWS[view])
+                light = shape.light(A.LIGHT, cloth.folds(g, cut), cloth.shadows(g, cut))
+            data = shape.places(A.STAGE, A.SIDE).tobytes() + bytes(light[0]) + bytes(light[1])
+            self._keep(f.name, zlib.compress(data, 1))
+        return A.Side(array("I", data[:n]), A.Side.washed(data[n:n + m], data[n + m:], A.LIGHT, A.LIGHT), A.STAGE)
+
+    def tile(self, cut) -> A.Side:
+        """The front for the designs to choose from."""
+        return self.side(cut, "front").smaller(A.TILE, A.SMALL)
+
+    def seams(self, cut, design) -> QImage:
+        """What a design's seams and weave do to the light, to lay over its flat picture."""
+        f = self.dir / f"seams_{cut}_{design}.png"
+        im = QImage(str(f))
+        if im.width() != A.SIDE:
+            with GameFiles(self.game) as g:
+                im = A.relief(*cloth.seams(g, cut, design))
+            if im.width() != A.SIDE:
+                im = im.scaled(A.SIDE, A.SIDE, A.Qt.AspectRatioMode.IgnoreAspectRatio, A.Qt.TransformationMode.SmoothTransformation)
+            im.save(f"{f}.{os.getpid()}.tmp", "PNG", 90)
+            os.replace(f"{f}.{os.getpid()}.tmp", f)
+        return im.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
 
     def logo(self, one: dict) -> tuple[A.Part, QImage] | QImage:
         """(its masks, its cut-out) of a logo whose colours can be chosen, else its picture. one: as `options` names it."""

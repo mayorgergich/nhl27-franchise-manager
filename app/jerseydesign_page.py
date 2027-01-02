@@ -65,6 +65,8 @@ class MakerPictures(QQuickImageProvider):
     def _find(self, what, a, b) -> QImage:
         if what == "stage":
             return self.stage
+        if what == "glow":
+            return A.glow()
         if what == "gear":
             return self.gear.get(a, A.blank(8, 8))
         if what == "logo":
@@ -98,6 +100,8 @@ class JerseyMaker(QObject):
         self._pick = next(iter(self._all), "")
         self._draw_soon = QTimer(self, singleShot=True, interval=0)
         self._draw_soon.timeout.connect(self._draw)
+        self._draw_fine = QTimer(self, singleShot=True, interval=140)     # every pixel, once nothing moves any more
+        self._draw_fine.timeout.connect(lambda: self._draw(True))
         self._later_write = QTimer(self, singleShot=True, interval=500)
         self._later_write.timeout.connect(self._write)
         self._done.connect(lambda f: f())
@@ -139,7 +143,7 @@ class JerseyMaker(QObject):
             self._save_file(self._pick)
             if self._mem.get(("side", d["cut"], "front")) and self._base(d):
                 flat = self._flat(d, text=False, chosen=False)
-                self._mem["side", d["cut"], "front"].show(flat).scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation).save(str(self._dir() / self._pick / PREVIEW))
+                self._drafts(("side", d["cut"], "front")).show(flat).scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation).save(str(self._dir() / self._pick / PREVIEW))
                 self.changed.emit()
 
     def _save_file(self, key):
@@ -184,6 +188,11 @@ class JerseyMaker(QObject):
 
     def _read(self, key, got):
         self._mem[key] = got
+        for kind, many in (("jersey", 3), ("seams", 4), ("side", 5)):          # the large ones: only the latest stay
+            for old in [k for k in self._mem if k[0] == kind][:-many]:
+                del self._mem[old]
+                self._asked.discard(old)
+                self._mem.pop(("draft", *old), None)
         if key[0] == "tile":
             self._new_tiles()
         if key == "options":
@@ -236,7 +245,7 @@ class JerseyMaker(QObject):
 
     def busy(self) -> bool:
         """Something is still being read or drawn."""
-        return any(k not in self._mem for k in self._asked) or self._draw_soon.isActive() or self._filling
+        return any(k not in self._mem for k in self._asked) or self._draw_soon.isActive() or self._draw_fine.isActive() or self._filling
 
     # ------------------------------------------------------------ drawing
     def _option(self, kind, n, cut=None) -> dict:
@@ -287,9 +296,13 @@ class JerseyMaker(QObject):
             letters, spots = self._letters(d), self._ask(("spots", d["cut"], d["design"]), lambda: self.parts.spots(d["cut"], d["design"]))
             if letters and spots:
                 letters.put(flat, letters.part.cut(d["colours"]["text"]), spots)
-        if chosen and self._tab == "logos" and 0 <= self._logo < len(d["logos"]) and (art := self._art(d["logos"][self._logo])):
-            A.frame(flat, art, d["logos"][self._logo])
+        if chosen:
+            self._frame(d, flat)
         return flat
+
+    def _frame(self, d, flat):
+        if self._tab == "logos" and 0 <= self._logo < len(d["logos"]) and (art := self._art(d["logos"][self._logo])):
+            A.frame(flat, art, d["logos"][self._logo])
 
     def _letters(self, d):
         part = self._part("font", 1, d["font"])
@@ -301,14 +314,37 @@ class JerseyMaker(QObject):
         self._draw_soon.start()
         self.changed.emit()
 
-    def _draw(self):
+    def _drafts(self, key):
+        """A side with fewer pixels, quick enough to follow the mouse."""
+        if ("draft", *key) not in self._mem:
+            self._mem["draft", *key] = self._mem[key].smaller(A.DRAFT)
+        return self._mem["draft", *key]
+
+    def _draw(self, fine=False):
         d = self._j()
         if d and self._options:
             base = self._base(d)
             side = self._ask(("side", d["cut"], self._view), lambda v=self._view: self.parts.side(d["cut"], v)) if self._view != "flat" else True
             if base and side:
-                flat = self._flat(d)
-                self.picture.stage = flat if side is True else side.show(flat)
+                flat = self._flat(d, chosen=side is True)
+                if side is not True:
+                    seams = self._ask(("seams", d["cut"], d["design"]), lambda: self.parts.seams(d["cut"], d["design"]))
+                    if seams:
+                        A.lay(flat, seams)
+                    self._frame(d, flat)
+                    key = "side", d["cut"], self._view
+                    if getattr(self, "_shown_side", key) != key and self._shown_side in self._mem:
+                        self._mem[self._shown_side].rest()
+                        self._drafts(self._shown_side).rest()
+                    self._shown_side = key
+                    if not fine:
+                        side = self._drafts(key)
+                        self._draw_fine.start()
+                    elif seams:                              # the other sides, before someone wants them
+                        for view in A.VIEWS:
+                            self._ask(("side", d["cut"], view), lambda v=view: self.parts.side(d["cut"], v))
+                    flat = side.show(flat)
+                self.picture.stage = flat
                 self._count += 1
             if not self.preview(self._pick).is_file() and base:
                 self._ask(("side", d["cut"], "front"), lambda: self.parts.side(d["cut"], "front"))
@@ -331,7 +367,7 @@ class JerseyMaker(QObject):
         im = part.mix(colours, colours[0])
         if what != "jersey":
             return im
-        side = self._ask(("tile", d["cut"]), lambda: self.parts.side(d["cut"], "front", A.TILE, A.SMALL))
+        side = self._ask(("tile", d["cut"]), lambda: self.parts.tile(d["cut"]))
         return side.show(im) if side else A.blank(8, 8)
 
     def placed(self, n) -> QImage:
