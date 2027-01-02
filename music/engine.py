@@ -250,7 +250,7 @@ class Engine:
         out["changed"] = m.changed.get(key, 0)
         line = LINE_OF.get(moment, (moment,))[0]
         out.update(fade_in=float(c.get("fade_in", 0)), fade_out=float(c.get("fade_out", music_manager.usual_fade(moment))), under_horn=float(c.get("under_horn", music_manager.DIP)),
-                   can_fade=music_manager.usual_fade(moment) > 0, can_dip=line in music_manager.OPENING, goal_song=bool(c.get("goal_song")), can_goal_song=moment == "goal-horn" and kind in ("song", "list"), part=moment in LINE_OF, part_of=[LABELS[x] for x in LINE_OF.get(moment, ())], hint=HINTS.get(moment, ""))
+                   can_fade=music_manager.usual_fade(moment) > 0, can_dip=line in music_manager.OPENING, goal_song=bool(c.get("goal_song")), no_intro_horn=bool(m.conf.get("intro_horn_off", {}).get(team, m.conf.get("intro_horn_off", {}).get("", False))), can_quiet_intro=moment == "goal-horn", intro_volume="%d %%" % round(100 * m.conf.get("intro_horn_volume", {}).get(team, m.conf.get("intro_horn_volume", {}).get("", 1))), can_goal_song=moment == "goal-horn" and kind in ("song", "list"), part=moment in LINE_OF, part_of=[LABELS[x] for x in LINE_OF.get(moment, ())], hint=HINTS.get(moment, ""))
         out["team_keys"], out["teams"] = out["teams"], [team_name(t) for t in out["teams"]]
         if kind == "list":
             found = m.found.get(out["path"]) or []
@@ -354,6 +354,16 @@ class Engine:
         self.free()
         moment = self.check(key)
         with self.lock:
+            if moment == "goal-horn" and "no_intro_horn" in c:   # each team's own choice; "" = all teams without one
+                team = key.partition(":")[2]
+                self.m.conf["intro_horn_off"] = {**self.m.conf.get("intro_horn_off", {}), team: bool(c["no_intro_horn"])}
+                self.change()
+                return
+            if moment == "goal-horn" and "intro_volume" in c:
+                team = key.partition(":")[2]
+                self.m.conf["intro_horn_volume"] = {**self.m.conf.get("intro_horn_volume", {}), team: max(.5, min(4.0, float(c["intro_volume"])))}
+                self.m.save()
+                return
             old = self.events.get(key, {})
             new = {**old, **{k: v for k, v in c.items() if k in FIELDS}}
             kind = new.get("source", "game")

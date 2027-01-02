@@ -565,6 +565,14 @@ class MusicBoard(QObject):
         self._set(goal_song=not self._lines[self._key()]["goal_song"])
 
     @Slot(str)
+    def introVolume(self, text):
+        self._set(intro_volume=int(text.split()[0]) / 100)
+
+    @Slot()
+    def toggleIntroHorn(self):
+        self._set(no_intro_horn=not self._lines[self._key()]["no_intro_horn"])
+
+    @Slot(str)
     def player(self, name):
         self._do("player", id=next((p["id"] for p in self._view.get("players", []) if p["name"].upper() == name), "auto"))
 
