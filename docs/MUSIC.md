@@ -21,7 +21,7 @@ On Windows your music also plays when you start the game in Faceoff yourself, as
 
 The dot at the top right turns green when the game is connected. Changes are heard at once, also while you play. You can close the app: the music goes on and ends with the game.
 
-Started in another way, the game has its own music.
+On Linux, a game started in another way has its own music.
 
 ## What you can choose
 
