@@ -11,8 +11,8 @@ from nhl27core.gamefiles import gamefolder as F, pausemenu as P, scorebug as S
 from nhl27core.gamefiles.archive import GameFiles
 
 GAME = os.environ.get("NHL27FM_TEST_GAME", "")
-SCRIPT = ("-- a note\r\nlocal a = 1\r\n" + "-- words nobody reads, for the room\r\n" * 120 + P.START.replace("\n", "\r\n") + "if not EA_FINAL then\r\n    print(\"x\")\r\nend\r\n"
-          + P.PANEL.replace("\n", "\r\n") + "    return { id = payload.teamPerformance.Teams.HomeTeam.TeamAssetId,\r\n id    = payload.teamPerformance.Teams.AwayTeam.TeamAssetId,\r\n}\r\nend\r\n").encode()
+SCRIPT = ("-- a note\n" + "-- words nobody reads, for the room\n" * 140 + P.START + "if not EA_FINAL then\n    print(\"x\")\nend\n"
+          + "".join(x + "    return payload\nend\n" for x in P.PANELS)).replace("\n", "\r\n").encode()
 
 
 class ScriptTests(unittest.TestCase):
@@ -22,10 +22,10 @@ class ScriptTests(unittest.TestCase):
         self.assertNotIn(b"words nobody", new)
         self.assertNotIn(b"EA_FINAL", new)
         self.assertEqual(new.count(b"\n"), new.count(b"\r\n"))
-        self.assertIn(b'self:_WornLogo("Home", payload.teamPerformance.Teams.HomeTeam),', new)
+        self.assertEqual(new.count(b"self:_Wear(payload.teamPerformance)\r\n"), 3)
 
     def test_refused(self):
-        for bad in (b"", SCRIPT.replace(b"HomeTeam.TeamAssetId", b"HomeTeam.Logo"), SCRIPT + b"--[[ long note ]]", SCRIPT.replace(b"-- words nobody reads, for the room\r\n", b""), b"\xff\xfe"):
+        for bad in (b"", SCRIPT.replace(b"_GetTeamStatsData", b"_GetOtherData"), SCRIPT + b"--[[ long note ]]", SCRIPT.replace(b"-- words nobody reads, for the room\r\n", b""), b"\xff\xfe"):
             with self.assertRaises(S.ScorebugError):
                 P.changed(bad)
 

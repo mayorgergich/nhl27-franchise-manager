@@ -76,16 +76,26 @@ end
 
 function HubMenuService:_HaveWornLogos(worn)
     self.mWornLogos = worn
-    if self.mWornLate and self.mHubMenuServiceAdapter ~= nil then
-        self.mWornLate = false
-        self.mHubMenuServiceAdapter:ClearDataSource("GameStatsDataSource")
-        self.mHubMenuServiceAdapter:RefreshDataSource("GameStatsDataSource")
+    if self.mWornLate and self.mHubMenuServiceAdapter ~= nil and (worn.Home or worn.Away) then
+        self.mHubMenuServiceAdapter:RefreshDataSourceByServiceId({ { serviceID = "teamPerformance", input = { noinputs = {} } } })
     end
+    self.mWornLate = false
 end
 
-function HubMenuService:_WornLogo(side, team)
-    if self.mWornLogos == nil then self.mWornLate = true end
-    return self.mWornLogos and self.mWornLogos[side] or team.TeamAssetId
+function HubMenuService:_Wear(played)
+    if self.mWornLogos == nil then self.mWornLate = true return end
+    if played == nil or played.Teams == nil or played.HasWornLogos then return end
+    played.HasWornLogos = true
+    local home, away = played.Teams.HomeTeam, played.Teams.AwayTeam
+    if home == nil or away == nil then return end
+    local logos, clubs = {}, { home.TeamAssetId, away.TeamAssetId }
+    if clubs[2] then logos[clubs[2]] = self.mWornLogos.Away end
+    if clubs[1] then logos[clubs[1]] = self.mWornLogos.Home end
+    if clubs[1] ~= clubs[2] then
+        for _, star in ipairs(played.Stars or {}) do star.TeamAssetId = logos[star.TeamAssetId] or star.TeamAssetId end
+    end
+    home.TeamAssetId = self.mWornLogos.Home or clubs[1]
+    away.TeamAssetId = self.mWornLogos.Away or clubs[2]
 end
 
 """
@@ -94,8 +104,8 @@ TELL = """
         if attrList and attrList[place] then attrList[place].attrName, attrList[place].homeText, attrList[place].awayText = row[1], row[2], row[3] end
     end"""
 START = "    o.mHubMenuServiceAdapter = VMAdapter:new(o,HubMenuServiceInit)\n"
-PANEL = "function HubMenuService:_GetGameStatsData(payload)\n"
-LOGO = re.compile(r"(\bid\s*= )payload\.teamPerformance\.Teams\.(Home|Away)Team\.TeamAssetId,")
+PANELS = ("function HubMenuService:_GetTeamPerformanceData(payload, isReplayHighlights)\n", "function HubMenuService:_GetGameStatsData(payload)\n",
+          "function HubMenuService:_GetTeamStatsData(payload)\n")                # whatever shows a club's logo gets it from one of these
 DEBUG = re.compile(r"[ \t]*if not EA_FINAL then\n(?:[ \t]*(?:print\(.*\)|self\.api\(\"DebugPrint\"\)\.PrintTable\(.*\))\n)+[ \t]*end\n")
 NOTE = re.compile(r"(?m)^[ \t]*--(?!\[).*\n")
 
@@ -108,10 +118,12 @@ def changed(script: bytes, tell: bool = False) -> bytes:
         raise ScorebugError(REFUSED) from None
     end = "\r\n" if "\r\n" in text else "\n"
     text = text.replace("\r\n", "\n")
-    if text.count(START) != 1 or text.count(PANEL) != 1 or len(LOGO.findall(text)) != 2 or "--[[" in text or "--[=" in text:
+    if text.count(START) != 1 or any(text.count(x) != 1 for x in PANELS) or "--[[" in text or "--[=" in text:
         raise ScorebugError(REFUSED)
-    new = LOGO.sub(r'\1self:_WornLogo("\2", payload.teamPerformance.Teams.\2Team),', text)
-    new = new.replace(START, START + ASK).replace(PANEL, WORN.lstrip("\n") + PANEL)
+    new = text.replace(START, START + ASK)
+    for x in PANELS:
+        new = new.replace(x, x + "    self:_Wear(payload.teamPerformance)\n")
+    new = new.replace(PANELS[0], WORN.lstrip("\n") + PANELS[0])
     if tell:
         new, n = re.subn(r"(\n    local output =\n    \{\n        GameStatsData =)", lambda m: TELL + m[1], new)
         if n != 1:
