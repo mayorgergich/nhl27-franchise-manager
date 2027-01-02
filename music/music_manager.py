@@ -544,12 +544,17 @@ class Manager:
                 if self.shooter in self.events:
                     self.by_song[s] = self.events[self.shooter]
                 continue                        # else: this player keeps the game's own
+            c = self.carry.get(keys[-1]) if s not in self.gone else None
+            if c and not (keys[-1] in PLAY or ":" in c.key or f"goal-home:{home}" not in conf):
+                c = None                        # a goal song for this team alone goes before a horn for all
             if m := self.moment(keys[-1], home):
-                if m in self.events:
+                if c and c.base == "goal-home" and conf[m].get("source") == "silent" and (":" in c.key or ":" not in m):
+                    self.by_song[s] = c         # silence means the goal song of the game, not the rest of a file with the horn in it
+                elif m in self.events:
                     self.by_song[s] = self.events[m]
                 continue
-            if keys[-1] in self.carry and s not in self.gone and (keys[-1] in PLAY or ":" in self.carry[keys[-1]].key or f"goal-home:{home}" not in conf):       # a goal song for this team alone goes before a horn for all
-                self.by_song[s] = self.carry[keys[-1]]
+            if c:
+                self.by_song[s] = c
                 continue
             if keys[-1] == "broadcast" and "broadcast_intro_" in self.names[s] and (o := self.opening_tune(known)):
                 self.by_song[s] = o

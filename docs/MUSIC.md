@@ -56,7 +56,7 @@ the same moment set.
 
 ## Recipes
 
-- **Horn and goal song in one file:** choose the file for **Goal horn** and switch on **GOES ON AS GOAL SONG**. It plays on until the puck is dropped. A goal song set for a team, a player or a special moment goes first.
+- **Horn and goal song in one file:** choose the file for **Goal horn** and switch on **GOES ON AS GOAL SONG**. It plays on until the puck is dropped. A goal song set for a team, a player or a special moment goes first. Silence for a special goal does not cut the file, unless it is set for one team and the horn is set for every arena.
 - **The horn in the team intro:** the line **Goal horn** has **NO HORN IN TEAM INTRO**, and **INTRO HORN VOLUME** for a file of yours, for every arena or for one team. The horn after a goal stays as it is.
 - **A whole song during a penalty:** just choose it. It plays on until the puck is dropped, unless **Home power play**, **Home penalty kill** or another special moment has its own setting. At some penalties the game leaves its penalty song out and plays another one: yours is heard there too.
 - **One song through the whole introduction:** choose it for **Team intro** and leave **Broadcast** on the game's own. **UNDER THE HORN** sets how loud it stays while the arena's horn sounds.
