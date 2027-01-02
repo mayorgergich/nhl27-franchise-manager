@@ -19,55 +19,87 @@ ASK = """    o:_AskWornLogos()
 """
 WORN = """
 function HubMenuService:_AskWornLogos()
-    self.mWornTold = ""
+    self.mWorn, self.mWornRows = {}, {}
     if self.mIsOnlineMode then return end
-    self:_AskWorn("nhl-data:game-setup:identifiers:info:get:01.00.00", {}, { "Gameplay", "Exhibition", "League" }, 1, function(setup)
-        if not (setup.HomeJerseyId and setup.AwayJerseyId) then return false end
-        self:_AskWorn("nhl-data:jersey:bio:info:get:01.00.00", { JerseyIdList = { setup.HomeJerseyId, setup.AwayJerseyId } }, { "Gameplay", "Exhibition", "League" }, 1, function(bios)
-            return self:_KeepWornLogos(setup, bios.JerseyBioList or {})
-        end)
-        return true
-    end)
+    local steps, contexts = {}, { "Gameplay", "Exhibition", "League" }
+    for _, context in ipairs(contexts) do
+        table.insert(steps, { urn = "nhl-data:game-setup:identifiers:info:get:01.00.00", name = "WORN " .. context, context = context, keep = self._KeepWornJerseys })
+    end
+    for _, context in ipairs(contexts) do
+        table.insert(steps, { urn = "nhl-data:jersey:bio:info:get:01.00.00", name = "LOGO " .. context, context = context, jerseys = true, keep = self._KeepWornLogos })
+    end
+    table.insert(steps, { urn = "nhl:score-clock:logo-background:by-jersey:get:01.00.00", name = "LIST", keep = self._KeepWornList })
+    self:_AskWorn(steps, 1)
 end
 
-function HubMenuService:_AskWorn(urn, input, contexts, place, callback)
-    if contexts[place] == nil or self.mHubMenuServiceAdapter == nil then return end
-    local function nextOne(why)
-        self.mWornTold = self.mWornTold .. "x" .. tostring(why)
-        self:_AskWorn(urn, input, contexts, place + 1, callback)
+function HubMenuService:_AskWorn(steps, place)
+    local step, worn = steps[place], self.mWorn
+    if self.mHubMenuServiceAdapter == nil then return end
+    if step == nil then
+        self.mWornLogos = { Home = worn.HomeLogo, Away = worn.AwayLogo }
+        if self.mWornLate then
+            self.mWornLate = false
+            self.mHubMenuServiceAdapter:ClearDataSource("GameStatsDataSource")
+            self.mHubMenuServiceAdapter:RefreshDataSource("GameStatsDataSource")
+        end
+        return
     end
-    input.Context = contexts[place]
-    local ask = { RequestMode = "Parallel", ResponseFormat = "MapByUniqueId", RequestList = { { URN = urn, Input = input, ID = "worn" } } }
+    local function told(home, away)
+        table.insert(self.mWornRows, { step.name, tostring(home), tostring(away) })
+        self:_AskWorn(steps, place + 1)
+    end
+    local input = { Context = step.context }
+    if step.jerseys then
+        if worn.HomeJersey == nil then return told("-", "-") end
+        input.JerseyIdList = { worn.HomeJersey, worn.AwayJersey }
+    elseif step.context == nil then
+        input = { noinput = {} }
+    end
+    local ask = { RequestMode = "Parallel", ResponseFormat = "MapByUniqueId", RequestList = { { URN = step.urn, Input = input, ID = "worn" } } }
     self.mHubMenuServiceAdapter:RequestService(ask, function(success, output)
         local all = output and output.ResponseAsMapByUniqueId
         local got = all and all.worn and all.worn.Output
-        if not got or not callback(got) then nextOne("-") end
+        if got == nil then return told("none", "none") end
+        told(step.keep(self, got, "Home"), step.keep(self, got, "Away"))
     end, function(errorCode)
-        nextOne(errorCode)
+        told("x" .. tostring(errorCode), "x")
         return true
     end)
 end
 
-function HubMenuService:_KeepWornLogos(setup, bios)
-    local worn, found = {}, false
-    for _, jersey in ipairs(bios) do
-        local logo = jersey.Bio and jersey.Bio.ScoreClockLogo or 0
-        for _, side in ipairs({ "Home", "Away" }) do
-            if jersey.JerseyId == setup[side .. "JerseyId"] then
-                found = true
-                if logo > 0 then worn[side] = logo end
-            end
+function HubMenuService:_KeepWornJerseys(got, side)
+    local id = got[side .. "JerseyId"]
+    if got.HomeJerseyId and got.AwayJerseyId and (self.mWorn[side .. "Jersey"] == nil) then
+        self.mWorn[side .. "Jersey"] = id
+    end
+    return tostring(got[side .. "TeamId"]) .. ":" .. tostring(id)
+end
+
+function HubMenuService:_KeepWornLogo(side, logo)
+    if (logo or 0) > 0 and self.mWorn[side .. "Logo"] == nil then self.mWorn[side .. "Logo"] = logo end
+end
+
+function HubMenuService:_KeepWornLogos(got, side)
+    for _, jersey in ipairs(got.JerseyBioList or {}) do
+        if jersey.JerseyId == self.mWorn[side .. "Jersey"] then
+            local bio = jersey.Bio or {}
+            self.mWorn[side .. "Team"], self.mWorn[side .. "Index"] = jersey.JerseyTeamId, jersey.JerseyIndex
+            self:_KeepWornLogo(side, bio.ScoreClockLogo)
+            return tostring(jersey.JerseyTeamId) .. ":" .. tostring(jersey.JerseyIndex) .. ":" .. tostring(bio.ScoreClockLogo)
         end
     end
-    if not found then return false end
-    self.mWornLogos = worn
-    self.mWornTold = self.mWornTold .. "=" .. tostring(worn.Home) .. "/" .. tostring(worn.Away)
-    if self.mWornLate and self.mHubMenuServiceAdapter ~= nil then
-        self.mWornLate = false
-        self.mHubMenuServiceAdapter:ClearDataSource("GameStatsDataSource")
-        self.mHubMenuServiceAdapter:RefreshDataSource("GameStatsDataSource")
+    return "no " .. tostring(#(got.JerseyBioList or {}))
+end
+
+function HubMenuService:_KeepWornList(got, side)
+    local list = got.LogoBackgroundByJerseyList or {}
+    for _, jersey in ipairs(list) do
+        if jersey.TeamId == self.mWorn[side .. "Team"] and jersey.JerseyIndex == self.mWorn[side .. "Index"] then
+            self:_KeepWornLogo(side, jersey.LogoAssetId)
+            return tostring(jersey.LogoAssetId) .. ":" .. tostring(#list)
+        end
     end
-    return true
+    return "no " .. tostring(#list)
 end
 
 function HubMenuService:_WornLogo(side, team)
@@ -76,6 +108,10 @@ function HubMenuService:_WornLogo(side, team)
 end
 
 """
+TELL = """
+    for place, row in ipairs(self.mWornRows or {}) do
+        if attrList and attrList[place] then attrList[place].attrName, attrList[place].homeText, attrList[place].awayText = row[1], row[2], row[3] end
+    end"""
 START = "    o.mHubMenuServiceAdapter = VMAdapter:new(o,HubMenuServiceInit)\n"
 PANEL = "function HubMenuService:_GetGameStatsData(payload)\n"
 LOGO = re.compile(r"(\bid\s*= )payload\.teamPerformance\.Teams\.(Home|Away)Team\.TeamAssetId,")
@@ -84,7 +120,7 @@ NOTE = re.compile(r"(?m)^[ \t]*--(?!\[).*\n")
 
 
 def changed(script: bytes, tell: bool = False) -> bytes:
-    """The script with the worn jerseys' logos, as long as before. tell: behind a team's short name the two logos it found, or the errors (for a test match)."""
+    """The script with the worn jerseys' logos, as long as before. tell: the rows of the score panel say what the game answered (for a test match)."""
     try:
         text = script.decode("utf-8")
     except UnicodeDecodeError:
@@ -96,8 +132,8 @@ def changed(script: bytes, tell: bool = False) -> bytes:
     new = LOGO.sub(r'\1self:_WornLogo("\2", payload.teamPerformance.Teams.\2Team),', text)
     new = new.replace(START, START + ASK).replace(PANEL, WORN.lstrip("\n") + PANEL)
     if tell:
-        new, n = re.subn(r"(\bname\s*= payload\.teamPerformance\.Teams\.(?:Home|Away)Team\.AbbrName),", r'\1 .. " " .. tostring(self.mWornTold),', new)
-        if n != 2:
+        new, n = re.subn(r"(\n    local output =\n    \{\n        GameStatsData =)", lambda m: TELL + m[1], new)
+        if n != 1:
             raise ScorebugError(REFUSED)
     new = NOTE.sub("", DEBUG.sub("", new)).replace("\n", end)
     left = len(script) - len(new.encode("utf-8"))
