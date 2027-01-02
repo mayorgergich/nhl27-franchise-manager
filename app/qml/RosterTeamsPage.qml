@@ -1,6 +1,6 @@
 import QtQuick
 import Nhl27
-// ROSTERS > TEAMS: left the clubs, right one of them: names, colours, helmets and gloves, arena
+// ROSTERS > TEAMS: left the clubs and national teams, right one of them: names, colours, helmets and gloves, arena
 Item {
     id: tp
     readonly property var i: TeamEdit.info || ({})
@@ -67,7 +67,7 @@ Item {
             Chip { objectName: "teamRevert"; anchors.right: parent.right; anchors.rightMargin: 24; y: 20; height: 38; fontSize: 16; visible: !!tp.c.edited; text: "UNDO THIS TEAM"; onClicked: TeamEdit.revert() }
 
             // names
-            Row { x: 24; y: 96; spacing: 8
+            Row { x: 24; y: 96; spacing: 8; visible: (tp.c.names || []).length > 0      // none for a national team
                   Hdr { text: "NAMES" }
                   Info { anchors.verticalCenter: parent.verticalCenter; tip: "For every roster, when NHL 27 is started from NHL 27 Manager. The commentators keep saying the old name." } }
             Grid {
@@ -83,16 +83,16 @@ Item {
                     }
                 }
             }
-            Row { x: 24; y: 272; spacing: 12
+            Row { x: 24; y: 272; spacing: 12; visible: (tp.c.names || []).length > 0
                   Chip { objectName: "namesToGame"; visible: !!tp.n.wait; text: tp.n.any ? "PUT THE NAMES IN THE GAME" : "PUT THE OLD NAMES BACK"; height: 38; fontSize: 16; primary: true; enabled_: !(Rosters.info || {}).locked; onClicked: TeamEdit.toGame() }
                   Txt { objectName: "namesText"; anchors.verticalCenter: parent.verticalCenter; width: tp.n.wait ? 330 : 600; elide: Text.ElideRight; font.weight: Font.DemiBold; font.pixelSize: 16
                         text: tp.n.working || tp.n.error || (tp.n.choose && tp.n.inGame ? "CHOOSE THIS GAME IN FACEOFF:  " + tp.n.choose : tp.n.inGame ? "IN THE GAME" : "")
                         color: tp.n.working ? "#C6CCD8" : tp.n.error ? "#FF8A8A" : "#3DDC5A" } }
 
             // arena
-            Hdr { x: 24; y: 340; text: "ARENA" }
+            Hdr { id: arenaHdr; x: 24; y: (tp.c.names || []).length > 0 ? 340 : 96; text: "ARENA" }
             Column {
-                x: 24; y: 374; spacing: 12
+                x: 24; y: arenaHdr.y + 34; spacing: 12
                 Drop { objectName: "arenaOf"; width: Math.min(natural, 600); label: "HOME ARENA"; value: tp.c.arena || ""; options: tp.c.near || []; onPicked: (v) => TeamEdit.setLink("arena", v) }
                 Drop { objectName: "hornOf"; visible: !!tp.c.hasArena && !!tp.c.ownArena; width: Math.min(natural, 600); label: "GOAL HORN"; value: tp.c.horn || ""; options: tp.c.near || []; onPicked: (v) => TeamEdit.setLink("horn", v) }
                 Column { visible: !!tp.c.hasArena && !!tp.c.ownArena; spacing: 4

@@ -768,6 +768,14 @@ def movable_teams(buf) -> list[dict]:
     return out
 
 
+def national_teams(buf) -> list[dict]:
+    """The national teams the game offers (Belarus and Russia are switched off in it). Fields as `movable_teams`; no moves go there."""
+    r = _R(buf if isinstance(buf, bytearray) else bytearray(buf))
+    on = {r.g("ttOk", i, "index") for i in range(r.n("ttOk")) if r.g("ttOk", i, "active")}
+    return [{**t, "category": "national", "leagueName": w.get("leagueName", ""), "fullName": w["name"]}
+            for t in teams(r.buf, ("other",)) if t["row"] in on and (w := _world(t["row"])).get("category") == "national"]
+
+
 def _find_row_any(m, pid, src=None):
     C = m.C
     rows = [d for d in m.u if m.pid(d) == pid]
