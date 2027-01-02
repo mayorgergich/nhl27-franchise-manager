@@ -97,18 +97,25 @@ class ScorebugBoard(QObject):
 
     def root(self) -> Path:
         """For START: the second folder while a score clock, a headshot or a new name is in use and the folder fits the game."""
-        if (self._used() or self.b.home.settings().get("scorebug_made") or self.b.home.settings().get("heads_made") or self.b.home.settings().get("names_made") or self.b.home.settings().get("jerseys_made")) and not FO.WINDOWS:
+        if (self._used() or self.b.home.settings().get("scorebug_made") or self.b.home.settings().get("heads_made") or self.b.home.settings().get("names_made") or self.b.home.settings().get("jerseys_made") or self.pause()) and not FO.WINDOWS:
             made = GF.state(self.folder())
             if made and not made["old"]:
                 return self.folder()
         return self._game()
+
+    def pause(self) -> bool:
+        """The pause menu shows the logos of the jerseys that are worn."""
+        return bool(self.b.home.settings().get("pause_made"))
+
+    def setPause(self, on):
+        self._make(self._used(), pause=bool(on))
 
     def changes(self) -> list[str]:
         """What is changed in the folder that START would use; [] = the installed game. It must stay out of online play."""
         if not GF.state(self.root()):
             return []
         s = self.b.home.settings()
-        words = [word for word, key in (("SCOREBUG", "scorebug_made"), ("HEADSHOTS", "heads_made"), ("TEAM NAMES", "names_made"), ("JERSEYS", "jerseys_made")) if s.get(key)]
+        words = [word for word, key in (("SCOREBUG", "scorebug_made"), ("HEADSHOTS", "heads_made"), ("TEAM NAMES", "names_made"), ("JERSEYS", "jerseys_made"), ("PAUSE MENU", "pause_made")) if s.get(key)]
         return words or ["CHANGED GAME FOLDER"]
 
     # ------------------------------------------------------------ own designs
@@ -481,13 +488,15 @@ class ScorebugBoard(QObject):
         """The second folder made again as it is used, with the headshots of now."""
         self._make(self._used(), then)
 
-    def _make(self, pick, then=lambda: None):
-        """The second folder with the score clock `pick` ("" = the game's own), those of the clubs and every headshot; none of them: no folder."""
+    def _make(self, pick, then=lambda: None, pause=None):
+        """The second folder with the score clock `pick` ("" = the game's own), those of the clubs and every headshot; none of them: no folder.
+        pause: the pause menu's logos on or off; None: as they are."""
+        pause = self.pause() if pause is None else pause
         game, folder, own, clubs = self.game(), self.folder(), self._own(pick), self._clubs()
         if self._busy:
             return
         if (own or clubs) and not self._kit:
-            return self._with_kit(lambda: self._make(pick, then))
+            return self._with_kit(lambda: self._make(pick, then, pause))
         made, heads = self._whole_state(pick), self.heads
         design, art = (dict(self._design(pick)), QImage(self._picture(pick))) if own else ({}, None)
         faces, state = (heads.pictures(), heads.state()) if heads else ({}, "")
@@ -500,7 +509,7 @@ class ScorebugBoard(QObject):
             if emulator.find_emulators():
                 raise ValueError("close NHL 27 first")
             more = {"pictures": faces, "texts": self.names.texts(game), "language": TX.LANGUAGES} if named else {"pictures": faces}
-            more["jerseys"] = shirts()
+            more.update(jerseys=shirts(), pause=pause)
             if clubs:
                 first = (design, art) if own else (self._dir() / pick / CLOCK).read_bytes() if pick else SB.original(game)
                 swf, pictures, place = clockset.build(SB.original(game), [first, *theirs], {c: others.index(k) + 1 if k != pick else 0 for c, k in clubs.items()}, self._kit, shorts)
@@ -509,7 +518,7 @@ class ScorebugBoard(QObject):
                 GF.make(game, folder, CA.clock(SB.original(game), design, not art.isNull()), design["name"], **{**more, "pictures": {**CA.pictures(design, art, self._kit), **faces}}, place=CA.place(design))
             elif pick:
                 GF.make(game, folder, (self._dir() / pick / CLOCK).read_bytes(), pick, **more)
-            elif faces or named or worn:
+            elif faces or named or worn or pause:
                 GF.make(game, folder, None, "", **more)
             else:
                 GF.remove(folder)
@@ -517,11 +526,11 @@ class ScorebugBoard(QObject):
                     folder.parent.rmdir()
 
         def after(_):
-            self.b.home.save_settings(scorebug=pick, scorebug_made=made, heads_made=state, names_made=named, jerseys_made=worn)
+            self.b.home.save_settings(scorebug=pick, scorebug_made=made, heads_made=state, names_made=named, jerseys_made=worn, pause_made=pause)
             self._say("")                                    # the list says what is in use
             self._presets.changed.emit()
             then()
-        self._later("MAKING THE GAME FOLDER…" if pick or clubs or faces or named or worn else "PUTTING IT BACK…", work, after)
+        self._later("MAKING THE GAME FOLDER…" if pick or clubs or faces or named or worn or pause else "PUTTING IT BACK…", work, after)
 
     @Slot()
     def remove(self):

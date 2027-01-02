@@ -1,26 +1,31 @@
 """UNLOCK on the JERSEYS page: hidden jerseys into a team's jersey menu, saved as a NEW custom roster or over the chosen one.
 
 What is chosen here is only a list until SAVE; nhl27core.rosters has the safety rules (a backup before anything is
-replaced, nothing while the game runs), nhl27core.jerseyunlock and nhl27core.rostertables the format. MENU ORDER sorts a team's menu; its first two are home and away. No franchise is touched. Registered in QML as `Unlock`."""
+replaced, nothing while the game runs), nhl27core.jerseyunlock and nhl27core.rostertables the format. MENU ORDER sorts a team's menu; its first two are home and away.
+SCOREBUG LOGO gives a jersey the logo the scorebug shows while it is worn. No franchise is touched. Registered in QML as `Unlock`."""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from nhl27core import jerseys as JE
+from nhl27core import jerseylogos as JL
 from nhl27core import jerseyunlock as JU
 from nhl27core import media as MD
 from nhl27core import rosters as RS
 from nhl27core import rostertables as RT
 from nhl27core import store
 from nhl27core.container import read_slot
+from nhl27core.gamefiles.archive import GameFiles
 
 ADDED = " + JERSEYS"                                         # behind the name of the roster it came from
 
 
 class JerseyUnlock(QObject):
     changed = Signal()
+    _read = Signal(object)
 
     def __init__(self, backend, rosters, jerseys):
         super().__init__()
@@ -35,6 +40,12 @@ class JerseyUnlock(QObject):
         self._out: list[tuple[int, str]] = []
         self._order: dict[int, list[str]] = {}               # team: its menu in the new order
         self._view, self._menu_team, self._menus = "unlock", ("", -1), {}      # _menus: as the roster has them
+        self._logos: dict[tuple[int, str], int] = {}         # what is chosen here: {(team, jersey): logo}
+        self._logos_now: dict[tuple[int, str], int] = {}     # as the roster has them
+        self._logo_of = ""                                   # the jersey a logo is being chosen for
+        self._fitting: dict[str, int] | None = None          # the logos the game names for older jerseys; None: not read yet
+        self._reading = False
+        self._read.connect(self._have_fitting)
         self._team = -1                                      # the team the player chose last
         self._picked = ("", -1)                              # jersey, and the team chosen for it
         self._msg, self._ok, self._saving, self._blocked = "", True, False, None
@@ -61,7 +72,7 @@ class JerseyUnlock(QObject):
     def _open(self, key):
         e = next((x for x in self._lib if x["key"] == key), None)
         if e is None or (key, e["stamp"]) != (self._key, self._stamp):
-            self._order, self._menus = {}, {}
+            self._order, self._menus, self._logos, self._logos_now, self._logo_of = {}, {}, {}, {}, ""
         if e is None:
             self._key, self._stamp, self._dec, self._lines, self._owners = "", None, b"", set(), {}
         elif (key, e["stamp"]) != (self._key, self._stamp) or not self._dec:
@@ -69,6 +80,7 @@ class JerseyUnlock(QObject):
                 dec = bytes(read_slot(Path(e["path"])).dec)
                 self._lines, self._owners = set(JU.lines(dec)), JU.owners(dec)
                 self._room, self._team_room = JU.room(dec), JU.team_room(dec)
+                self._logos_now = JL.there(dec)
                 self._key, self._stamp, self._dec = key, e["stamp"], dec
             except (OSError, ValueError, KeyError) as ex:
                 self._key, self._stamp, self._dec, self._lines = "", None, b"", set()
@@ -157,18 +169,96 @@ class JerseyUnlock(QObject):
 
     def _order_info(self) -> dict:
         team = self._order_team()
-        if self._view != "order" or not self._dec or team < 0:
+        if self._view not in ("order", "logos") or not self._dec or team < 0:
             return {"order": [], "orderTeam": self._teams().get(team, "") if self._dec else "", "orderCan": False}
         if not getattr(self, "_all", None):
             self._all = {j["key"]: j["name"] for lg in JE.every() for c in lg["clubs"] for j in c["jerseys"]}
         m = self._menu(team)
-        own = {a: self.maker.shown(team, a) for a in m} if self.maker else {}
-        return {"order": [{"key": a, "name": (own.get(a) or {}).get("name") or self._all.get(a, a), "pic": (own.get(a) or {}).get("pic") or MD.jersey_url(a), "mark": ("HOME", "AWAY")[i] if i < 2 else "", "first": i == 0, "last": i == len(m) - 1} for i, a in enumerate(m)],
+        own, chosen = {a: self.maker.shown(team, a) for a in m} if self.maker else {}, self._chosen()
+        return {"order": [{"key": a, "name": (own.get(a) or {}).get("name") or self._all.get(a, a), "pic": (own.get(a) or {}).get("pic") or MD.jersey_url(a), "mark": ("HOME", "AWAY")[i] if i < 2 else "", "first": i == 0, "last": i == len(m) - 1,
+                           "logo": self._logo(team, a), "other": self._logo(team, a) != JL.CLUB, "new": (team, a) in chosen} for i, a in enumerate(m)],
                 "orderTeam": self._teams()[team], "orderCan": self._can_order(team)}
+
+    # ------------------------------------------------------------------ the logo in the scorebug
+    def _logo(self, team, address) -> int:
+        """The logo chosen for a line, or the roster's; -1: the club's own."""
+        return self._logos.get((team, address), self._logos_now.get((team, address), JL.CLUB))
+
+    def _chosen(self) -> dict[tuple[int, str], int]:
+        """What is really another logo than in the roster, of jerseys that will be in it."""
+        return {(t, a): n for (t, a), n in self._logos.items() if n != self._logos_now.get((t, a), JL.CLUB) and a in self._menu(t)}
+
+    def _fits_more(self) -> dict[tuple[int, str], int]:
+        """The jerseys that still show the club's logo although the game names another one."""
+        return {(t, a): self._fitting[a] for t, a in self._logos_now if t in self._teams() and a in (self._fitting or {})
+                and (t, a) not in self._out and self._logo(t, a) == JL.CLUB} if self._dec else {}
+
+    def _ask_fitting(self):
+        if self._fitting is None and not self._reading and self.maker:
+            self._reading, game = True, self.maker.sb.game()
+
+            def work():
+                try:
+                    with GameFiles(game) as g:
+                        got = JL.fitting(g)
+                except Exception as e:                       # the page works without it
+                    got = str(e)
+                self._read.emit(got)
+            threading.Thread(target=work, daemon=True).start()
+
+    def _have_fitting(self, got):
+        self._reading, self._fitting = False, got if isinstance(got, dict) else {}
+        if not isinstance(got, dict):
+            self._msg, self._ok = f"NOT READ: {got}".upper(), False
+        self.changed.emit()
+
+    def _logo_info(self) -> dict:
+        team = self._order_team()
+        if self._view != "logos" or not self._dec or team < 0 or not self.maker:
+            return {"logoOf": "", "fit": "", "marks": [], "teamMark": ""}
+        own = {row: n for n, row in self._owners.items()}.get(team, "")
+        of = self._logo_of if self._logo_of in self._menu(team) else ""
+        fit, sb = len(self._fits_more()), self.maker.sb
+        out = {"pause": sb.pause(), "pauseCan": not sb._busy and not self.b._lock.blocked, "pauseMsg": sb._msg if not sb._ok else sb._busy, "logoOf": of, "teamMark": str(own), "fit": "READING…" if self._reading else f"FIT ALL TEAMS  ·  {fit}" if fit else "", "marks": []}
+        if of:
+            now = self._logo(team, of)
+            clubs = {n: self._teams().get(row, "").split(" · ")[0] for n, row in self._owners.items()}
+            there = [int(n) for n in MD.numbers("mark")]
+            near = {n for a, n in (self._fitting or {}).items() if a.split("_")[1] == str(own)}        # the club's own older ones first
+            order = sorted((n for n in there if n > 0 and n != own), key=lambda n: (n not in near, not 5000 <= n < 6000, n not in clubs, n))
+            out["marks"] = [{"n": JL.CLUB, "pic": str(own), "name": "THE CLUB'S LOGO", "on": now == JL.CLUB}] + [{"n": n, "pic": str(n), "name": clubs.get(n, ""), "on": n == now} for n in order]
+        return out
+
+    @Slot()
+    def togglePause(self):
+        """The pause menu with the same logos, or as the game has it: in the second game folder."""
+        self.maker.sb.setPause(not self.maker.sb.pause())
+
+    @Slot(str)
+    def pickLogoOf(self, address):
+        self._logo_of = address
+        self.changed.emit()
+
+    @Slot(int)
+    def setLogo(self, number):
+        team = self._order_team()
+        if self._logo_of in self._menu(team):
+            self._logos[team, self._logo_of] = number
+            self._logo_of = self._msg = self._saved = ""
+            self.changed.emit()
+
+    @Slot()
+    def fitLogos(self):
+        """Every jersey for which the game names an older logo gets it, in every team."""
+        self._logos.update(self._fits_more())
+        self._msg = self._saved = ""
+        self.changed.emit()
 
     @Slot(str)
     def setView(self, view):
-        self._view = view
+        self._view, self._logo_of = view, ""
+        if view == "logos":
+            self._ask_fitting()
         self.changed.emit()
 
     @Slot(str)
@@ -196,13 +286,13 @@ class JerseyUnlock(QObject):
         team = self._target(address) if can else -1
         cur = next((x for x in self._lib if x["key"] == self._key), None)
         slot = RS.next_free(self.b.save_dir) if self._lib else None
-        n, rows = len(self._add) + len(self._out) + len(self._sorted()) + (self.maker.pending() if self.maker else 0), []
+        n, rows = len(self._add) + len(self._out) + len(self._sorted()) + len(self._chosen()) + (self.maker.pending() if self.maker else 0), []
         more, there = self._club(address, team) if can else ([], [])
         every = "" if len(more) + len(there) < 2 else f"UNLOCK ALL  ·  {len(more)}" if more else f"TAKE ALL OUT  ·  {len(there)}"
         for row, a in self._now() + self._out:
             state = "new" if (row, a) in self._add else "out" if (row, a) in self._out else ""
             rows.append({"team": row, "key": a, "name": self._hidden()[a]["name"], "club": self._hidden()[a]["club"], "to": self._teams()[row], "state": state})
-        return {**self._order_info(), "tabs": [{"key": k, "label": t, "on": k == self._view} for k, t in (("unlock", "UNLOCK"), ("order", "MENU ORDER"))],
+        return {**self._order_info(), **self._logo_info(), "tabs": [{"key": k, "label": t, "on": k == self._view} for k, t in (("unlock", "UNLOCK"), ("order", "MENU ORDER"), ("logos", "SCOREBUG LOGO"))],
                 "view": self._view, "ready": bool(self._dec), "rosters": [x["title"] + (f" · {x['game']}" if x["game"] and x["game"] != x["title"] else "") for x in self._lib],
                 "roster": (cur["title"] + (f" · {cur['game']}" if cur["game"] and cur["game"] != cur["title"] else "")) if cur else "NONE",
                 "can": can, "why": "" if can or not j else "NO MENU CAN SHOW IT" if j.get("hidden") else "IN THE GAME'S MENU",
@@ -295,13 +385,13 @@ class JerseyUnlock(QObject):
         name = "" if over else e["title"] if e["title"].endswith(ADDED) else e["title"][:50] + ADDED
         try:
             out = (RS.save_over if over else RS.save_new)(RS.Roster(Path(e["path"])), self.b.folder, self.b.home, name, {}, jerseys=(tuple(self._add), tuple(self._out)), menus=self._sorted(),
-                                                           built=self.maker.changes() if self.maker else ((), ()))
+                                                           built=self.maker.changes() if self.maker else ((), ()), logos=self._chosen())
         except (store.SafetyError, OSError, ValueError, KeyError) as ex:
             self._msg, self._ok = f"NOT SAVED: {ex}".upper(), False
             self.changed.emit()
             return
         if self.maker:
             self.maker.saved()
-        self._add, self._out, self._order, self._key = [], [], {}, out["slot"]
+        self._add, self._out, self._order, self._logos, self._key = [], [], {}, {}, out["slot"]
         self._saved, self._msg, self._ok = RS.game_label(out["slot"]).upper(), "SAVED", True
         self.refresh()                                       # goes on from what was just saved

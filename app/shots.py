@@ -1093,6 +1093,18 @@ class ShotRunner(QObject):
             ("unlock-order", lambda: want("another home jersey", ([x["key"] for x in un.info["order"]][:3], [x["mark"] for x in un.info["order"]][:3], un.info["pending"]),
                                           ([keep["order"][4], *keep["order"][:2]], ["HOME", "AWAY", ""], un.info["pending"] or 1))),
             (".wf", lambda: [un.place(a, i) for i, a in enumerate(keep["order"])]), (".wg", lambda: want("back in its order: nothing to save for it", un._sorted(), {})),
+            (".xa", lambda: (keep.update(n=un.info["pending"]), click("SCOREBUG LOGO", **right))), *[(".xa1", lambda: None)] * 6,
+            ("logos-menu", lambda: want("the older logos are known", (un.info["view"], un.info["fit"][:13], un.info["pending"]), ("logos", "FIT ALL TEAMS", keep["n"]))),
+            (".xb", lambda: click(un.info["order"][1]["name"], **right)), (".xb1", lambda: None),
+            ("logos-pick", lambda: want("the logos, the club's first and then its own older ones", (un.info["logoOf"], [m["n"] for m in un.info["marks"]][0], {5012, 5014} <= {m["n"] for m in un.info["marks"][1:4]}), (un.info["order"][1]["key"], -1, True))),
+            (".xc", lambda: un.setLogo(5014)), ("logos-one", lambda: want("one chosen", (un.info["logoOf"], un.info["order"][1]["logo"], un.info["pending"] - keep["n"]), ("", 5014, 1))),
+            (".xd", lambda: click("logoFit", name=True)), ("logos-fitted", lambda: want("all teams", (un.info["pending"] > keep["n"] + 50, un.info["fit"]), (True, ""))),
+            (".xe", lambda: keep.update(logos=un._chosen())), (".xe1", lambda: click("logoPause", name=True)), *[(".xe2", lambda: None)] * 30,
+            ("logos-pause", lambda: want("the pause menu in the second game folder", (un.info["pause"], un.maker.sb.changes(), un.maker.sb.root() == un.maker.sb.folder()), (True, ["PAUSE MENU"], True))),
+            (".xf", lambda: click("SAVE OVER", **right)), (".xf1", lambda: None), (".xf2", lambda: click("SAVE OVER  ⟶")), *[(".xf3", lambda: None)] * 6,
+            ("logos-saved", lambda: want("in the roster", (un.info["msg"], un.info["pending"], {k: v for k, v in un._logos_now.items() if v != -1} == keep["logos"]), ("SAVED", 0, True))),
+            (".xg", lambda: click("logoPause", name=True)), *[(".xg1", lambda: None)] * 12,
+            (".xg2", lambda: want("the pause menu as it was, the folder gone", (un.info["pause"], un.maker.sb.changes(), un.maker.sb.folder().exists()), (False, [], False))),
                     ]
 
     def _fill_rosters(self):

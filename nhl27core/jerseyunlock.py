@@ -116,6 +116,8 @@ def apply(dec: bytes, add=(), remove=()) -> bytes:
                   "scoreclockcolor": value(own[0], "scoreclockcolor")}
         if variant < 2:
             values["islightcolor"] = variant                          # home is the dark one, away the light one, as in most menus
+        if "scoreclocklogo" in c:
+            values["scoreclocklogo"] = 0                              # the club's own logo in the scorebug, whatever the line it comes from has
         for name, v in values.items():
             _put(new, t.f[c[name]], v, name)
         rows.insert(mine[-1] + 1, ((team, address), bytes(new)))

@@ -123,13 +123,18 @@ def face(art) -> str:
 
 def faces() -> list[int]:
     """The numbers of every portrait the game has."""
-    return [int(n) for n in _STATE.get("cat", {}).get("face", ())]
+    return numbers("face")
 
 
 def club_logo(full_name) -> str:
     """A club's logo by its full name, for Logo.qml; "" without a picture."""
     art = _STATE.get("cat", {}).get("clubs", {}).get(norm(full_name))
     return f"club::::{art}" if art is not None and _has("logo", art) else ""
+
+
+def numbers(kind) -> list[int]:
+    """The numbers of every picture of a kind that the game has."""
+    return [int(n) for n in _STATE.get("cat", {}).get(kind, ())]
 
 
 def portraits() -> dict:
