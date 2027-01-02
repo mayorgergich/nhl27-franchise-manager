@@ -5,7 +5,7 @@
 It is for people who play the PS5 version on PC with [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same
 emulator. Your installed game is never changed, and the app makes a backup before it changes a franchise or a pro.
 
-[**Download**](https://github.com/mayorgergich/nhl27-franchise-manager/releases/latest) · [**Quick start**](docs/QUICK-START.md) · [**Report a problem**](https://github.com/mayorgergich/nhl27-franchise-manager/issues)
+[**Download**](https://github.com/mayorgergich/nhl27-franchise-manager/releases/latest) · [**Quick start**](docs/QUICK-START.md) · [**How do I…?**](https://github.com/mayorgergich/nhl27-franchise-manager/wiki) · [**Report a problem**](https://github.com/mayorgergich/nhl27-franchise-manager/issues)
 
 <!-- pictures -->
 ![Franchise, Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
@@ -15,6 +15,8 @@ emulator. Your installed game is never changed, and the app makes a backup befor
 on Windows, [tell us how it goes](https://github.com/mayorgergich/nhl27-franchise-manager/issues). What has been tried in the game stands at the end of each guide.
 
 ## Guides
+
+**Just one question?** The [wiki](https://github.com/mayorgergich/nhl27-franchise-manager/wiki) has short step-by-step answers, such as [how to get your scorebug into the game](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Get-your-scorebug-into-the-game). The guides here tell you everything.
 
 | Guide | What it is about |
 |---|---|
@@ -143,6 +145,8 @@ It sends nothing about you. It goes online only in these cases:
 Presets, unlocked jerseys, scorebugs and headshots are for offline play only.
 
 ## Something wrong?
+
+Look at [what to check first](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/It-does-not-work): most problems have one of a few causes.
 
 Open an [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues) and say what you did, on which system, and what `app.log` says. It is in the folder
 named above and can contain folder names of your PC. For music, switch on [MATCH LOG](docs/MUSIC.md#if-the-music-is-not-right) and add that file. Please don't upload files of the game.
