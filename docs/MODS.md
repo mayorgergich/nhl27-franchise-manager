@@ -66,6 +66,15 @@ All 1,972 jerseys in the game, by league and team. 531 of them are in no menu of
 
 **MENU ORDER** on the same page. The first two are the home and away jerseys. A jersey with a name of its own keeps it.
 
+### Give a jersey its own logo in the scorebug
+
+**SCOREBUG LOGO** on the same page.
+
+- **FIT ALL TEAMS** gives the game's older jerseys the older logos the game has for them, for example the St. Pats logo.
+- For another choice click a jersey, then a logo. The first one is the club's own.
+- Save the roster and choose it in the game under **Customize > Active Roster**.
+- **PAUSE MENU TOO** shows the same logos in the pause menu. It uses the second game folder, so start the game from NHL 27 Manager. Offline only.
+
 ## Design your own jersey
 
 ![Design: a jersey with a lightning logo, its colours and the game's designs](mods-design.jpg)
