@@ -221,6 +221,16 @@ class Engine(unittest.TestCase):
         self.link.ask("set", key="goal-horn", no_intro_horn=False)
         self.assertFalse(self.link.ask("view")["used"])
 
+    def test_how_loud_each_horn_is(self):
+        import struct
+        from unittest import mock
+        import game_songs as S
+        table = struct.pack("<I", 0) + b"".join(struct.pack("<fI", *x) for x in ((4.5, 0), (-2, 1), (2, 2), (6, 3), (0, 0)))      # filled up with a horn that was there
+        rows = [dict(index=i, goalhorn=horn + 1, arenaaudioid=sound) for i, horn, sound in ((0, 0, 0), (1, 1, 1), (2, 2, 2), (9, 2, 2), (40, 3, 0), (41, -1, 5), (42, 99, 6))]
+        game = mock.Mock(stored=lambda where: table, read=lambda name: b"")
+        with mock.patch.object(S, "unpack", lambda d: d), mock.patch.object(S, "rows", lambda *a: rows):
+            self.assertEqual(S.horn_levels(game, "place"), {"0:0": 4.5, "0:40": 6, "1": -2, "2": 2})
+
     def test_each_horn_can_be_switched_off(self):
         song = str(self.d / "horn.wav")
         x = self.line("horn-final")
@@ -484,6 +494,7 @@ class ChangedGame(unittest.TestCase):
         from game_archive import Game, unpack
         before, _ = S.make(str(GAME))
         self.assertEqual(before["changed"], {})
+        self.assertEqual([before["horn_levels"][k] for k in ("2", "8", "19", "23")], [-2, 4, 2, 2.5])
         other = {}                                                             # chunk -> what the other tool put there, in the memory only
         with Game(str(GAME)) as g:
             for (kind, name), where in g.assets(S.BUNDLES).items():

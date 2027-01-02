@@ -188,7 +188,7 @@ class Event:
         self.base = LINE_OF.get(self.base, (self.base,))[0]     # a moment behaves as its line
         self.single = self.base == "goal-horn"       # the game may lay several horns over each other, only one is replaced
         self.share = max(0.0, min(1.0, float(conf.get("share", 1.0))))
-        self.volume = 1.0
+        self.volume = self.even = 1.0           # even: against the game, which has the horns louder than the goal songs
         self.set_volume(conf)
         self.count = 0.0
         self.own = self.decide()
@@ -199,7 +199,7 @@ class Event:
         self.fade_in, self.fade_out = seconds("fade_in", 0), seconds("fade_out", usual_fade(self.base))
         self.under_horn = max(0.0, min(1.0, float(conf.get("under_horn", DIP))))
         self.conf, self.volume = conf, round(max(.1, min(1.5, float(conf.get("volume", 1.0)))), 2)
-        self.gain = round(self.volume * (ARENA_GAIN if self.base in (*ARENA, "my-goal", "player-goal") else 1), 3)
+        self.gain = round(self.volume * self.even * (ARENA_GAIN if self.base in (*ARENA, "my-goal", "player-goal") else 1), 3)
         self.ready = self.gain, self.fade_in    # what lies ready in the game is made for these
 
     def decide(self):
@@ -367,6 +367,7 @@ class Manager:
         self.men = info.get("players", [])      # of the game's own rosters: [name, team]
         self.teams = info.get("teams", [])      # of all leagues: {id, key, name, league}
         self.changed = info.get("changed", {})  # line -> how many of its sounds another mod changed: they are not known, so they play as they are
+        self.horn_levels = info.get("horn_levels", {})      # sound of an arena -> how many dB louder than a goal song the game plays its horn
         self.team_keys = {t["id"]: t["key"] for t in self.teams}
         NAMES.clear(); NAMES.update({t["key"]: t["name"] for t in self.teams if t["key"].isdigit()})
         self.songs = songs                      # last: the window looks at any time, and takes all the rest when this is new
@@ -542,6 +543,7 @@ class Manager:
     def link(self):
         """Which event decides about each game song: the team's setting first, then the one for all teams."""
         conf, self.by_song, known = self.conf["events"], {}, self.home_team()
+        self.even_out()
         self.shooter = self.scorer()
         self.swap = {s: self.events[k[-1] + "!"] for s in self.gone if (k := self.keys_now(s))}
         for s in self.keys:
@@ -584,6 +586,16 @@ class Manager:
                 self.drop_cues(e.source)
                 e.source.close()
         self.prepare_all()
+
+    def even_out(self):
+        """One file with horn and goal song: the part in the horn is as much softer as the game makes this arena's horn louder. So both are heard alike."""
+        sound, home = (self.facts.get("arena_audio"), self.facts["teams"][0]) if self.facts else (None, None)
+        level = self.horn_levels.get(f"{sound}:{home}", self.horn_levels.get(str(sound), 0))
+        for e in self.events.values():
+            even = round(10 ** (-level / 20), 3) if e.base == "goal-horn" and e.conf.get("goal_song") else 1.0
+            if even != e.even:
+                e.even = even
+                e.set_volume(e.conf)            # what lies ready in the game is made anew: prepare
 
     def moment(self, line, home):
         """The setting of a moment that is true now and decides about this line, None: no such."""
@@ -1271,10 +1283,10 @@ class Manager:
         team = self.horn_team(song)
         set_to = self.conf.get("intro_horn_volume", {})
         factor = set_to.get(team, set_to.get("", 1.0))
-        if factor == 1:
+        if factor == 1 and v.event.even == 1:
             return
-        v.event = copy.copy(v.event)
-        v.event.gain = round(v.event.gain * (factor * factor if factor > 1 else factor), 3)   # 400 %: about 3 dB more
+        v.event = copy.copy(v.event)            # no goal song comes after this one: as loud as it always was
+        v.event.gain = round(v.event.gain / v.event.even * (factor * factor if factor > 1 else factor), 3)   # 400 %: about 3 dB more
         ready = v.left()
         if ready:
             self.send(REPLACE, struct.pack("<I", voice) + louder(ready, v.event.gain))

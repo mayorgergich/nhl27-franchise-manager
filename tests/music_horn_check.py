@@ -6,7 +6,7 @@ import argparse, json, os, subprocess, sys, tempfile, threading, time, wave
 here = os.path.dirname(os.path.abspath(__file__)); a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 a.add_argument("--songs", required=True); a.add_argument("--port", type=int, default=27550)
 a.add_argument("--manager", default=os.path.join(here, "..", "music")); a.add_argument("--part", type=int, help=argparse.SUPPRESS); a = a.parse_args()
-PARTS = 15
+PARTS = 16
 if not a.part:
     runs = [subprocess.Popen([sys.executable, __file__, "--songs", a.songs, "--manager", a.manager, "--port", str(a.port + n), "--part", str(n + 1)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in range(PARTS)]
     out = [r.communicate()[0] for r in runs]; lines = [x for o in out for x in o.splitlines() if x.startswith(("ok  ", "FAILED", "Traceback")) or "Error" in x]
@@ -37,9 +37,11 @@ EVENTS = [{"goal-horn": ONE, "goal-home": file(5), "stoppage": file(9)}, {"goal-
           {"goal-horn": file(3), "goal-home": file(5)}, {"goal-horn:tampabay": ONE, "goal-home:tampabay": file(7), "my-goal": file(8)}, {"goal-horn": ONE}, {"goal-horn": ONE}, {"goal-horn": ONE},
           {"goal-horn:tampabay": ONE, "goal-home:tampabay": {"source": "silent"}, "goal-lead:tampabay": {"source": "silent"}, "goal-tying": {"source": "silent"}},
           {"goal-horn": ONE, "goal-lead:tampabay": {"source": "silent"}, "goal-tying": {"source": "silent"}},
-          *[HORNS] * 4, {"goal-horn": file(3), "horn-final": {"source": "silent"}, "horn-overtime": {"source": "silent"}, "horn-overtime:tampabay": {"source": "game"}}][a.part - 1]
+          *[HORNS] * 4, {"goal-horn": file(3), "horn-final": {"source": "silent"}, "horn-overtime": {"source": "silent"}, "horn-overtime:tampabay": {"source": "game"}}, {"goal-horn": ONE}][a.part - 1]
 PLACE = next(s["places"][0] for s in S if s["id"] == HORN)
 MORE = {6: dict(intro_horn_off={"": True}), 7: dict(intro_horn_off={"boston": True}, horns={PLACE: "boston"}), 8: dict(intro_horn_volume={"": 1.5, "tampabay": .5})}.get(a.part, {})       # 7: the same horn was heard in Boston before
+if a.part == 16:                                # the game has the horn of this arena 6 dB louder than the goal song
+    json.dump(dict(info, horn_levels={"0": 2, f"0:{number['tampabay']}": 6}), open(work + "/songs.json", "w")); a.songs = work + "/songs.json"
 json.dump(dict(MORE, port=a.port, songs=os.path.abspath(a.songs), events=EVENTS, volumes=2), open(work + "/config.json", "w"))
 m = M.Manager(work + "/config.json", open(work + "/log.jsonl", "a")); threading.Thread(target=m.serve, daemon=True).start()
 
@@ -120,6 +122,12 @@ elif a.part == 14:
 elif a.part == 15:
     g.tell(OTGame=1, PeriodNumber=3, Clock=200); puck(); g.score(1, 0); g.event(M.WHISTLE); g.tell(IsClockRunning=0); wait(1); horn("overtime, this team keeps the game's horn", 0); wait(4)
     g.tell(IsGameOver=1); horn("the final horn is off, without any notice", None)
+elif a.part == 16:
+    loud = lambda v, frm: np.median([d for _, n, _, d in standin.look(v, frm, 1) if n is not None])
+    t = g.start(pick("broadcast")); wait(1.5); i = g.start(HORN, length(4)); wait(2); g.end(i, True); g.end(t); puck()
+    h, v = goal(1, horn=3, song=3.3); wait(2); both("a file with horn and goal song where the game has the horn louder", h, v, 3, 3.6)
+    x, y = loud(h, .1) - loud(v, .5), loud(i, .5) - loud(v, .5)
+    ok(-6.6 < x < -5.4, f"its horn is as much softer, from the first moment on: {x:.1f} dB against the goal song"); ok(abs(y) < .6, f"the horn of the introduction is as it was: {y:.1f} dB")
 elif a.part == 1:
     h = g.start(HORN, length(3)); wait(3); g.end(h, True); wait(.3); v = g.start(GOAL); wait(1.3); both("the horn of the introduction ends with the game's", h, v, 5, .6); puck(v)
     h, v = goal(1); wait(1.5); both("after the horn", h, v, 3, 5.6); g.end(v); wait(.4); w = g.start(W); wait(1); x = heard(w, .3); ok(x[0] == 9, f"the whistle song after it: {x[0]}"); puck(w)

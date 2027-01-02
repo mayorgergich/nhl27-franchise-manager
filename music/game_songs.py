@@ -10,8 +10,9 @@ from game_archive import Game, GameError, blocks, rows, texts, unpack
 from game_files import BLOCK, config, place
 
 UPDATED = "The game was updated"
-VERSION = 5                     # of the list. 3: with the teams, 4: with the players, 5: every NHL club, and what another mod changed
+VERSION = 6                     # of the list. 3: with the teams, 4: with the players, 5: every NHL club, and what another mod changed, 6: how loud each arena's horn is
 HORNS = "sound/sfx_fb/arena/goalhorn/nhl_audio_goalhorn_wave"
+LEVELS = "sound/system_fb/snapshots/nhl_audio_goalhornid_snapshot_snapshot"
 BUNDLES = [("levels/game/game", "levels/game/game"), ("contentsb", "sound/music_fb/")]      # everything that is heard in the game, and a few songs on their own
 PREFIX = 750
 
@@ -191,6 +192,23 @@ def players(game, clubs):
     return sorted(([name, ", ".join(where)] for name, where in out.items()), key=lambda p: plain(p[0]))
 
 
+def horn_levels(game, where):
+    """{sound of the arena: dB}: the game plays the goal horn of each arena so much louder than its goal song. Where arenas with the same sound differ:
+    {"sound:arena": dB}. where: the place of the game's table: a number that is not used, then dB and horn by turns."""
+    d = unpack(game.stored(where)); level, folder = {}, "gamemodes/database/t3db/nhl_game"
+    for db, horn in struct.iter_unpack("<fI", d[4:4 + (len(d) - 4) // 8 * 8]):
+        if -24 <= db <= 24:
+            level.setdefault(horn, round(db, 2))            # the rest of the table is filled up with numbers that were there before
+    arenas = collections.defaultdict(dict)
+    for r in rows(game.read(folder + ".db"), game.read(folder + "-meta.xml"), "exhibitionarena", ("index", "goalhorn", "arenaaudioid")):
+        if r["goalhorn"] - 1 in level:                      # 0: none
+            arenas[r["arenaaudioid"]][r["index"]] = level[r["goalhorn"] - 1]
+    out = {}
+    for sound, of in sorted(arenas.items()):
+        out.update({str(sound): next(iter(of.values()))} if len(set(of.values())) == 1 else {f"{sound}:{i}": db for i, db in of.items()})
+    return out
+
+
 def game_version(root):
     """Number and version of the game in a folder, "" when it does not say."""
     try:
@@ -305,8 +323,12 @@ def _make(root, progress):
             men = players(game, clubs)
         except (GameError, KeyError, StopIteration, ValueError, struct.error, ElementTree.ParseError):
             men = []                            # names can be typed
+        try:
+            loud = horn_levels(game, assets["res", LEVELS])
+        except (GameError, KeyError, StopIteration, ValueError, struct.error, ElementTree.ParseError):
+            loud = {}                           # a horn and its goal song in one file then differ a little
         progress(1)
-    return dict(version=VERSION, game=game_version(root), root=os.path.abspath(root), teams=clubs, players=men, changed=changed(unknown, songs), songs=songs), dict(streams=len(entries), skipped=sum(unknown.values()), alike=open_)
+    return dict(version=VERSION, game=game_version(root), root=os.path.abspath(root), teams=clubs, players=men, horn_levels=loud, changed=changed(unknown, songs), songs=songs), dict(streams=len(entries), skipped=sum(unknown.values()), alike=open_)
 
 
 def save(info, path):
