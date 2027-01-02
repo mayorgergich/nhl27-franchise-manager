@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """One file with the horn and the goal song (the switch of the line Goal horn): the game plays two sounds, and the file goes on from one to the other.
 usage: python3 music_horn_check.py --songs songs.json [--manager FOLDER]
-Parts side by side with the stand-ins of standin.py: nothing can be heard. About 35 seconds. Needs FFmpeg."""
+Parts side by side with the stand-ins of standin.py: nothing can be heard. About 40 seconds. Needs FFmpeg."""
 import argparse, json, os, subprocess, sys, tempfile, threading, time, wave
 here = os.path.dirname(os.path.abspath(__file__)); a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 a.add_argument("--songs", required=True); a.add_argument("--port", type=int, default=27550)
 a.add_argument("--manager", default=os.path.join(here, "..", "music")); a.add_argument("--part", type=int, help=argparse.SUPPRESS); a = a.parse_args()
-PARTS = 10
+PARTS = 15
 if not a.part:
     runs = [subprocess.Popen([sys.executable, __file__, "--songs", a.songs, "--manager", a.manager, "--port", str(a.port + n), "--part", str(n + 1)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in range(PARTS)]
     out = [r.communicate()[0] for r in runs]; lines = [x for o in out for x in o.splitlines() if x.startswith(("ok  ", "FAILED", "Traceback")) or "Error" in x]
@@ -32,10 +32,12 @@ def file(song):
 
 
 ONE = {**file(3), "goal_song": True}
+HORNS = {"goal-horn": file(3), "horn-final": file(5), "horn-overtime": file(6), "horn-shootout": {**file(7), "goal_song": True}, "horn-away": {"source": "silent"}}
 EVENTS = [{"goal-horn": ONE, "goal-home": file(5), "stoppage": file(9)}, {"goal-horn": ONE}, {"goal-horn": ONE, "goal-tying": file(6), "goal-home:tampabay": file(7)},
           {"goal-horn": file(3), "goal-home": file(5)}, {"goal-horn:tampabay": ONE, "goal-home:tampabay": file(7), "my-goal": file(8)}, {"goal-horn": ONE}, {"goal-horn": ONE}, {"goal-horn": ONE},
           {"goal-horn:tampabay": ONE, "goal-home:tampabay": {"source": "silent"}, "goal-lead:tampabay": {"source": "silent"}, "goal-tying": {"source": "silent"}},
-          {"goal-horn": ONE, "goal-lead:tampabay": {"source": "silent"}, "goal-tying": {"source": "silent"}}][a.part - 1]
+          {"goal-horn": ONE, "goal-lead:tampabay": {"source": "silent"}, "goal-tying": {"source": "silent"}},
+          *[HORNS] * 4, {"goal-horn": file(3), "horn-final": {"source": "silent"}, "horn-overtime": {"source": "silent"}, "horn-overtime:tampabay": {"source": "game"}}][a.part - 1]
 PLACE = next(s["places"][0] for s in S if s["id"] == HORN)
 MORE = {6: dict(intro_horn_off={"": True}), 7: dict(intro_horn_off={"boston": True}, horns={PLACE: "boston"}), 8: dict(intro_horn_volume={"": 1.5, "tampabay": .5})}.get(a.part, {})       # 7: the same horn was heard in Boston before
 json.dump(dict(MORE, port=a.port, songs=os.path.abspath(a.songs), events=EVENTS, volumes=2), open(work + "/config.json", "w"))
@@ -49,7 +51,7 @@ class Match(Game):
         self.now = {**self.now, **now}; one = lambda n, row: (lambda x: x[row] if isinstance(x, list) else x)(self.now.get(n.split("_", 1)[1], 0))
         self.send(M.MOMENTS, *[one(n, row) & 0xFFFFFFFF for n, row, _ in game_patch.MOMENTS])
 
-    def event(self, what): self.send(M.HAPPENS, what, *[0] * 8)
+    def event(self, what, *more): self.send(M.HAPPENS, what, *more, *[0] * (8 - len(more)))
 
     def score(self, us, them, scorer=-1, user=-1):
         self.send(M.FACTS, *[x & 0xFFFFFFFF for x in [1, 1, 0, scorer, number["tampabay"], number["boston"], us, them, -1, -1, 0, 0, user, user, *[0] * 5, 0, 0, 0, 4, 0]], *[0] * 64)
@@ -89,7 +91,36 @@ def both(name, h, v, song, at, frm=.6):
     x, y = heard(h), heard(v, frm); ok(x[0] == 3 and abs(x[1] - .5) < .3 and y[0] == song and abs(y[1] - at) < .5, f"{name}: horn {x}, then song {y}, expected {(song, at)}")
 
 
-if a.part == 1:
+def horn(name, song, long=2.0):
+    """A horn now. song: whose sound is heard from the first moment on, 0 = the game's own, None = silence"""
+    h = g.start(HORN, length(long)); wait(1.3); x = heard(h); first = {n for _, n, _, _ in standin.look(h, .12, 1)} if h["own"] else {None}
+    ok((0 if not h["own"] and not h["silent"] else x[0]) == song and (not song or x[1] < .8 and first == {song}), f"{name}: song {x[0]} at {x[1]} s, silent {h['silent']}, heard {first}"); g.end(h, True); return h
+
+
+def scored(side, **now):
+    """A goal as the game says it in the shootout: the score stays"""
+    g.event(M.GOAL_EVENT, 0, 0, 0, 0, side); g.event(M.WHISTLE); g.tell(IsClockRunning=0, CurrentWhistleReason=2, **now); wait(1)
+
+
+if a.part == 11:
+    puck(); g.score(1, 0); g.event(M.WHISTLE); g.tell(IsClockRunning=0); wait(1); horn("a goal of the home team", 3); puck()
+    g.score(1, 1); g.event(M.WHISTLE); g.tell(IsClockRunning=0); wait(1); horn("a goal of the visitors", None); puck()
+    g.score(2, 1); g.event(M.WHISTLE); g.tell(IsClockRunning=0); wait(1); horn("the next one of the home team", 3); puck()
+    g.tell(PeriodNumber=2, Clock=30); wait(3); g.tell(Clock=1); wait(1); g.tell(Clock=0, IsGameOver=1, IsClockRunning=0); wait(.07); horn("the end of the game", 5)
+elif a.part == 12:          # nothing says before that it is the end: an empty clock is not known, or the computer is busy
+    puck(); g.score(1, 0); wait(5); g.tell(IsGameOver=1, IsClockRunning=0); h = horn("the end, without any notice", 5)
+    g.end(g.start(W)); g.tell(IsGameOver=0, PeriodNumber=2, Clock=1); g.score(1, 1); wait(5); horn("a tie when the clock runs out is no end", 3)
+elif a.part == 13:
+    g.tell(OTGame=1, PeriodNumber=3, Clock=200); puck(); g.score(1, 0); g.event(M.WHISTLE); g.tell(IsClockRunning=0, IsGameOver=1); wait(1); horn("the overtime winner", 6); wait(.5); horn("and then the final horn", 5)
+elif a.part == 14:
+    g.tell(OTGame=1, SOGame=1, PeriodNumber=255, Clock=0); wait(.5); scored(0); h, t = g.start(HORN, length(3)), time.monotonic(); wait(3); g.end(h, True); wait(.3); v = g.start(GOAL); wait(1.3)
+    x, y = heard(h), heard(v); ok(x[0] == 7 and y[0] == 7 and abs(y[1] - 3.6) < .5, f"a goal in the shootout, its file goes on as goal song: horn {x}, then {y}"); puck(v)
+    scored(1); horn("the visitors in the shootout", None); puck(); wait(4)
+    g.score(1, 0); g.tell(IsGameOver=1, IsClockRunning=0); wait(.1); horn("the shootout is over", 5)
+elif a.part == 15:
+    g.tell(OTGame=1, PeriodNumber=3, Clock=200); puck(); g.score(1, 0); g.event(M.WHISTLE); g.tell(IsClockRunning=0); wait(1); horn("overtime, this team keeps the game's horn", 0); wait(4)
+    g.tell(IsGameOver=1); horn("the final horn is off, without any notice", None)
+elif a.part == 1:
     h = g.start(HORN, length(3)); wait(3); g.end(h, True); wait(.3); v = g.start(GOAL); wait(1.3); both("the horn of the introduction ends with the game's", h, v, 5, .6); puck(v)
     h, v = goal(1); wait(1.5); both("after the horn", h, v, 3, 5.6); g.end(v); wait(.4); w = g.start(W); wait(1); x = heard(w, .3); ok(x[0] == 9, f"the whistle song after it: {x[0]}"); puck(w)
     h, v = goal(2); wait(1.5); both("the next goal has the file from its beginning", h, v, 3, 5.6)

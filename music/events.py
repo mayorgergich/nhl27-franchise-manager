@@ -51,19 +51,24 @@ MOMENTS = [
     ("goal-away-tying", "They tie it", ("goal-away",), "The visitors' goal that ties the game"),
     ("goal-away-lead", "They take the lead", ("goal-away",), "The visitors' goal that puts them in front, also the first of the game"),
     ("goal-away-power-play", "Their power-play goal", ("goal-away",), "The visitors' goal with more players on the ice"),
+    ("horn-overtime", "Horn in overtime", ("goal-horn",), "The horn for the home team's goal in overtime"),
+    ("horn-shootout", "Horn in the shootout", ("goal-horn",), "The horn for the home team's goals in the shootout"),
+    ("horn-away", "Horn for the visitors", ("goal-horn",), "The horn for a goal of the visitors. The game has one in international games"),
+    ("horn-final", "Final horn", ("goal-horn",), "The horn at the end of the game"),
 ]
+HORNS = [m[0] for m in MOMENTS if m[2] == ("goal-horn",)]       # the moments of the horn: each can be switched off
 LINE_OF = {m[0]: m[2] for m in MOMENTS}         # moment -> the lines it is a part of
 # How the window shows them: a page for each part of the evening
 GROUPS = {"Introductions": ["broadcast", "team-intro", "anthem"],
           "Play": ["stoppage", "hype", "organ", "empty-net", "last-minutes", "overtime", "shootout", "fight", "x-factor"],
           "Penalties": ["penalty-home", "penalty-away", "power-play", "penalty-kill"],
-          "Goals for": ["goal-horn", "goal-home", "goal-tying", "goal-lead", "goal-power-play", "goal-short-handed", "goal-overtime", "my-goal"],
+          "Goals for": ["goal-horn", *HORNS, "goal-home", "goal-tying", "goal-lead", "goal-power-play", "goal-short-handed", "goal-overtime", "my-goal"],
           "Goals against": ["goal-away", "goal-away-tying", "goal-away-lead", "goal-away-power-play", "goal-away-overtime"],
           "Breaks and end": ["intermission", "highlights", "win", "loss", "cup-win"],
           "Menus and more": ["menu", "menu-theme", "bap-menu", "bap-scenes", "custom", "festival", "hut"]}
 HINTS = {"stoppage": "Between whistles, while the puck is not in play", "intermission": "Many intermissions use the songs of Whistles", "team-intro": "From the opening tune until the puck is dropped", "broadcast": "TV music. The opening tune has the song of Team intro, unless this line is set", **{m[0]: m[3] for m in MOMENTS},
          "goal-home": "Right after the horn, when the home team scores", "goal-away": "When the visitors score", "goal-horn": "When the home team scores", "my-goal": "Be a Pro: when your own player scores", "menu-theme": "The game's theme, in some menus"}
-TRIGGERS = ["goal-home", "my-goal", "player-goal", "goal-horn", "goal-away", "organ", "cup-win", "anthem", "x-factor", "hut", *(m[0] for m in MOMENTS if m[0].startswith("goal-"))]          # a moment: an audio file, heard once, and never the music player
+TRIGGERS = ["goal-home", "my-goal", "player-goal", "goal-horn", "goal-away", "organ", "cup-win", "anthem", "x-factor", "hut", *HORNS, *(m[0] for m in MOMENTS if m[0].startswith("goal-"))]          # a moment: an audio file, heard once, and never the music player
 ALONE = ("goal-horn", "my-goal", "player-goal", "bap-scenes", "highlights", "broadcast", "anthem", "cup-win", "x-factor", "hut")      # no other song fits here: switched off = silence
 ARENA = [e[0] for e in EVENTS if e[0] not in (*MENUS, "my-goal", "player-goal", "bap-scenes", "highlights", "broadcast", "anthem", "festival", "x-factor", "hut")] + list(LINE_OF)    # these can differ from team to team
 LABELS = {e[0]: e[2] for e in EVENTS} | {m[0]: m[1] for m in MOMENTS}

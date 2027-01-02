@@ -55,6 +55,8 @@ Panel {
         Line { visible: d.kind === "list"; label: "SHUFFLE"; Toggle { objectName: "musicShuffle"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.shuffle; can: d.can; onClicked: Music.toggleShuffle() } }
         Line { visible: !!d.l.can_goal_song; label: "GOES ON AS GOAL SONG"; Info { x: 176; anchors.verticalCenter: parent.verticalCenter; tip: "For one file with the horn and the goal song: after a goal it plays on until the puck is dropped. A goal song set for a team, a player or a moment goes first" }
                Toggle { objectName: "musicGoalSong"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.goal_song; can: d.can; onClicked: Music.toggleGoalSong() } }
+        Line { visible: !!d.l.can_switch; label: "HORN"
+               Toggle { objectName: "musicHorn"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: d.l.shows !== "silent"; can: d.can; onClicked: Music.toggleHorn() } }
         Line { visible: !!d.l.can_quiet_intro; label: "NO HORN IN TEAM INTRO"
                Toggle { objectName: "musicIntroHorn"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: !!d.l.no_intro_horn; can: d.can; onClicked: Music.toggleIntroHorn() } }
         Line { visible: !!d.l.can_quiet_intro && (d.kind === "song" || d.kind === "list") && !d.l.no_intro_horn; label: "INTRO HORN VOLUME"

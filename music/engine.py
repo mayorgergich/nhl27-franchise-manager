@@ -10,13 +10,14 @@ import argparse, json, os, random, secrets, shutil, socket, socketserver, sys, t
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ffmpeg, game_patch, game_songs, match_log, music_manager, player
-from events import ARENA, GO_ON, GROUPS, HINTS, LABELS, LINE_OF, TRIGGERS, label, team_name
+from events import ARENA, GO_ON, GROUPS, HINTS, HORNS, LABELS, LINE_OF, TRIGGERS, label, team_name
 from sources import AUDIO, FRAME, RATE, Deck, GameDeck, find_tracks, title_and_artist
 from speakers import Speakers
 
 OWN = ("player", "song", "list")                # sources with settings of their own
 SOURCES, FILES = ("player", "song", "list", "silent", "game"), ("song", "list", "silent", "game")
 LISTS = (".m3u", ".m3u8", ".pls")
+GOAL_SONG = ("goal-horn", "horn-overtime", "horn-shootout")       # one file with horn and goal song: where a goal song of the home team follows
 ALONE = 20                                      # seconds without the Manager and without a game: the end
 STARTED = 1800                                  # seconds a game may take after START (on Windows PLAY is pressed in Faceoff first)
 FIELDS = ("source", "path", "start", "shuffle", "go_on", "share", "volume", "fade_in", "fade_out", "under_horn", "goal_song")
@@ -254,12 +255,12 @@ class Engine:
         c, songs, off = c or {}, *self.count(key)
         out = dict(key=key, moment=moment, team=team, name=team if moment == "player-goal" else LABELS[moment], source=kind, path=c.get("path", ""), file=os.path.basename(c.get("path", "").rstrip("/\\")),
                    start=float(c.get("start", 0)), shuffle=bool(c.get("shuffle")), fresh=not c.get("go_on", moment in GO_ON), share=float(c.get("share", 1)), volume=round(100 * float(c.get("volume", 1))),
-                   songs=songs, off=off, thing="horn" if moment == "goal-horn" else "sound" if moment in ("organ", "x-factor", "hut") else "song", sources=list(FILES if moment in TRIGGERS else SOURCES),
+                   songs=songs, off=off, thing="horn" if moment in ("goal-horn", *HORNS) else "sound" if moment in ("organ", "x-factor", "hut") else "song", sources=list(FILES if moment in TRIGGERS else SOURCES),
                    teams=sorted((k.split(":")[1] for k in self.events if k.startswith(key + ":")), key=team_name) if not team else [], problem=m.problems.get(key, ""), own_songs=0, own_off=0)
         out["changed"] = m.changed.get(key, 0)
         line = LINE_OF.get(moment, (moment,))[0]
         out.update(fade_in=float(c.get("fade_in", 0)), fade_out=float(c.get("fade_out", music_manager.usual_fade(moment))), under_horn=float(c.get("under_horn", music_manager.DIP)),
-                   can_fade=music_manager.usual_fade(moment) > 0, can_dip=line in music_manager.OPENING, goal_song=bool(c.get("goal_song")), no_intro_horn=bool(m.conf.get("intro_horn_off", {}).get(team, m.conf.get("intro_horn_off", {}).get("", False))), can_quiet_intro=moment == "goal-horn", intro_volume="%d %%" % round(100 * m.conf.get("intro_horn_volume", {}).get(team, m.conf.get("intro_horn_volume", {}).get("", 1))), can_goal_song=moment == "goal-horn" and kind in ("song", "list"), part=moment in LINE_OF, part_of=[LABELS[x] for x in LINE_OF.get(moment, ())], hint=HINTS.get(moment, ""))
+                   can_fade=music_manager.usual_fade(moment) > 0, can_dip=line in music_manager.OPENING, goal_song=bool(c.get("goal_song")), no_intro_horn=bool(m.conf.get("intro_horn_off", {}).get(team, m.conf.get("intro_horn_off", {}).get("", False))), can_quiet_intro=moment == "goal-horn", intro_volume="%d %%" % round(100 * m.conf.get("intro_horn_volume", {}).get(team, m.conf.get("intro_horn_volume", {}).get("", 1))), can_goal_song=moment in GOAL_SONG and kind in ("song", "list"), part=moment in LINE_OF, can_switch=moment in HORNS, part_of=[LABELS[x] for x in LINE_OF.get(moment, ())], hint=HINTS.get(moment, ""))
         out["team_keys"], out["teams"] = out["teams"], [team_name(t) for t in out["teams"]]
         if kind == "list":
             found = m.found.get(out["path"]) or []
@@ -397,7 +398,7 @@ class Engine:
                 out["shuffle"] = True
             if kind == "player" and "go_on" in new and bool(new["go_on"]) != (moment in GO_ON):
                 out["go_on"] = bool(new["go_on"])
-            if kind in ("song", "list") and moment == "goal-horn" and new.get("goal_song"):
+            if kind in ("song", "list") and moment in GOAL_SONG and new.get("goal_song"):
                 out["goal_song"] = True         # horn and goal song in one file
             if kind in OWN and not .999 < (share := max(.01, min(1.0, float(new.get("share", 1))))):
                 out["share"] = share

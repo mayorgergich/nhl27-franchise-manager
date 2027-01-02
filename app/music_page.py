@@ -168,6 +168,9 @@ class MusicBoard(QObject):
             groups, team, men = view.pop("groups"), view.pop("team"), sorted(view.pop("men"), key=lambda x: plain(x["name"]))
             raw = {x["key"]: x for x in [x for g in groups + team for x in g["lines"]] + men}
             lines = {k: self._line(x, raw.get(x["moment"])) for k, x in raw.items()}
+            for x in lines.values():
+                if x.get("can_switch") and x["source"] == "same":       # is this horn heard? As the line that it follows says
+                    x["shows"] = self._inherited(x, lines)
             shown = (pick(groups), pick(team) if team and team[0]["lines"][0]["team"] == self._team else self._team_groups, [x["key"] for x in men])
             self._files.update({k: (x["path"], x["start"]) for k, x in lines.items() if x["path"]})
             before, self._view = self._view, view
@@ -572,6 +575,23 @@ class MusicBoard(QObject):
     @Slot()
     def toggleGoalSong(self):
         self._set(goal_song=not self._lines[self._key()]["goal_song"])
+
+    @Slot()
+    def toggleHorn(self):
+        """One moment of the horn on or off. On again: the file that it had, or as the goal horn."""
+        x = self._lines[self._key()]
+        if x["shows"] != "silent":
+            self._set(source="silent")
+        elif not self.source("song"):
+            self._set(source="same" if self._inherited(x, self._lines) != "silent" else "game")
+
+    @staticmethod
+    def _inherited(x, lines):
+        """What this line has when nothing is set for it: a moment for one team as for all teams, and that as the goal horn."""
+        for key in ([x["moment"]] if x["team"] else []) + ([f"goal-horn:{x['team']}"] if x["team"] else []) + ["goal-horn"]:
+            if (kind := lines.get(key, {}).get("source", "same")) != "same":
+                return kind
+        return "game"
 
     @Slot(str)
     def introVolume(self, text):

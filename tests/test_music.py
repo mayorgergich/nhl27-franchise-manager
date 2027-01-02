@@ -126,7 +126,7 @@ class Engine(unittest.TestCase):
     def test_lines_are_set_and_saved(self):
         v = self.link.ask("view")
         self.assertEqual([g["name"] for g in v["groups"]], ["Introductions", "Play", "Penalties", "Goals for", "Goals against", "Breaks and end", "Menus and more"])
-        self.assertEqual((v["connected"], v["used"], v["error"], v["took_over"], sum(len(g["lines"]) for g in v["groups"])), (False, False, "", False, 41))
+        self.assertEqual((v["connected"], v["used"], v["error"], v["took_over"], sum(len(g["lines"]) for g in v["groups"])), (False, False, "", False, 45))
         self.assertEqual(self.link.ask("patch", root=str(self.d))["path"], "")                     # nothing of one's own: the game stays as it is
         self.link.ask("set", key="organ", source="silent")
         self.link.ask("set", key="stoppage", source="player", share=.5, volume=1.2)
@@ -221,6 +221,19 @@ class Engine(unittest.TestCase):
         self.link.ask("set", key="goal-horn", no_intro_horn=False)
         self.assertFalse(self.link.ask("view")["used"])
 
+    def test_each_horn_can_be_switched_off(self):
+        song = str(self.d / "horn.wav")
+        x = self.line("horn-final")
+        self.assertEqual([x[k] for k in ("source", "part", "part_of", "can_switch", "can_goal_song", "can_fade", "thing")], ["same", True, ["Goal horn"], True, False, False, "horn"])
+        self.assertEqual([self.line(k)["can_switch"] for k in ("goal-horn", "horn-away:vancouver")], [False, True])
+        self.assertEqual(x["sources"], self.line("goal-horn")["sources"])                          # a file, never the player
+        self.link.ask("set", key="horn-final", source="silent")
+        self.link.ask("set", key="horn-overtime:vancouver", source="song", path=song, goal_song=True)
+        self.link.ask("set", key="horn-away", source="song", path=song, goal_song=True)            # no goal song of the home team comes after it
+        want = {"horn-final": {"source": "silent"}, "horn-overtime:vancouver": {"source": "song", "path": song, "goal_song": True}, "horn-away": {"source": "song", "path": song}}
+        until(lambda: (self.folder / "config.json").exists() and self.saved() == want)
+        self.assertEqual(self.saved(), want)
+
     def test_teams_players_and_single_songs(self):
         self.songs()
         ask, me = self.link.ask, "player-goal:Alex Example"
@@ -228,7 +241,7 @@ class Engine(unittest.TestCase):
         ask("set", key=me, source="song", path=str(self.d / "horn.wav"), start=3)
         ask("set", key="win:vancouver", source="silent")
         p = ask("page", team="vancouver")
-        self.assertEqual(([(m["name"], m["source"], m["start"]) for m in p["men"]], p["own"], sum(len(g["lines"]) for g in p["team"]), len(p["groups"])), ([("Alex Example", "song", 3)], {"vancouver": 1}, 30, 7))
+        self.assertEqual(([(m["name"], m["source"], m["start"]) for m in p["men"]], p["own"], sum(len(g["lines"]) for g in p["team"]), len(p["groups"])), ([("Alex Example", "song", 3)], {"vancouver": 1}, 34, 7))
         for bad in ("player-goal", "player-goal:Alex", "player-goal:Alex: Example"):
             with self.assertRaises(ML.Problem):
                 ask("set", key=bad, source="silent")

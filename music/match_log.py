@@ -1,7 +1,7 @@
 """The match log: what happened in the game and what was heard, as text that a player can read and send. Written only while the switch is on
 ("match_log" in config.json), one file for each start of the game, in FOLDER/match-logs. No folder names are in it: files by their name only."""
 import os, platform, queue, re, sys, threading, time
-from events import LABELS, LINE_OF, label, team_name
+from events import HORNS, LABELS, LINE_OF, label, team_name
 
 KEEP, LIMIT = 20, 2_000_000                     # files; letters in one of them
 NO_MATCH = 17                                   # music_manager.NO_MATCH: the menus
@@ -162,7 +162,7 @@ class MatchLog:
         return None
 
     def on_moments(self, d):
-        now = [LABELS[x] for x in LINE_OF if not x.startswith("goal-") and self.m.now_is(x)] if self.teams else []
+        now = [LABELS[x] for x in LINE_OF if not x.startswith("goal-") and x not in HORNS and self.m.now_is(x)] if self.teams else []
         if now != self.now:
             self.now = now
             return "NOW: " + (", ".join(now) or "none of the special moments")
@@ -205,6 +205,9 @@ class MatchLog:
     def on_end(self, d):
         late = f", {d['missing'] / 48:.0f} ms of silence: the sound came too late" if d["missing"] and not d.get("waited") else ""
         return f"end of {self.songs.pop(d['voice'], 'a song')}, {d['ms'] / 1000:.1f} s{late}"
+
+    def on_late_horn(self, d):
+        return f"{self.song(d['voice'])} had begun before the game knew which horn it is: put right"
 
     def on_take(self, d):
         return f"{self.song(d['voice'])} goes on with yours: {short(d['name'])}"
