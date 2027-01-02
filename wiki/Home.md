@@ -51,6 +51,7 @@ These pages describe **version 0.16.0**. The app is in **BETA, on the way to ver
 - [How do I give players a photo?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Add-headshots)
 - [How do I change a team's name, colours or goal horn?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Change-a-team)
 - [How do I unlock hidden jerseys?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Unlock-hidden-jerseys)
+- [How do I make my own jersey?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Make-your-own-jersey)
 
 ## Franchise and Be a Pro
 

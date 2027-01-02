@@ -10,7 +10,7 @@ Change how the game plays and looks. Your installed game is never changed.
 - [Headshots](HEADSHOTS.md): a guide of their own; you make them under **Rosters**
 - [Files](#files): look into the game's pictures, sounds, videos and tables
 
-Everything here is **for offline play only**. When the next start would go online, the app asks first: play offline, or go online without the changes. That also counts for scorebugs, headshots and new team names. On Windows, choose your normal game folder in Faceoff again before you go online. Your own [music](MUSIC.md) can go along.
+Everything here is **for offline play only**. When the next start would go online, the app asks first: play offline, or go online without the changes. That also counts for scorebugs, headshots, new team names and jerseys of your own. On Windows, choose your normal game folder in Faceoff again before you go online. Your own [music](MUSIC.md) can go along.
 
 ## Presets
 
@@ -68,11 +68,13 @@ All 1,972 jerseys in the game, by league and team. 531 of them are in no menu of
 
 ## Design your own jersey
 
+![Design: a jersey with a lightning logo, its colours and the game's designs](mods-design.jpg)
+
 1. Close the game. Open **DESIGN** and click **+ NEW JERSEY**. Give it a name and a team.
 2. **DESIGN**: pick one of the game's 89 designs and click a colour to change it. **NUMBERS**, **SOCKS**, **PANTS** and **GEAR** (helmet and gloves) work the same way.
 3. **LOGOS**: click one of the game's logos, or **+ OWN PICTURE** for a PNG of yours. Drag it where you want it: chest, shoulders, sleeves, back. The mouse wheel makes it larger or smaller.
 4. Choose the roster, click **ADD TO ROSTER**, then **SAVE NEW ROSTER** or **SAVE OVER**.
-5. Start the game from NHL 27 Manager and choose that roster under **Customize > Active Roster**. The jersey is at the end of the team's list and is called **ALTERNATE**.
+5. Start the game from NHL 27 Manager (**START NHL 27** on **PRESETS** or **SCOREBUG**) and choose that roster under **Customize > Active Roster**. On Windows, choose the folder that the page shows in Faceoff once. The jersey is at the end of the team's list and is called **ALTERNATE**.
 
 - **COPY** and **TO OTHER SIDE** repeat a logo, for example down both sleeves. Arrow keys move the chosen logo in small steps, **Ctrl+Z** undoes.
 - To wear it at home or away, sort the team's menu: **JERSEYS > MENU ORDER**.

@@ -11,7 +11,7 @@ Click **START NHL 27** in NHL 27 Manager instead of starting the game in the usu
 | You changed | How it gets into the game |
 |---|---|
 | Music, presets | **START NHL 27**, every time |
-| Scorebug, headshots, team names | **START NHL 27**. On Windows also [choose the second game folder in Faceoff](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Choose-the-second-game-folder-in-Faceoff) once |
+| Scorebug, headshots, team names, jerseys of your own | **START NHL 27**. On Windows also [choose the second game folder in Faceoff](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Choose-the-second-game-folder-in-Faceoff) once |
 | Roster, unlocked jerseys, team colours | Start as you like, then choose the roster in the game: **Customize > Active Roster** |
 | Franchise, Be a Pro | Start as you like, then load the save in the game |
 

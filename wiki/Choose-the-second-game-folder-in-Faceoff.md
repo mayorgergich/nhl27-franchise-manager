@@ -1,8 +1,8 @@
 # Windows: how do I choose the second game folder in Faceoff?
 
-Scorebugs, headshots and new team names go into a second game folder, so that your installed game stays as it is. On Windows you tell Faceoff once to start that folder. On Linux the app does it by itself.
+Scorebugs, headshots, new team names and jerseys of your own go into a second game folder, so that your installed game stays as it is. On Windows you tell Faceoff once to start that folder. On Linux the app does it by itself.
 
-1. In NHL 27 Manager, click **USE** on the scorebug page, save a roster with headshots, or click **PUT THE NAMES IN THE GAME** for a team. This makes the second folder.
+1. In NHL 27 Manager, click **USE** on the scorebug page, save a roster with headshots or with a jersey of your own, or click **PUT THE NAMES IN THE GAME** for a team. This makes the second folder.
 2. The app now shows **CHOOSE THIS GAME IN FACEOFF** and a path. That is the folder you need.
 3. Open Faceoff. On its Play tab, press Browse.
 4. Go to the folder that holds your NHL 27 folder. Open `NHL 27 Manager game` there, and choose the folder **inside** it. It has the same name as your normal game folder.

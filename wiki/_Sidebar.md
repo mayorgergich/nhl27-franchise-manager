@@ -38,6 +38,7 @@
 - [Headshots](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Add-headshots)
 - [Teams](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Change-a-team)
 - [Hidden jerseys](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Unlock-hidden-jerseys)
+- [Own jerseys](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Make-your-own-jersey)
 
 **Franchise, Be a Pro**
 - [Franchise](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Edit-a-franchise)

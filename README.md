@@ -100,6 +100,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 | ![Franchise, Player page: every rating, the growth target and the labels](docs/player.jpg) | ![Be a Pro, Home: the next trait point, your line and form, the week's energy](docs/beapro-home.jpg) |
 | ![Rosters, Players: a changed player with ratings, potential and next season](docs/roster-players.jpg) | ![Mods, Tuning: the puck settings with their sliders and a new preset](docs/mods-tuning.jpg) |
 | ![Mods, Scorebug: an own one with a logo, colours and two texts](docs/mods-scorebug.jpg) | ![Music, Soundtrack: goal songs, the fades and the start of the game](docs/music-soundtrack.jpg) |
+| ![Mods, Design: an own jersey with a logo, its colours and the game's designs](docs/mods-design.jpg) | |
 
 In all pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
 <!-- /pictures -->

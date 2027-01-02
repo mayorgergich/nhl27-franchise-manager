@@ -555,9 +555,10 @@ class ShotRunner(QObject):
         from pathlib import Path
         from PySide6.QtCore import QPoint, QPointF, Qt
         from PySide6.QtTest import QTest
-        from nhl27core import jerseybuild as JB, jerseyunlock as JU
+        from nhl27core import emulator, jerseybuild as JB, jerseyunlock as JU
         from nhl27core.container import read_slot
         from nhl27core.gamefiles import gamefolder as GF
+        emulator.find_emulators = lambda *a: []              # the owner may be playing: nothing of that game is touched here
         w, mk, un, sb, keep = self.win, self.maker, self.unlock, self.scorebug, {}
         idle = [(".zz", lambda: None)] * 2
         own = lambda: mk._j()                                # noqa: E731
@@ -673,7 +674,7 @@ class ShotRunner(QObject):
         ]
 
     def _guide_steps(self, nav):
-        """The pictures of docs/SCOREBUG.md and docs/HEADSHOTS.md. NHL27FM_TEST_LOGO, NHL27FM_TEST_PHOTO: made-up ones, these pictures are public."""
+        """The pictures of docs/SCOREBUG.md, docs/HEADSHOTS.md and the jersey in docs/MODS.md. NHL27FM_TEST_LOGO, NHL27FM_TEST_PHOTO: made-up ones, these pictures are public."""
         import os
         from PySide6.QtQuick import QQuickItem
         from nhl27core import emulator
@@ -696,6 +697,18 @@ class ShotRunner(QObject):
                     (".gi", lambda: sb.new()), *idle, (".gj", lambda: (sets(name="FULL BAR", clubs=False, strip="#14305C", place="full", shots=True, light=True, joined=True, left="FRIDAY NIGHT HOCKEY", right="GAME 1"), sb.logo(os.environ["NHL27FM_TEST_LOGO"]), page("presets"))), (".gj2", lambda: page("scorebug")),
                     *idle, *idle, *idle, *idle, ("guide-bar", lambda: None),
                     (".gk", lambda: (sb.club("NJD"), sb.club("SEA"))), (".gl", lambda: next(x for x in self.win.findChildren(QQuickItem) if x.objectName() == "scorebugClubsOf").clicked.emit()), (".gm", lambda: sb.use()), *idle, *idle, *idle, *idle, ("guide-clubs", lambda: None)]
+        if self.script == "guidejersey":
+            mk = self.maker
+            navy, teal, sand, white = 0x12213F, 0x1E8C93, 0xE9D9B0, 0xFFFFFF
+
+            def look():
+                d = mk._j()
+                d["colours"]["jersey"] = [navy, teal, sand, navy, sand, teal, navy, teal, sand, navy, sand, white, navy, teal, sand]
+                d["colours"]["text"] = [white, teal, navy] * 5
+                mk.changed.emit()
+                mk._redraw()
+            return [(".ga", lambda: page("design")), *idle, (".gb", lambda: mk.create()), *idle, (".gc", lambda: (mk.rename("FRIDAY NIGHT"), mk.setDesign(2, 20))), *idle, (".gd", look), *idle,
+                    (".ge", lambda: (mk.addPicture("file://" + os.environ["NHL27FM_TEST_LOGO"]), mk.setSize(0.17), mk.nudge(0, 24))), *idle, (".gf", lambda: mk.setTab("design")), *idle, *idle, ("guide-jersey", lambda: None)]
         return [(".ga", lambda: (rm.refresh(), rm.openRoster("base"), nav("rplayers"))), *idle,
                 (".gb", lambda: (rm.selectName("Cole Caufield"), rm.setTab("new"), rm.setNew("first", "Sam"), rm.setNew("last", "Skaterson"), rm.setNew("team", "NEW JERSEY DEVILS · NHL"))), (".gc", lambda: rm.addNew()),
                 (".gd", lambda: rm.setName("My players")), (".gd2", lambda: rm.save()), *idle, *idle, (".ge", lambda: (rm.setTab("ratings"), rm.setSearch("skaterson"), rm.selectName("Sam Skaterson"))), ("guide-card", lambda: None),
@@ -1651,7 +1664,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "design": None, "heads": None, "guidebug": None, "guideheads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "design": None, "heads": None, "guidebug": None, "guidejersey": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1676,7 +1689,7 @@ class ShotRunner(QObject):
             (lambda: self._roster_click_steps(nav)) if script == "rosterclicks" else \
             (lambda: self._head_steps(nav)) if script == "heads" else \
             (lambda: self._teamedit_steps(nav)) if script == "teamedit" else \
-            (lambda: self._guide_steps(nav)) if script in ("guidebug", "guideheads") else \
+            (lambda: self._guide_steps(nav)) if script in ("guidebug", "guidejersey", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
             (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "design") else \
@@ -2551,7 +2564,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks", "heads", "guideheads", "teamedit") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "design") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "guidejersey", "design") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return
@@ -2582,7 +2595,7 @@ class ShotRunner(QObject):
                 getattr(getattr(self, "league", None), "_state", "") == "loading" or \
                 (self.script == "music" and self.music._view.get("reading") is not None) or \
                 (self.script == "music" and self._songs_due()) or \
-                (self.script == "files" and self.files._busy) or (self.script == "design" and bool(self.maker.busy() or self.scorebug._busy or self.unlock._saving)) or (self.script in ("heads", "guidebug", "guideheads", "teamedit") and bool(self.heads._busy or self.heads._import["busy"] or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
+                (self.script == "files" and self.files._busy) or (self.script in ("design", "guidejersey") and bool(self.maker.busy() or self.scorebug._busy or self.unlock._saving)) or (self.script in ("heads", "guidebug", "guideheads", "teamedit") and bool(self.heads._busy or self.heads._import["busy"] or self.scorebug._busy or self.rosters._saving)) or (self.script in ("scorebug", "ownbug", "placebug", "clubbug") and (self.scorebug._busy or self.presets._state == "checking")) or \
                 (self.script == "presets" and (self.presets._state == "checking" or self.presets._import["state"] == "reading" or self.tuning._state == "reading")):
             self._waited = True
             QTimer.singleShot(500, self.step)

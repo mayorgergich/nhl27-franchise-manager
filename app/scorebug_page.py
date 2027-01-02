@@ -108,7 +108,7 @@ class ScorebugBoard(QObject):
         if not GF.state(self.root()):
             return []
         s = self.b.home.settings()
-        words = [word for word, key in (("SCOREBUG", "scorebug_made"), ("HEADSHOTS", "heads_made"), ("TEAM NAMES", "names_made")) if s.get(key)]
+        words = [word for word, key in (("SCOREBUG", "scorebug_made"), ("HEADSHOTS", "heads_made"), ("TEAM NAMES", "names_made"), ("JERSEYS", "jerseys_made")) if s.get(key)]
         return words or ["CHANGED GAME FOLDER"]
 
     # ------------------------------------------------------------ own designs

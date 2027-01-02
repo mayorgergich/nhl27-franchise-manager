@@ -185,9 +185,10 @@ Item {
         Txt { x: (so.visible ? so.x + so.width : sv.x + sv.width) + 12; width: parent.width - x - 12; y: 62; height: 42; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 15; font.weight: Font.DemiBold
               text: dp.u.msg || (!ros.warn ? "" : dp.u.locked ? "QUIT THE GAME TO SAVE" : dp.u.target ? dp.u.target : "ALL 11 CUSTOM ROSTERS ARE USED")
               color: dp.u.msg ? (dp.u.ok ? "#3DDC5A" : "#FF8A8A") : dp.u.locked || !dp.u.target ? "#FFB547" : "#8D95A6" }
-        readonly property string say: dp.i.ready && dp.i.msg ? dp.i.msg : dp.i.working || dp.i.gameMsg || (!dp.i.inGame ? "CHANGED SINCE IT WENT INTO THE GAME" : dp.u.step || "")
-        Txt { objectName: "designSay"; x: 16; y: 118; width: parent.width - (up.visible ? 210 : 30); elide: Text.ElideRight; font.pixelSize: 16; font.weight: Font.DemiBold; text: ros.say
-              color: dp.i.ready && dp.i.msg && !dp.i.ok || !dp.i.working && dp.i.gameMsg ? "#FF8A8A" : dp.i.working || !dp.i.inGame ? "#FFB547" : "#3DDC5A" }
+        readonly property string say: dp.i.ready && dp.i.msg ? dp.i.msg : dp.i.working || dp.i.gameMsg || (!dp.i.inGame ? "CHANGED SINCE IT WENT INTO THE GAME" : dp.i.start && !ros.choose ? (dp.u.step || "IN THE GAME") + "  ·  " + dp.i.start : dp.i.start || dp.u.step || "")
+        readonly property bool choose: (dp.i.start || "").indexOf("CHOOSE") === 0
+        Txt { objectName: "designSay"; x: 16; y: 118; width: parent.width - (up.visible ? 210 : 30); elide: ros.choose ? Text.ElideMiddle : Text.ElideRight; font.pixelSize: 16; font.weight: Font.DemiBold; text: ros.say
+              color: dp.i.ready && dp.i.msg && !dp.i.ok || !dp.i.working && dp.i.gameMsg ? "#FF8A8A" : dp.i.working || !dp.i.inGame || ros.choose ? "#FFB547" : "#3DDC5A" }
         Chip { id: up; objectName: "designToGame"; visible: dp.i.inGame === false && !dp.i.working; anchors.right: parent.right; anchors.rightMargin: 14; y: 110; height: 38; fontSize: 16; text: "UPDATE GAME"; primary: true; onClicked: Maker.toGame() }
     }
     FileDialog { id: pictureDialog; title: "Choose a logo"; nameFilters: ["Pictures (*.png *.webp *.jpg *.jpeg *.svg)", "All files (*)"]; onAccepted: Maker.addPicture(selectedFile.toString()) }

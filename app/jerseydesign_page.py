@@ -23,7 +23,7 @@ from PySide6.QtQuick import QQuickImageProvider
 from app import customs, gearview, jerseyart as A
 from app.jerseyparts import Parts
 from app.teams_page import PALETTE, colour, number
-from nhl27core import jerseybuild as JB, rostertables as RT, store, tdb
+from nhl27core import faceoff as FO, jerseybuild as JB, rostertables as RT, store, tdb
 from nhl27core.gamefiles import gamefolder as GF
 from nhl27core.gamefiles.archive import GameFilesError
 
@@ -1011,7 +1011,7 @@ class JerseyMaker(QObject):
                          "state": "IN ROSTER" if have and want else "NEW" if want else "TAKEN OUT" if have else ""})
         out = {"reading": self._reading, "ready": self._options is not None, "rows": rows, "has": d is not None, "msg": self._msg, "ok": self._ok, "palette": [], "tab": self._tab,
                "tabs": [{"key": k, "label": t, "on": k == self._tab} for k, t in TABS], "views": [{"key": k, "label": k.upper(), "on": k == self._view} for k in (*A.VIEWS, "flat")],
-               "inGame": self._in_game(), "working": self.sb._busy, "gameMsg": "" if self.sb._ok else self.sb._msg, "teams": list(teams.values()), "query": self._find}
+               "inGame": self._in_game(), "start": "" if not self._hash() or not self._in_game() else f"CHOOSE THIS GAME IN FACEOFF:  {self.sb.folder()}" if FO.WINDOWS and self.sb._game() != self.sb.folder() else "START IT FROM NHL 27 MANAGER", "working": self.sb._busy, "gameMsg": "" if self.sb._ok else self.sb._msg, "teams": list(teams.values()), "query": self._find}
         if d:
             own = list(dict.fromkeys(colour(c) for c in [*self._team_colours(d["team"]), *d["colours"]["jersey"][:6]]))[:8]
             shown = self.picture.stage.width() > 8

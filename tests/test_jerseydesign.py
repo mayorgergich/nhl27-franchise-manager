@@ -282,6 +282,27 @@ class Page(unittest.TestCase):
         m.setColour("jersey", 0, "#112233")
         self.assertNotEqual(m.state(), was)
 
+    def test_start(self):
+        """Once it is in the game folder the page says how the game has to be started."""
+        m = self.m
+        m.create()
+        self.assertEqual(m.info["start"], "")                                  # not in a roster
+        m._j()["used"] = True
+        self.bug._game = lambda: self.home / "game"
+        self.settings["jerseys_made"] = m.state()
+        with mock.patch.object(D.GF, "state", lambda f: {"old": False}):
+            for windows, game, want in ((False, "game", "START IT FROM"), (True, "game", "CHOOSE THIS GAME IN FACEOFF:"), (True, "none", "START IT FROM")):
+                self.bug._game = lambda game=game: self.home / game
+                with mock.patch.object(D.FO, "WINDOWS", windows):
+                    self.assertTrue(m.info["start"].startswith(want), (windows, game))
+
+    def test_online(self):
+        """A jersey in the game folder stays out of online play."""
+        from app.scorebug_page import ScorebugBoard
+        fake = SimpleNamespace(root=lambda: "x", b=SimpleNamespace(home=SimpleNamespace(settings=lambda: {"jerseys_made": "1", "scorebug_made": "2"})))
+        with mock.patch("app.scorebug_page.GF.state", lambda f: {"old": False}):
+            self.assertEqual(ScorebugBoard.changes(fake), ["SCOREBUG", "JERSEYS"])
+
 
 @unittest.skipUnless(GAME, "NHL27FM_TEST_GAME is not set")
 class WithGame(unittest.TestCase):
