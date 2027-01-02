@@ -6,7 +6,7 @@ usage: engine.py --folder FOLDER [--port PORT]
 FOLDER holds config.json, songs.json and state/ as in the Music Manager, and engine.json: {"pid", "port", "token"} of the engine that
 runs. The Manager talks to it there, on this computer only (127.0.0.1): one JSON object per line, {"token": ..., "do": NAME, ...}, and one
 line back, {"ok": true, ...} or {"ok": false, "error": TEXT}. What can be done: the methods of Engine that begin with do_."""
-import argparse, json, os, random, secrets, shutil, socket, socketserver, sys, threading, time
+import argparse, json, os, random, secrets, shutil, socket, socketserver, sys, threading, time, traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ffmpeg, game_patch, game_songs, match_log, music_manager, player
@@ -18,7 +18,7 @@ OWN = ("player", "song", "list")                # sources with settings of their
 SOURCES, FILES = ("player", "song", "list", "silent", "game"), ("song", "list", "silent", "game")
 LISTS = (".m3u", ".m3u8", ".pls")
 ALONE = 20                                      # seconds without the Manager and without a game: the end
-STARTED = 300                                   # seconds a game may take after START (on Windows PLAY is pressed in Faceoff first)
+STARTED = 1800                                  # seconds a game may take after START (on Windows PLAY is pressed in Faceoff first)
 FIELDS = ("source", "path", "start", "shuffle", "go_on", "share", "volume", "fade_in", "fade_out", "under_horn", "goal_song")
 
 
@@ -180,7 +180,10 @@ class Engine:
                     self.m.error = "The port is in use"
             self.tried.set()
             if not self.m.error:
-                self.m.serve()
+                try:
+                    self.m.serve()
+                except Exception:               # noqa: BLE001  without this nothing would listen for the game any more
+                    traceback.print_exc()
             time.sleep(2)
 
     def look(self):
@@ -491,6 +494,9 @@ def main(argv=None):
     a = a.parse_args(argv)
     if sys.stdout is None:                      # Windows without a console
         sys.stdout = sys.stderr = open(os.devnull, "w")
+    for out in (sys.stdout, sys.stderr):        # engine.log. Windows would write it in an old character set, and a title with a letter that is not in there would end the music
+        if hasattr(out, "reconfigure"):
+            out.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     if alive(os.path.abspath(a.folder)):
         return 0
     os.environ["NHL27_MUSIC_FOLDER"] = os.path.abspath(a.folder)       # for the helper that hears the player on Windows

@@ -14,7 +14,7 @@ If you hear nothing of yours at those moments either, check this:
 
 ## If it doesn't work
 
-- **The dot stays grey:** the game was started in another way. Close it and use **START NHL 27**.
+- **The dot stays grey, or the page says NO MUSIC IN THIS GAME:** the game was started in another way. Close it and use **START NHL 27**, each time you play. On Windows, pressing Play in Faceoff alone is not enough.
 - **The app asks you to close the Music Manager:** the old, separate program is still open. Only one of the two can run.
 - **A song plays only sometimes:** look at **PLAYS** on the right and choose **ALWAYS**.
 - **The wrong song, or it stops too early:** switch on **MATCH LOG**, play until it happens again, and [report it](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Report-a-problem).

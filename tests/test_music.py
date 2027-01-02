@@ -252,6 +252,39 @@ class Engine(unittest.TestCase):
         game.s.close()
         until(lambda: not self.link.ask("view")["connected"])
 
+    def test_any_letter_in_a_name(self):
+        """On Windows the output of a program goes into a file in an old character set. A title with other letters once ended the music until the next start."""
+        self.songs()
+        old = os.environ.get("PYTHONIOENCODING")
+        os.environ["PYTHONIOENCODING"] = "cp1252"
+        self.addCleanup(lambda: os.environ.pop("PYTHONIOENCODING") if old is None else os.environ.update(PYTHONIOENCODING=old))
+        song = self.d / "Pastr\u0148\u00e1k \u6e7e\u5cb8 \U0001f3b5.wav"
+        song.write_bytes((self.d / "horn.wav").read_bytes())
+        self.link.ask("set", key="player-goal:David Pastr\u0148\u00e1k", source="song", path=str(song))
+        self.link.ask("set", key="win", source="song", path=str(song))
+        for _ in range(2):                                                                         # the second game too
+            game = StandIn(self.port)
+            game.until_rules(lambda r: r.get(1) == 1)
+            game.s.sendall(struct.pack("<IB8I", 33, 1, 1, 1, 0, 1, 0, 3, 900, 0))                 # the song begins: its name is written
+            until(lambda: (self.link.ask("view").get("playing") or {}).get("own"))
+            self.assertTrue(self.link.ask("view")["connected"])
+            game.s.close()
+            until(lambda: not self.link.ask("view")["connected"])
+        self.assertIn(song.stem, (self.folder / "engine.log").read_text(encoding="utf-8"))
+
+    def test_one_mistake_does_not_end_the_music(self):
+        self.songs()
+        self.link.ask("set", key="organ", source="silent")
+        game = StandIn(self.port)
+        game.until_rules(lambda r: 3 in r)
+        for _ in range(3):
+            game.s.sendall(struct.pack("<IB2I", 9, 1, 1, 1))                                       # a start without its other numbers
+        self.link.ask("set", key="win", source="silent")
+        self.assertEqual(game.until_rules(lambda r: 1 in r), {1: 2, 2: 2, 3: 2})
+        self.assertTrue(self.link.ask("view")["connected"])
+        self.assertEqual((self.folder / "engine.log").read_text(encoding="utf-8").count("Traceback"), 1)     # said once
+        game.s.close()
+
     def test_only_one_and_only_for_the_manager(self):
         pid = self.link.ask("here")["pid"]
         r = subprocess.run([*ML.command(), "--folder", str(self.folder), "--port", str(self.port)], timeout=30)

@@ -75,7 +75,7 @@ With an older Faceoff your music plays offline only.
 | What happens | What to do |
 |---|---|
 | Only the game's own music | Start the game with **START NHL 27** and check that **OWN MUSIC** is on |
-| The dot at the top right stays grey | The game was started before the app, or in another way. Close it and start it from here |
+| The dot at the top right stays grey, or the page says **NO MUSIC IN THIS GAME** | The game was started before the app, or in another way. Close it and press **START NHL 27**. That is needed each time you start the game, on Windows too |
 | No sound from your player | Start a song in it first, or choose it under **MUSIC PLAYER** |
 | Your files are silent | See [FFmpeg](#what-you-need) |
 | The app asks you to close the Music Manager | Only one of the two can be open |

@@ -20,7 +20,7 @@ CONFIG.json: {"port": 27127, "songs": "songs.json", "state": "state", "player": 
          (everywhere else, so every whistle has its own song)
 The game gets the music through a patch file (faceoff.py, game_patch.py), or through a Faceoff with our addition and KYTY_NHL_MUSIC_PORT=<port>.
 The messages are described in docs/music-swap.md."""
-import argparse, array, json, math, operator, os, re, shlex, socket, struct, sys, threading, time
+import argparse, array, json, math, operator, os, re, shlex, socket, struct, sys, threading, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import faceoff, ffmpeg, game_folder, game_patch, game_songs, player
 
@@ -307,6 +307,7 @@ class Manager:
         self.swap, self.swapped = {}, set()     # songs that are switched off -> what plays instead; those of them where it does so now
         state = self.at(self.conf.get("state", "state")); os.makedirs(state, exist_ok=True)
         self.gone = set()
+        self.wrong = set()                      # what went wrong, see went_wrong
         self.library = Library(os.path.join(state, "loudness.json"))
         self.conn, self.player, self.events, self.by_song = None, None, {}, {}
         self.openings = {}                      # team intro setting -> the same in the tune before it
@@ -825,6 +826,8 @@ class Manager:
                 self.send_popup()
             except OSError:
                 pass                            # the receiving side sees that the game is gone
+            except Exception as e:              # noqa: BLE001  this runs in the player's own thread, which has to go on
+                self.went_wrong(e)
 
     def others(self, source, voice):
         """More songs of the game that run, or wait, with this source."""
@@ -1001,6 +1004,8 @@ class Manager:
                     self.send_popup()
                 except OSError:
                     pass
+                except Exception as e:          # noqa: BLE001
+                    self.went_wrong(e)
 
     def release(self, s, wait=.5):
         """The song that had the sound is over, or paused, but others may be running. The one that asks gets it."""
@@ -1563,18 +1568,38 @@ class Manager:
                 raise ConnectionError
             values = struct.unpack(f"<{(size - 1) // 4}I", self.receive(conn, size - 1))
             with self.lock:
-                if kind == START:
-                    self.on_start(*values[:8])
-                elif kind == NEED:
-                    self.on_need(*values[:2])
-                elif kind == END:
-                    self.on_end(*values[:5])
-                elif kind == FACTS and len(values) in (80, 88):        # 80: the code of 0.2.0, without the first name
-                    self.on_facts(values)
-                elif kind == MOMENTS:
-                    self.on_moments(values)
-                elif kind == HAPPENS:
-                    self.on_event(*values)
+                try:
+                    self.heard(kind, values)
+                except OSError:
+                    raise                       # the game is gone
+                except Exception as e:          # noqa: BLE001  one thing that goes wrong must not cost the music of the whole match
+                    self.went_wrong(e)
+
+    def heard(self, kind, values):
+        """One message of the game."""
+        if kind == START:
+            self.on_start(*values[:8])
+        elif kind == NEED:
+            self.on_need(*values[:2])
+        elif kind == END:
+            self.on_end(*values[:5])
+        elif kind == FACTS and len(values) in (80, 88):        # 80: the code of 0.2.0, without the first name
+            self.on_facts(values)
+        elif kind == MOMENTS:
+            self.on_moments(values)
+        elif kind == HAPPENS:
+            self.on_event(*values)
+
+    def went_wrong(self, e):
+        """Written down, each kind only once: it can come ten times a second."""
+        at = traceback.extract_tb(e.__traceback__)[-1]
+        if (what := f"{type(e).__name__} in {at.name}, line {at.lineno}") not in self.wrong:
+            self.wrong.add(what)
+            try:
+                traceback.print_exception(e)
+                self.event(event="wrong", what=what)
+            except Exception:                   # noqa: BLE001  not even that can be written
+                pass
 
     def reset(self):
         """The game is gone, and with it everything that was laid ready."""
@@ -1620,6 +1645,8 @@ class Manager:
                 known = self.talk(conn) is not False
             except (OSError, struct.error):
                 print("the game is gone", flush=True)
+            except Exception as e:              # noqa: BLE001  the game connects again by itself, two seconds later
+                self.went_wrong(e)
             finally:
                 self.reset()
                 conn.close()

@@ -68,7 +68,7 @@ class MatchLog:
                     os.makedirs(self.folder, exist_ok=True)
                     for old in sorted(n for n in os.listdir(self.folder) if NAME.fullmatch(n))[:-(KEEP - 1)]:
                         os.remove(os.path.join(self.folder, old))
-                    f = open(os.path.join(self.folder, x[0]), "w", encoding="utf-8")
+                    f = open(os.path.join(self.folder, x[0]), "w", encoding="utf-8", errors="replace")
                 elif f:
                     f.write(x + "\n"); f.flush()
             except OSError:
@@ -132,6 +132,9 @@ class MatchLog:
                 self.say(text)
         except Exception as e:                  # noqa: BLE001
             self.put(f"(not written: {d.get('event')}, {type(e).__name__})")
+
+    def on_wrong(self, d):
+        return f"PROBLEM in the music engine: {d['what']}"
 
     def on_connected(self, d):
         return "the game is connected"

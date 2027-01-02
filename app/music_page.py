@@ -9,6 +9,7 @@ import json
 import queue
 import sys
 import threading
+import time
 import unicodedata
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from nhl27core import faceoff as FO, gamepatch as GP, media, musiclink as ML
 
 PLAYS = (("ALWAYS", 1.0), ("EVERY 2ND TIME", 0.5), ("EVERY 3RD TIME", 0.34), ("EVERY 4TH TIME", 0.25), ("EVERY 10TH TIME", 0.1))
 OPEN = "The Music Manager is open"              # how the engine's answer begins while the old program has the game's port
+NOT_OURS = 180                                  # seconds a game runs without its music part before the page says so; it connects while it loads
 
 
 def clock(s: float) -> str:
@@ -112,6 +114,7 @@ class MusicBoard(QObject):
         self._song_key, self._mine, self._songs, self._off, self._find_song = "stoppage", False, [], set(), ""
         self._files: dict[str, tuple] = {}            # the file a line had: it is still known after SILENCE or MY PLAYER
         self._active, self._ended = False, False
+        self._alone = 0.0                              # since when a game runs that has not connected
         self._jobs: queue.Queue = queue.Queue()
         self._thread = None
         self._got.connect(self._on_got)
@@ -240,6 +243,12 @@ class MusicBoard(QObject):
             sub = now["line"] + (f"  ·  {v['home']}" if v.get("home") else "")
         else:
             title, sub = ("Game connected", "") if v.get("connected") else ("Waiting for the game", "")
+            if v.get("connected") or not v.get("used") or not self.presets.running():
+                self._alone = 0.0
+            elif not self._alone:
+                self._alone = time.monotonic()
+            elif time.monotonic() - self._alone > NOT_OURS:     # the music part is not in this game: started in Faceoff, or once more without START
+                title, sub = "No music in this game", "Close it and press START NHL 27"
         names = {p["id"]: p["name"] for p in v.get("players", [])}
         chosen = v.get("player", "auto")
         if chosen != "auto" and chosen not in names:

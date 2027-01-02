@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import sys
+import time
 from pathlib import Path
 
 from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QTimer
@@ -1390,6 +1391,9 @@ class ShotRunner(QObject):
                 (".fh", lambda: row("team-intro")), (".fi", lambda: click("source-player")), (".fi2", lambda: None), ("line-intro", lambda: want("the horn in the intro", (line("team-intro", "under_horn"), item("musicUnderHorn").property("value")), ((.7,), 70))), (".fj", lambda: click("source-game")), (".fj2", lambda: None),
                 (".fk", lambda: click("switch-log")), (".fk2", lambda: None), (".fk3", lambda: None), ("line-log", lambda: want("the match log is on", (mu.info["log"], json.loads((mu.folder / "config.json").read_text(encoding="utf-8")).get("match_log"), (mu.folder / "match-logs").exists()), (True, True, False))),
                 (".fl", lambda: click("switch-log")), (".fl2", lambda: None), (".fl3", lambda: None), (".fl4", lambda: want("and off", mu.info["log"], False)),
+                (".fm", lambda: (self.presets._timer.stop(), setattr(self.presets, "_running", True), setattr(mu, "_alone", time.monotonic() - 1000), mu.changed.emit())),
+                ("not-ours", lambda: want("a game without the music part", (mu.info["title"], mu.info["sub"]), ("NO MUSIC IN THIS GAME", "CLOSE IT AND PRESS START NHL 27"))),
+                (".fn", lambda: (setattr(self.presets, "_running", False), setattr(mu, "_alone", 0.0), self.presets._timer.start(), mu.changed.emit())),
                 (".u", lambda: click("musicMine")), (".u2", lambda: None), ("everywhere", lambda: want("my player everywhere", (line("menu", "source"), line("loss", "source"), line("goal-home", "source"), mu.info["undo"]), (("player",), ("player",), ("list",), True))),
                 (".v", lambda: click("musicUndo")), (".v2", lambda: None), (".w", lambda: want("undo", (line("menu", "source"), mu.info["undo"]), (("game",), False))), (".w0", lambda: None),
                 (".x", lambda: want("saved", saved(), {"organ": {"source": "silent"}, "stoppage": {"source": "player", "go_on": True, "volume": .25}, "win": {"source": "song", "path": file, "start": 65.0}, "goal-home": {"source": "list", "path": folder, "shuffle": True, "share": .5, "fade_in": 1.0, "fade_out": 3.0}})),

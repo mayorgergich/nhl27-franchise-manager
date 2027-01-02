@@ -132,6 +132,9 @@ class PresetsBoard(QObject):
         """Does a start now change the game: presets or own music?"""
         return bool(self._on()) or self._music() and self.music_used()
 
+    def running(self) -> bool:
+        return self._running
+
     def _several(self):
         return bool(self._found) and FO.takes_several(self._found)
 
