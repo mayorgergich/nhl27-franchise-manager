@@ -143,6 +143,7 @@ It sends nothing about you. It goes online only in these cases:
   and the old version comes back if the new one doesn't start.
 - You press **INSTALL FFMPEG** in the Music mode (Windows): Windows' own installer, winget, downloads it.
 - You start the game with **ONLINE PLAY** on (Linux): Faceoff's own script signs in to Faceoff's online server. This app does not read your online ID.
+- You press **SAVE AND OPEN GITHUB** in **REPORT A PROBLEM**: your browser opens GitHub's form with the versions of the app, your system and Faceoff in it. The report itself stays a file on your PC until you add it there.
 
 Presets, unlocked jerseys, scorebugs and headshots are for offline play only.
 
@@ -150,8 +151,8 @@ Presets, unlocked jerseys, scorebugs and headshots are for offline play only.
 
 Look at [what to check first](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/It-does-not-work): most problems have one of a few causes.
 
-Open an [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues) and say what you did, on which system, and what `app.log` says. It is in the folder
-named above and can contain folder names of your PC. For music, switch on [MATCH LOG](docs/MUSIC.md#if-the-music-is-not-right) and add that file. Please don't upload files of the game.
+Open an [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues) and say what you did. The easiest way is **REPORT A PROBLEM** in the app's **NHL27** menu: it makes a report with names and folders masked, shows you all of it, and opens the form for you. The app sends nothing by itself. Does the app not start? Then say on which system, and what `app.log` says. It is in the folder
+named above and can contain folder names of your PC. For music, switch on [MATCH LOG](docs/MUSIC.md#if-the-music-is-not-right) before the match, and **MUSIC LOG** in the report. Please don't upload files of the game.
 
 ## What is not in here
 

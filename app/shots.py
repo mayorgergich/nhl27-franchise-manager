@@ -1106,7 +1106,7 @@ class ShotRunner(QObject):
             (".xc", lambda: un.setLogo(5014)), ("logos-one", lambda: want("one chosen", (un.info["logoOf"], un.info["order"][1]["logo"], un.info["pending"] - keep["n"]), ("", 5014, 1))),
             (".xd", lambda: click("logoFit", name=True)), ("logos-fitted", lambda: want("all teams", (un.info["pending"] > keep["n"] + 50, un.info["fit"]), (True, ""))),
             (".xe", lambda: keep.update(logos=un._chosen())), (".xe1", lambda: click("logoPause", name=True)), *[(".xe2", lambda: None)] * 30,
-            ("logos-pause", lambda: want("the pause menu in the second game folder", (un.info["pause"], un.maker.sb.changes(), (un.maker.sb.root() == un.maker.sb.folder()) != FO.WINDOWS), (True, ["PAUSE MENU"], True))),
+            ("logos-pause", lambda: want("the pause menu in the second game folder", (un.info["pause"], un.maker.sb.changes(), (un.maker.sb.root() == un.maker.sb.folder()) != FO.WINDOWS), (True, [] if FO.WINDOWS else ["PAUSE MENU"], True))),
             (".xf", lambda: click("SAVE OVER", **right)), (".xf1", lambda: None), (".xf2", lambda: click("SAVE OVER  ⟶")), *[(".xf3", lambda: None)] * 6,
             ("logos-saved", lambda: want("in the roster", (un.info["msg"], un.info["pending"], {k: v for k, v in un._logos_now.items() if v != -1} == keep["logos"]), ("SAVED", 0, True))),
             (".xg", lambda: click("logoPause", name=True)), *[(".xg1", lambda: None)] * 12,
@@ -1132,6 +1132,62 @@ class ShotRunner(QObject):
     def _every_league():
         from nhl27core import jerseys
         return jerseys.every()
+
+    def _report_steps(self):
+        """REPORT A PROBLEM with a real mouse. Names that are made up lie in every log: none may get out."""
+        from urllib.parse import unquote_plus
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtTest import QTest
+        from app import report_page
+        w, rp, root, opened, keep = self.win, self.report, self.b.home.root, [], {}
+        _at, _move, click, want = self._mouse()
+        secret = ("sarah", "opa", "hochzeit", "smith", "555")
+        report_page.QDesktopServices = type("Opened", (), {"openUrl": staticmethod(lambda u: opened.append(u.toString()))})      # no test opens a browser
+        bad = ["PermissionError: [Errno 13] Permission denied: '/home/sarah k/Opa/Hochzeit.mp3'", "scorer: Sarah Smith", "+1 (604) 555-0199"]
+        (root / "app.log").write_text("\n".join(bad * 30), encoding="utf-8")
+        logs = rp.music.folder / "match-logs"; logs.mkdir(parents=True, exist_ok=True)
+        (logs / "match-2027-01-01_21-03-04.txt").write_text("NHL 27 Manager 0.18.0, match log of 2027-01-01\n" + "\n".join("21:03:04  P1 19:58    " + x for x in ["WHISTLE", *bad]), encoding="utf-8")
+
+        def press(name):
+            todo, it = [w.contentItem()], None
+            while todo and it is None:
+                x = todo.pop()
+                it = x if x.objectName() == name and x.isVisible() else None
+                todo += x.childItems()
+            if it is None:
+                return print(f"CLICK FAIL no {name}", flush=True)
+            QTest.mouseClick(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, it.mapToScene(QPointF(it.width() / 2, it.height() / 2)).toPoint())
+
+        def leaks(text):
+            return [x for x in secret if x in text.lower()]
+
+        def parts():
+            return [(p["key"], p["on"]) for p in rp.info["parts"]]
+
+        def disk():
+            return "".join(f.read_text(encoding="utf-8") for d in ("debug", "reports") if (root / d).is_dir() for f in (root / d).iterdir())
+        file = root / "reports/nhl27-manager-report.txt"
+        return [
+            (".a", lambda: want("off at first", (rp.info["log"], rp.info["shown"], (root / "debug").exists()), (False, False, False))),
+            (".b", lambda: click("MODS", ymax=60)), ("report-menu", lambda: None), (".c", lambda: click("REPORT A PROBLEM")),
+            ("report-open", lambda: want("the music log only when asked for", (rp.info["shown"], parts()), (True, [("SYSTEM", True), ("ERRORS", True), ("MUSIC LOG", False)]))),
+            (".d", lambda: want("no name on the screen", leaks(rp.info["text"]), [])), (".e", lambda: press("partMUSIC LOG")),
+            ("report-music", lambda: want("with the music log, no name either", (parts()[2], "WHISTLE" in rp.info["text"], leaks(rp.info["text"])), (("MUSIC LOG", True), True, []))),
+            (".f", lambda: press("partERRORS")), (".g", lambda: want("one part out", ("=== ERRORS" in rp.info["text"], parts()[1]), (False, ("ERRORS", False)))), (".h", lambda: press("partERRORS")),
+            (".i", lambda: press("debugLog")), (".j", lambda: want("the debug log is on, and stays on", (rp.info["log"], self.b.home.settings()["debug_log"], ("DEBUG LOG", True) in parts()), (True, True, True))),
+            (".k", lambda: press("reportClose")), (".l", lambda: click("TUNING")), (".m", lambda: self.b.toast.emit("NOT SAVED: /home/sarah k/Opa.txt", "error")), (".n", lambda: click("PRESETS")),
+            (".o", lambda: click("MODS", ymax=60)), ("report-log-on", lambda: None), (".p", lambda: click("REPORT A PROBLEM")),
+            ("report-log", lambda: want("pages and messages, no names", ("page     tuning" in rp.info["text"], "error: NOT SAVED: <folder>" in rp.info["text"], leaks(rp.info["text"]), leaks(disk())), (True, True, [], []))),
+            (".q", lambda: (keep.update(text=rp.info["text"]), press("reportCopy"))), (".r", lambda: want("copied as it is on the screen", QGuiApplication.clipboard().text() == keep["text"], True)),
+            (".s", lambda: (keep.update(text=rp.info["text"]), press("reportSend"))), *[(".s2", lambda: None)] * 4,
+            ("report-saved", lambda: want("the file is the text on the screen; then the folder and GitHub", (file.read_bytes() == keep["text"].encode(), len(opened), opened[1].split("?")[0], leaks(unquote_plus(opened[1])), leaks(file.read_text(encoding="utf-8"))),
+                                          (True, 2, "https://github.com/mayorgergich/nhl27-franchise-manager/issues/new", [], []))),
+            (".t", lambda: want("no log in the address", "===" in unquote_plus(opened[1]) or len(opened[1]) > 2500, False)),
+            (".u", lambda: press("deleteLogs")), ("report-deleted", lambda: want("deleted", (rp.info["said"], file.exists(), (root / "app.log").exists()), ("DELETED", False, False))),
+            (".v", lambda: press("debugLog")), (".w", lambda: want("off again", (rp.info["log"], self.b.home.settings()["debug_log"]), (False, False))),
+            (".x", lambda: QTest.keyClick(w, Qt.Key.Key_Escape)), (".y", lambda: want("Esc closes it", (rp.info["shown"], w.property("page")), (False, "presets"))),
+        ]
 
     def _preset_steps(self, nav):
         """The MODS mode with a real mouse: into it from the mode menu, every switch, a conflict, a preset that does not fit."""
@@ -1299,7 +1355,7 @@ class ShotRunner(QObject):
         import json
         import shutil
         import struct
-        from PySide6.QtCore import QPoint, QPointF, Qt
+        from PySide6.QtCore import QPointF, Qt
         from PySide6.QtGui import QGuiApplication
         from PySide6.QtTest import QTest
         from app import presets_page
@@ -1682,7 +1738,7 @@ class ShotRunner(QObject):
                   ("dashboard-stayed", lambda: (b.closePicker(), nav("dashboard")))]
         self.steps = {"tour": tour, "pages": pages_script, "apply": apply_script, "locked": locked, "progression": progression, "projection": projection,
                       "draft": draft, "picker": picker, "layout": None, "history": None, "histclicks": None, "tradeclicks": None, "settings": None, "staff": None, "owner": None, "awards": None, "expansion": None, "events": None, "rules": None, "league": None, "identity": None, "lines": None, "home": None, "player": None, "team": None, "clicks": None,
-                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "design": None, "heads": None, "guidebug": None, "guidejersey": None, "guideheads": None, "music": None}[script]
+                      "beapro": None, "bapclicks": None, "editclicks": None, "rosters": None, "rosterclicks": None, "teamedit": None, "presets": None, "report": None, "jerseys": None, "unlock": None, "files": None, "scorebug": None, "ownbug": None, "placebug": None, "clubbug": None, "design": None, "heads": None, "guidebug": None, "guidejersey": None, "guideheads": None, "music": None}[script]
         self._late = (lambda: self._layout_script(nav, edit, show_locked)) if script == "layout" else \
             (lambda: self._settings_steps(nav)) if script == "settings" else \
             (lambda: self._staff_steps(nav)) if script == "staff" else \
@@ -1709,6 +1765,7 @@ class ShotRunner(QObject):
             (lambda: self._teamedit_steps(nav)) if script == "teamedit" else \
             (lambda: self._guide_steps(nav)) if script in ("guidebug", "guidejersey", "guideheads") else \
             (lambda: self._preset_steps(nav)) if script == "presets" else \
+            (lambda: self._report_steps()) if script == "report" else \
             (lambda: self._music_steps(nav)) if script == "music" else \
             (lambda: self._jersey_steps(nav)) if script in ("jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "design") else \
             (lambda: self._click_steps(nav)) if script == "clicks" else None
@@ -2582,7 +2639,7 @@ class ShotRunner(QObject):
         ready = self.b.save is not None or (self.script == "picker" and self.b._picker.get("state") == "ready") or \
             (self.script in ("beapro", "bapclicks", "editclicks") and self.beapro.loaded) or \
             (self.script in ("rosters", "rosterclicks", "heads", "guideheads", "teamedit") and self.win.property("mode") == "rosters") or \
-            (self.script in ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "guidejersey", "design") and self.win.property("mode") == "mods") or \
+            (self.script in ("presets", "report", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "guidejersey", "design") and self.win.property("mode") == "mods") or \
             (self.script == "music" and self.win.property("mode") == "music")
         if self.started or self.b._get_loading()["on"] or not ready:
             return

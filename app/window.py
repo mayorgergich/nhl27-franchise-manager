@@ -40,6 +40,7 @@ from app.files_page import FilesBoard
 from app.jerseys_page import JerseysBoard
 from app.jerseyunlock_page import JerseyUnlock
 from app.jerseydesign_page import JerseyMaker
+from app.report_page import ReportBoard
 from app.updates_page import UpdateBoard
 from app.music_page import MusicBoard
 from app.presets_page import PresetsBoard
@@ -50,7 +51,7 @@ from app.viewmode import ViewMode
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
 ROSTER_SCRIPTS = ("rosters", "rosterclicks", "heads", "guideheads", "teamedit")   # the same for the Rosters pages
-MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "guidejersey", "design")   # and for the MODS pages
+MOD_SCRIPTS = ("presets", "report", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "guidejersey", "design")   # and for the MODS pages
 MUSIC_SCRIPTS = ("music",)                     # and for MUSIC
 
 
@@ -167,6 +168,8 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
         return "save or discard your preset first" if tuning._d and tuning._d["dirty"] else ""
     updates = UpdateBoard(backend, unsaved, lambda: win.property("mode"))                # CHECK FOR UPDATES in the NHL27 menu
     qmlRegisterSingletonInstance(UpdateBoard, "Nhl27", 1, 0, "Updates", updates)
+    report = ReportBoard(backend, presets, music, scorebug)      # REPORT A PROBLEM there, and the debug log
+    qmlRegisterSingletonInstance(ReportBoard, "Nhl27", 1, 0, "Report", report)
     engine = QQmlApplicationEngine()
     pictures = GamePictures()
     engine.addImageProvider("game", pictures)
@@ -178,6 +181,7 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
     if not engine.rootObjects():
         sys.exit("QML failed to load")
     win = engine.rootObjects()[0]
+    report.watch(win)
     if args.maximized:
         win.showMaximized()
     mode = _start_mode(args, save_dir)
@@ -218,6 +222,7 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
         runner.view = view
         runner.beapro, runner.pro_edit = beapro, pro_edit
         runner.updates = updates
+        runner.report = report
         runner.presets, runner.tuning, runner.jerseys, runner.unlock, runner.music = presets, tuning, jerseys, unlock, music
         runner.files, runner.scorebug, runner.heads, runner.maker = files, scorebug, heads, maker
         backend.loadingChanged.connect(runner.maybe_start)

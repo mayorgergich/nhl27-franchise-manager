@@ -135,7 +135,7 @@ Item {
         x: tb.open === "club" ? Math.min(1920 - width - 10, right.x + club.x) : tb.open === "mode" ? 0 : tb.menuX(tb.open)
         y: 63; radius: 4; color: "#11141B"; border.color: "#394153"
         width: tb.open === "club" ? 470 : tb.open === "mode" ? 236 : 292
-        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? Updates.known ? 7 : 6 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12 + (tb.open === "mode" ? 11 : 0))
+        height: (tb.open === "club" ? clubCol.height + 34 : (tb.open === "mode" ? Updates.known ? 8 : 7 : tb.cur ? tb.cur.tabs.filter(win.tabShown).length : 0) * 42 + 12 + (tb.open === "mode" ? 11 : 0))
         HoverHandler { id: dropHover; onHoveredChanged: if (!hovered) closer.restart() }
         MouseArea { anchors.fill: parent }       // clicks between the rows stay here
         component Line: Item {
@@ -163,6 +163,7 @@ Item {
             Line { visible: tb.open === "mode"; width: 236; stay: true; on: Updates.known
                    label: Updates.label; hint: Updates.state === "loading" ? "✕" : Updates.known ? "" : Updates.version; onClicked: Updates.press() }
             Line { visible: tb.open === "mode" && Updates.known; width: 236; label: "WHAT'S NEW"; hint: "›"; onClicked: Updates.news() }
+            Line { visible: tb.open === "mode"; width: 236; label: "REPORT A PROBLEM"; hint: Report.info.log ? "LOG ON" : ""; onClicked: Report.open() }
         }
         Column {                                 // the franchise: name, GM, its settings, the game's state
             id: clubCol

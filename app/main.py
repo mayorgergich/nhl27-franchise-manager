@@ -27,7 +27,7 @@ from PySide6.QtCore import Qt, QtMsgType, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon  # noqa: E402
 from PySide6.QtQuickControls2 import QQuickStyle  # noqa: E402
 
-from nhl27core import gamedata, selfupdate              # noqa: E402
+from nhl27core import debuglog, gamedata, selfupdate    # noqa: E402
 from nhl27core.settings import Settings                 # noqa: E402  (nothing here may load the game's data yet)
 
 HERE = Path(__file__).resolve().parent
@@ -64,9 +64,6 @@ def parse_args(argv):
     return ap.parse_args(argv)
 
 
-LOG = None
-
-
 def _qt_message(mode, ctx, msg):
     """Qt/QML warnings -> stderr and <home>/app.log (QML errors are otherwise easy to miss)."""
     if mode == QtMsgType.QtDebugMsg:
@@ -74,13 +71,10 @@ def _qt_message(mode, ctx, msg):
     level = {QtMsgType.QtInfoMsg: "info", QtMsgType.QtWarningMsg: "warning", QtMsgType.QtCriticalMsg: "critical",
              QtMsgType.QtFatalMsg: "fatal"}.get(mode, "?")
     line = f"[qt {level}] {msg}"
-    print(line, file=sys.stderr, flush=True)
-    if LOG:
-        try:
-            with open(LOG, "a", encoding="utf-8") as fh:
-                fh.write(line + "\n")
-        except OSError:
-            pass
+    if sys.__stderr__:                                 # not sys.stderr: that one writes into the debug log too
+        print(line, file=sys.__stderr__, flush=True)
+    if debuglog.LOG.root:
+        debuglog.LOG.error(line)                       # masked: see nhl27core.privacy
 
 
 def _qt_app():
@@ -106,7 +100,6 @@ def _folder(given, known) -> Path | None:
 
 
 def main(argv=None):
-    global LOG
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["--check-start"]:                      # asked by an older version before it makes room for this one
         _qt_app()
@@ -119,7 +112,8 @@ def main(argv=None):
     if args.home:
         os.environ["NHL27FM_HOME"] = str(Path(args.home).expanduser().resolve())
     home = Settings()
-    LOG = home.root / "app.log"
+    debuglog.LOG.open(home.root, False)                # the switch is read with the window
+    debuglog.catch_errors()
 
     def folders():
         known = home.settings()
@@ -164,13 +158,13 @@ def _flags() -> list[str]:
 
 def _failed(text: str) -> None:
     """The program could not start: say so. Without a console (Windows) nobody would see it."""
-    if sys.stderr:
-        print(text, file=sys.stderr)
+    if sys.__stderr__:
+        print(text, file=sys.__stderr__)
     log = gamedata.user_dir() / "app.log"
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with open(log, "a", encoding="utf-8") as fh:
-        fh.write(text + "\n")
-    if sys.platform == "win32" and not sys.stderr:
+    if not debuglog.LOG.root:
+        debuglog.LOG.open(log.parent, False)
+    debuglog.LOG.error(text)                           # masked: see nhl27core.privacy
+    if sys.platform == "win32" and not sys.__stderr__:      # sys.stderr is the debug log's by now
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"{text.strip().splitlines()[-1]}\n\nDetails: {log}", "NHL 27 Manager", 0x10)
 

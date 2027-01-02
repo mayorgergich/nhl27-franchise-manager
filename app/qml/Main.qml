@@ -182,7 +182,7 @@ Window {
     Shortcut { sequence: "Ctrl+G"; enabled: win.fr; onActivated: View.toggle() }       // GAME VIEW <-> TRUE VALUES
     Shortcut { sequence: "Ctrl+S"; enabled: !win.bp && !win.mods; onActivated: { if (!win.fr) win.go("rsave"); else if (win.page !== "review") win.go("review"); else if (App.header.canApply) App.prepareApply() } }
     Shortcut { sequence: "Ctrl+Shift+R"; onActivated: win.setMode(win.fr ? "rosters" : "franchise") }
-    Shortcut { sequence: "Esc"; onActivated: if (topBar.open !== "") topBar.close(); else win.back() }
+    Shortcut { sequence: "Esc"; onActivated: if (Report.info.shown) Report.close(); else if (topBar.open !== "") topBar.close(); else win.back() }
     Shortcut { sequence: "/"; enabled: !win.bp && !win.mods; onActivated: win.openSearch() }
     Shortcut { sequence: "/"; enabled: win.mus && win.page !== "soundtrack"; onActivated: pages.item.focusSearch() }
     function openSearch() { win.go(win.fr ? "players" : win.page === "rteams" ? "rteams" : "rplayers"); Qt.callLater(function() { if (pages.item && pages.item.focusSearch) pages.item.focusSearch() }) }
@@ -317,6 +317,7 @@ Window {
             MouseArea { anchors.fill: parent }
         }
 
+        ReportDialog { anchors.fill: parent }
         EventCard { anchors.fill: parent; visible: win.fr && !!Events.info.show && win.page !== "picker" }
         IdentityDialog { anchors.fill: parent; visible: win.fr && win.identityRec >= 0 }
         ApplyDialog { anchors.fill: parent; visible: App.applyInfo.state !== undefined && App.applyInfo.state !== "idle" }
