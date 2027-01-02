@@ -109,6 +109,11 @@ def online_id(faceoff: Path) -> bool:
     return (faceoff / "online.py").is_file() and Path(os.environ.get("FACEOFF_IDENTITY") or base / "faceoff" / ONLINE_ID).is_file()
 
 
+def no_online_play(faceoff: Path) -> bool:
+    """Linux: a Faceoff without the script for online play (before 0.73); an online ID does not help there."""
+    return not WINDOWS and not (faceoff / "online.py").is_file()
+
+
 _several: dict[tuple, bool] = {}
 
 

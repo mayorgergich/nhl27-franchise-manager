@@ -66,7 +66,7 @@ Your own music works online with **Faceoff 0.73 or later** and an online ID. Onl
 
 - **Windows:** **START NHL 27** opens Faceoff, which goes online when it has an online ID. Make one on Faceoff's **Play** tab.
 - **Linux:** make the online ID with Faceoff's `online.py`, then switch on **ONLINE PLAY** here.
-- Presets, scorebugs and headshots stay out of online play. With one of them on, the app asks first.
+- Presets, scorebugs, headshots, new team names and jerseys of your own stay out of online play. With one of them on, the app asks first. On Windows, choose your normal game folder in Faceoff again before you go online.
 
 With an older Faceoff your music plays offline only.
 

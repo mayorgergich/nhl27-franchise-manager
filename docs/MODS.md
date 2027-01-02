@@ -5,11 +5,12 @@ Change how the game plays and looks. Your installed game is never changed.
 - [Presets](#presets): gameplay changes you switch on and off
 - [Tuning](#tuning-make-your-own-preset): make your own preset
 - [Jerseys](#jerseys): see them all, unlock the hidden ones, sort a team's menu
+- [Design your own jersey](#design-your-own-jersey): the game's own designs, your colours, your logos
 - [Scorebugs](SCOREBUG.md): a guide of their own
 - [Headshots](HEADSHOTS.md): a guide of their own; you make them under **Rosters**
 - [Files](#files): look into the game's pictures, sounds, videos and tables
 
-Everything here is **for offline play only**. When the next start would go online, the app asks first: play offline, or go online without the presets. Your own [music](MUSIC.md) can go along.
+Everything here is **for offline play only**. When the next start would go online, the app asks first: play offline, or go online without the changes. That also counts for scorebugs, headshots, new team names and jerseys of your own. On Windows, choose your normal game folder in Faceoff again before you go online. Your own [music](MUSIC.md) can go along.
 
 ## Presets
 
@@ -64,6 +65,23 @@ All 1,972 jerseys in the game, by league and team. 531 of them are in no menu of
 ### Sort a team's jersey menu
 
 **MENU ORDER** on the same page. The first two are the home and away jerseys. A jersey with a name of its own keeps it.
+
+## Design your own jersey
+
+![Design: a jersey with a lightning logo, its colours and the game's designs](mods-design.jpg)
+
+1. Close the game. Open **DESIGN** and click **+ NEW JERSEY**. Give it a name and a team.
+2. **DESIGN**: pick one of the game's 89 designs and click a colour to change it. **NUMBERS**, **SOCKS**, **PANTS** and **GEAR** (helmet and gloves) work the same way.
+3. **LOGOS**: click one of the game's logos, or **+ OWN PICTURE** for a PNG of yours. Drag it where you want it: chest, shoulders, sleeves, back. The mouse wheel makes it larger or smaller.
+4. Choose the roster, click **ADD TO ROSTER**, then **SAVE NEW ROSTER** or **SAVE OVER**.
+5. Start the game from NHL 27 Manager (**START NHL 27** on **PRESETS** or **SCOREBUG**) and choose that roster under **Customize > Active Roster**. On Windows, choose the folder that the page shows in Faceoff once. The jersey is at the end of the team's list and is called **ALTERNATE**.
+
+- **COPY** and **TO OTHER SIDE** repeat a logo, for example down both sleeves. Arrow keys move the chosen logo in small steps, **Ctrl+Z** undoes.
+- To wear it at home or away, sort the team's menu: **JERSEYS > MENU ORDER**.
+- Later changes of colours and logos on the jersey itself only need **UPDATE GAME**. Changes of numbers, socks, pants and gear are saved with the roster.
+- The game draws the name, the numbers and the captain's C itself. Their places belong to the design.
+- A jersey in plain red, green and blue means the game was started without its pictures: start it from NHL 27 Manager, after a game update click **UPDATE GAME** once.
+- Each jersey has its own folder in the app's folder, under `custom/jerseys`, with your pictures in it.
 
 ## Files
 

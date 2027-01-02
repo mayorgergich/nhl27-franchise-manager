@@ -5,7 +5,7 @@
 It is for people who play the PS5 version on PC with [Faceoff](https://github.com/MatusRiedl/nhl27-pc-faceoff) or another build of the same
 emulator. Your installed game is never changed, and the app makes a backup before it changes a franchise or a pro.
 
-[**Download**](https://github.com/mayorgergich/nhl27-franchise-manager/releases/latest) · [**Quick start**](docs/QUICK-START.md) · [**Report a problem**](https://github.com/mayorgergich/nhl27-franchise-manager/issues)
+[**Download**](https://github.com/mayorgergich/nhl27-franchise-manager/releases/latest) · [**Quick start**](docs/QUICK-START.md) · [**How do I…?**](https://github.com/mayorgergich/nhl27-franchise-manager/wiki) · [**Report a problem**](https://github.com/mayorgergich/nhl27-franchise-manager/issues)
 
 <!-- pictures -->
 ![Franchise, Home: today's game, league leaders, what needs you, standings and award races](docs/home.jpg)
@@ -15,6 +15,8 @@ emulator. Your installed game is never changed, and the app makes a backup befor
 on Windows, [tell us how it goes](https://github.com/mayorgergich/nhl27-franchise-manager/issues). What has been tried in the game stands at the end of each guide.
 
 ## Guides
+
+**Just one question?** The [wiki](https://github.com/mayorgergich/nhl27-franchise-manager/wiki) has short step-by-step answers, such as [how to get your scorebug into the game](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Get-your-scorebug-into-the-game). The guides here tell you everything.
 
 | Guide | What it is about |
 |---|---|
@@ -69,6 +71,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 - **Presets:** gameplay changes you switch on and off; two are included
 - **Tuning:** about 250 settings with clear names, and more than 17,000 others, with sliders, search and favourites
 - **Jerseys:** see every jersey in the game, unlock the hidden ones for a team, and sort its jersey menu
+- **Design:** make your own jerseys from the game's designs, with any colours and your own logos anywhere on them
 - **Scorebugs:** make your own with a logo, colours and texts, in three layouts, also a different one for each club
 - **Files:** look at the game's pictures, sounds, videos and tables, and save them
 - **Share** presets and scorebugs as small files, and import those of others
@@ -97,6 +100,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 | ![Franchise, Player page: every rating, the growth target and the labels](docs/player.jpg) | ![Be a Pro, Home: the next trait point, your line and form, the week's energy](docs/beapro-home.jpg) |
 | ![Rosters, Players: a changed player with ratings, potential and next season](docs/roster-players.jpg) | ![Mods, Tuning: the puck settings with their sliders and a new preset](docs/mods-tuning.jpg) |
 | ![Mods, Scorebug: an own one with a logo, colours and two texts](docs/mods-scorebug.jpg) | ![Music, Soundtrack: goal songs, the fades and the start of the game](docs/music-soundtrack.jpg) |
+| ![Mods, Design: an own jersey with a logo, its colours and the game's designs](docs/mods-design.jpg) | |
 
 In all pictures club logos and faces are left out on purpose. The app shows them from your own copy of the game.
 <!-- /pictures -->
@@ -143,6 +147,8 @@ It sends nothing about you. It goes online only in these cases:
 Presets, unlocked jerseys, scorebugs and headshots are for offline play only.
 
 ## Something wrong?
+
+Look at [what to check first](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/It-does-not-work): most problems have one of a few causes.
 
 Open an [issue](https://github.com/mayorgergich/nhl27-franchise-manager/issues) and say what you did, on which system, and what `app.log` says. It is in the folder
 named above and can contain folder names of your PC. For music, switch on [MATCH LOG](docs/MUSIC.md#if-the-music-is-not-right) and add that file. Please don't upload files of the game.

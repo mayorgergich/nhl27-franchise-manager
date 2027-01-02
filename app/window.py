@@ -39,6 +39,7 @@ from app.trades_page import TradeBoard
 from app.files_page import FilesBoard
 from app.jerseys_page import JerseysBoard
 from app.jerseyunlock_page import JerseyUnlock
+from app.jerseydesign_page import JerseyMaker
 from app.updates_page import UpdateBoard
 from app.music_page import MusicBoard
 from app.presets_page import PresetsBoard
@@ -49,7 +50,7 @@ from app.viewmode import ViewMode
 HERE = Path(__file__).resolve().parent
 BAP_SCRIPTS = ("beapro", "bapclicks", "editclicks")          # picture scripts of the Be a Pro pages: no franchise is opened
 ROSTER_SCRIPTS = ("rosters", "rosterclicks", "heads", "guideheads", "teamedit")   # the same for the Rosters pages
-MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug")   # and for the MODS pages
+MOD_SCRIPTS = ("presets", "jerseys", "unlock", "files", "scorebug", "ownbug", "placebug", "clubbug", "guidebug", "guidejersey", "design")   # and for the MODS pages
 MUSIC_SCRIPTS = ("music",)                     # and for MUSIC
 
 
@@ -152,6 +153,9 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
     team_edit = TeamsEditor(backend, roster_mgr, scorebug)       # colours and gear in the roster, names in that folder
     qmlRegisterSingletonInstance(TeamsEditor, "Nhl27", 1, 0, "TeamEdit", team_edit)
 
+    maker = JerseyMaker(backend, unlock, scorebug)               # own jerseys: lines in the roster, pictures in that folder
+    qmlRegisterSingletonInstance(JerseyMaker, "Nhl27", 1, 0, "Maker", maker)
+
     def unsaved() -> str:
         """What closing the window would lose or break off (a franchise's changes are kept as a draft)."""
         if backend._busy or roster_mgr._saving or unlock._saving or scorebug._busy or heads._busy or files._busy or pro_edit._save["state"] == "working":
@@ -169,6 +173,7 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
     engine.addImageProvider("clock", scorebug.picture)
     engine.addImageProvider("heads", heads.picture)
     engine.addImageProvider("gear", team_edit.picture)
+    engine.addImageProvider("maker", maker.picture)
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
     if not engine.rootObjects():
         sys.exit("QML failed to load")
@@ -214,7 +219,7 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
         runner.beapro, runner.pro_edit = beapro, pro_edit
         runner.updates = updates
         runner.presets, runner.tuning, runner.jerseys, runner.unlock, runner.music = presets, tuning, jerseys, unlock, music
-        runner.files, runner.scorebug, runner.heads = files, scorebug, heads
+        runner.files, runner.scorebug, runner.heads, runner.maker = files, scorebug, heads, maker
         backend.loadingChanged.connect(runner.maybe_start)
         backend.pickerChanged.connect(runner.maybe_start)
         beapro.loadedChanged.connect(runner.maybe_start)
@@ -222,5 +227,6 @@ def open_window(app, args, home, save_dir, game_dir=None, failed_update="") -> i
     code = app.exec()
     presets.close()
     music.close()
+    maker.flush()
     del engine
     return code

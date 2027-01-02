@@ -9,7 +9,7 @@ import os
 import shutil
 from pathlib import Path
 
-from . import packed, pictures as pics, scorebug, texts as words
+from . import jerseykit, packed, pictures as pics, scorebug, texts as words
 from .archive import GameFiles
 
 MARK = "nhl27-manager-folder.json"                          # only a folder with this file in it is ever replaced or removed
@@ -99,16 +99,16 @@ def state(folder) -> dict | None:
 
 
 def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str, str] | None = None, language: str | tuple = "eng_us",
-         pictures: dict[str, bytes] | None = None, place: tuple | None = None) -> dict:
+         pictures: dict[str, bytes] | None = None, place: tuple | None = None, jerseys: dict[tuple[int, int], bytes] | None = None) -> dict:
     """The second game folder with the score clock `swf`, the texts {id: text} and the pictures {name: RGBA pixels} in it, in place of one made before.
     language: the language file the texts go into, or several. place: (where the score clock goes, where it fades), see `scorebug.move`; only with `swf`. The game must not
-    be running from it."""
+    be running from it. jerseys: {(cut, design): finished jersey picture}, see `jerseykit.plan`."""
     root, folder = Path(root).resolve(), Path(os.path.abspath(folder))
     if folder == root or root in folder.parents or folder in root.parents:
         raise FolderError("the folder must lie beside the game, not inside it")
     if os.path.lexists(folder) and not _own(folder):
         raise FolderError(f"{folder.name} is there already and was not made by this app")
-    if swf is None and not texts and not pictures:
+    if swf is None and not texts and not pictures and not jerseys:
         raise FolderError("nothing to change")
     about, writes, want = {}, [], []                                         # want: [(list of files, file, what it must hold)]
     if swf is not None:
@@ -129,16 +129,20 @@ def make(root, folder, swf: bytes | None = None, name: str = "", texts: dict[str
                 writes += put
                 want.append((None, file, data))
     spots = []                                                               # [(location in the archives, what it must hold)]
-    if pictures:
+    if pictures or jerseys:
         with GameFiles(root) as g:
-            for picture, rgba in pictures.items():
+            for (cut, design), data in (jerseys or {}).items():
+                put, there = jerseykit.plan(g, cut, design, data)
+                writes += put
+                spots += there
+            for picture, rgba in (pictures or {}).items():
                 put, there = pics.plan(g, picture, rgba)
                 writes += put
                 spots += there
     new = folder.with_name(folder.name + ".new")
     remove(new)
     new.mkdir(parents=True)
-    info = {"game": signature(root), "name": name, "texts": texts or {}, "pictures": sorted(pictures or {}), **about, "files": sorted({a for a, _, _ in writes})}
+    info = {"game": signature(root), "name": name, "texts": texts or {}, "pictures": sorted(pictures or {}), "jerseys": sorted(jerseys or {}), **about, "files": sorted({a for a, _, _ in writes})}
     (new / MARK).write_text(json.dumps(info), encoding="utf-8")
     try:
         for d, _, files in os.walk(root):
