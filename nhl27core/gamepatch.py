@@ -690,6 +690,14 @@ def keep_offline(game: Game, made: dict, online) -> int:
     return len(places)
 
 
+def only_offline(game: Game, online) -> dict:
+    """A patch that changes nothing and only holds the places of online play: for a game folder with changed files."""
+    made = _file(game, [{"name": "Offline only: changed game folder", "enabled": True, "memory": []}])
+    if not keep_offline(game, made, online):
+        raise Refused("This Faceoff cannot be kept offline: choose your normal game folder in Faceoff")
+    return made
+
+
 def _file(game, mods):
     return {"id": game.title, "version": game.version, "process": "eboot.bin", "mods": mods}
 
