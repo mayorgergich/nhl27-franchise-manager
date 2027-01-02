@@ -35,7 +35,7 @@ The scorebug shows when the game is started from NHL 27 Manager. It works in eve
 | **SHOTS** (one line) | The shots beside the clubs. Such a scorebug cannot be saved as a PNG |
 | **SCORE IN CLUB COLOUR** (one line, full bar) | The score on the club's colour instead of in a box of its own |
 | **CORNERS** | **SQUARE**, **SMALL** or **ROUND** |
-| **CLUB ROWS** | The clubs' colours over the **FULL** row, as a **FADE**, or as a narrow **BAR** |
+| **CLUB ROWS** | The clubs' colours over the whole row (**FULL COLOUR**), as a **FADE**, or as a narrow **BAR** |
 | **LOGOS** | The clubs' logos in their rows |
 | **GOLD SCORE** | The score in gold instead of white |
 
@@ -93,14 +93,14 @@ Give a scorebug to clubs, and the game shows it when one of them plays. It chang
 
 ## Windows: choose the second folder in Faceoff
 
-Faceoff has to start the second folder instead of the installed game. After **USE**, the page shows **CHOOSE THIS GAME IN FACEOFF** with the folder. Choose that folder as your NHL 27 game in Faceoff. The line goes away when it is set. To go back to the normal game, choose the old folder there again.
+Faceoff has to start the second folder instead of the installed game. After **USE**, the page shows **CHOOSE THIS GAME IN FACEOFF** with the folder. Choose that folder as your NHL 27 game in Faceoff: it lies **inside** `NHL 27 Manager game` and has the same name as your normal game folder. The line goes away when it is set. To go back to the normal game, choose the old folder there again.
 
 On Linux the app does this by itself.
 
 ## Good to know
 
 - For offline play only.
-- The second folder is called **NHL 27 Manager game** and stands beside your game folder. Most of it is links to your game; only the files that change are real copies, which takes 1 to 3 GB. On Windows it must be on the same drive as the game, and that drive must be NTFS. **GAME FOLDER** opens it.
+- The second folder lies in a folder called **NHL 27 Manager game** beside your game folder. Most of it is links to your game; only the files that change are real copies, which takes 1 to 3 GB. On Windows it must be on the same drive as the game, and that drive must be NTFS. **GAME FOLDER** opens it.
 - It also holds the [headshots](HEADSHOTS.md), so both work together.
 - Your scorebugs are kept in folders of their own, `custom/scorebugs/<name>`.
 - Overtime with three against three uses the same pictures, so the scorebug there can look different.

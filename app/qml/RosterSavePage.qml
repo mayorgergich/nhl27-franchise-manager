@@ -75,7 +75,7 @@ Item {
         Column {                                 // the headshots: into the game after saving
             readonly property var h: Heads.info || ({})
             readonly property var m: h["import"] || ({})
-            id: hs; visible: !!h.any || !!rs.i.ready; x: 24; y: 420; width: parent.width - 48; spacing: 10
+            id: hs; visible: !!h.any || !!rs.i.ready; x: 24; y: Math.min(420, csv.y - height - 18); width: parent.width - 48; spacing: 10
             Row { spacing: 8
                   Small { anchors.verticalCenter: parent.verticalCenter; text: "PICTURES"; color: "#8D95A6"; font.pixelSize: 13 }
                   Info { anchors.verticalCenter: parent.verticalCenter
@@ -92,6 +92,6 @@ Item {
                   Info { anchors.verticalCenter: parent.verticalCenter; visible: !!hs.m.left; tip: "Left out:\n" + (hs.m.left || "") } }
             FolderDialog { id: photoFolder; title: "Choose the folder with the photos"; onAccepted: Heads.importFolder(selectedFolder.toString()) }
         }
-        RosterCsv { x: 24; y: parent.height - height - 24; width: parent.width - 48 }
+        RosterCsv { id: csv; x: 24; y: parent.height - height - 24; width: parent.width - 48; most: hs.visible ? Math.max(80, 275 - hs.height) : 200 }
     }
 }

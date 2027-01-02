@@ -64,7 +64,7 @@ class ScorebugBoard(QObject):
         self._done.connect(lambda f: f())
         self.heads = None                                    # app.headshots: pictures() and state()
         self.names = None                                    # app.teams_page: texts(), state() and shorts()
-        presets.root, presets.game = self.root, self.game
+        presets.root, presets.game, presets.game_changes = self.root, self.game, self.changes
         presets.changed.connect(self.changed)
 
     # ------------------------------------------------------------ folders
@@ -101,6 +101,14 @@ class ScorebugBoard(QObject):
             if made and not made["old"]:
                 return self.folder()
         return self._game()
+
+    def changes(self) -> list[str]:
+        """What is changed in the folder that START would use; [] = the installed game. It must stay out of online play."""
+        if not GF.state(self.root()):
+            return []
+        s = self.b.home.settings()
+        words = [word for word, key in (("SCOREBUG", "scorebug_made"), ("HEADSHOTS", "heads_made"), ("TEAM NAMES", "names_made")) if s.get(key)]
+        return words or ["CHANGED GAME FOLDER"]
 
     # ------------------------------------------------------------ own designs
     def _own(self, key) -> bool:
