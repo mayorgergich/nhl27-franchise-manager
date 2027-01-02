@@ -200,6 +200,26 @@ class Engine(unittest.TestCase):
         self.assertEqual((x["fade_in"], x["fade_out"]), (5, 0))
         self.assertEqual(self.line("goal-tying")["source"], "same")
 
+    def test_the_horn_in_the_team_intro(self):
+        file = self.folder / "config.json"
+        conf = lambda: json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+        get = lambda key: [self.line(key)[k] for k in ("can_quiet_intro", "no_intro_horn", "intro_volume")]
+        self.assertEqual(get("goal-horn"), [True, False, "100 %"])
+        self.assertFalse(self.line("goal-home")["can_quiet_intro"])
+        self.assertFalse(self.link.ask("view")["used"])
+        self.link.ask("set", key="goal-horn", no_intro_horn=True)
+        self.assertTrue(self.link.ask("view")["used"])                                             # START takes the music part along for the switch alone
+        self.assertEqual(get("goal-horn:vancouver"), [True, True, "100 %"])
+        self.link.ask("set", key="goal-horn:vancouver", no_intro_horn=False)
+        until(lambda: conf().get("intro_horn_off") == {"": True, "vancouver": False})
+        self.link.ask("set", key="goal-horn:vancouver", no_intro_horn=True)                        # as all teams again
+        until(lambda: conf().get("intro_horn_off") == {"": True})
+        self.link.ask("set", key="goal-horn", intro_volume=9)
+        self.link.ask("set", key="goal-horn:vancouver", intro_volume=.75)
+        self.assertEqual((get("goal-horn")[2], get("goal-horn:vancouver")[2]), ("200 %", "75 %"))
+        self.link.ask("set", key="goal-horn", no_intro_horn=False)
+        self.assertFalse(self.link.ask("view")["used"])
+
     def test_teams_players_and_single_songs(self):
         self.songs()
         ask, me = self.link.ask, "player-goal:Alex Example"

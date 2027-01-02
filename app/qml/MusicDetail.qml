@@ -18,7 +18,7 @@ Panel {
     x: 1296; y: under + 14; width: 600; height: 960 + win.extra - y
     component Line: Item { property string label; x: 24; width: 552; height: d.lineH; Txt { anchors.verticalCenter: parent.verticalCenter; text: parent.label; color: "#A9B0BF" } }
     visible: !!d.l.key
-    readonly property int lineH: Math.max(35, Math.min(44, Math.floor((height - 146) / Math.max(1, lines.visibleChildren.length)) - 2))      // as much room as there is
+    readonly property int lineH: Math.max(34, Math.min(44, Math.floor((height - 146) / Math.max(1, lines.visibleChildren.length)) - 2))      // as much room as there is
     Hdr { x: 24; y: 14; text: "SELECTED LINE" }
     Txt { objectName: "musicSelected"; x: 24; y: 40; width: 552; elide: Text.ElideRight; text: (d.l.moment === "player-goal" ? d.l.name + "'S GOAL" : d.l.name || "") + (d.ofTeam ? "  ·  " + Music.teamInfo.name : ""); font.pixelSize: 30 }
     Row {
