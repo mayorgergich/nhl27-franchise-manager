@@ -41,6 +41,7 @@ PENALTY = ("penalty-home", "penalty-away")      # short songs of the game, a whi
 PENALTY_SONG = 4.0                  # seconds after the whistle: the game's penalty song has begun by then, measured 2.2 to 3
 GOAL_HORN = 30.0                    # seconds: a horn so soon after a goal belongs to it, measured 1.0 to 1.1. The introduction has one too
 CUT = .3                            # seconds of fade where the game goes from one song to the next, and the player's goes on
+LATE, BLEND = .084, .04                 # seconds: a song of the game that has just begun is heard so much later than one that runs, measured in the game; from one to the other
 MATCH = (*ARENA, "highlights", "broadcast")       # these are heard when a match has begun
 ARENA_GAIN = 1.65                   # music in the arena at 100 %, against the game's own songs; found by ear in the game
 OWN_SONGS = ("goal-home", "team-intro")     # the game has songs of its own for each team here
@@ -126,6 +127,15 @@ def fall(data, left, long):
     for i in range(max(0, int((left - long) * RATE)) * 2 // step * step, len(a), step):
         k = max(0, min(1, (left - i / 2 / RATE) / long))
         a[i:i + step] = array.array("h", [int(x * k) for x in a[i:i + step]])
+    return a.tobytes()
+
+
+def blend(data, at, up):
+    """One sound goes over into the same in another song of the game: BLEND seconds from `at` on, louder or softer."""
+    a, first, n = array.array("h", data), int(at * RATE) * 2, int(BLEND * RATE) * 2
+    for i in range(first, min(len(a), first + n)):
+        k = (i - first) / n
+        a[i] = int(a[i] * (k if up else 1 - k))
     return a.tobytes()
 
 
@@ -1200,10 +1210,12 @@ class Manager:
         print(f"[{label(e.key)}] {now[1] or 'silence'}" + ("" if now[2] else "   (the game's own)"))
 
     def move_horn(self, voice, e, horn, total):
-        """The same file from the same place, now in the goal song. What the horn still had lying ready is taken back."""
+        """The same file from the same place, now in the goal song. The horn goes on until that is heard; the rest that it had lying ready is taken back."""
         s, old = e.source, e.source.voice
-        s.give_back(horn.left())
-        self.ask(old, horn)
+        ready, late, both = horn.left(), int(LATE * RATE) * FRAME, int(BLEND * RATE) * FRAME
+        smooth = len(ready) >= late + both
+        s.give_back(ready[late:] if smooth else ready)
+        self.ask(old, horn) if not smooth else self.last_of(old, horn, blend(ready[:late + both], LATE, False))
         self.drop_cues(s)
         s.voice, s.flow = voice, 0
         v = self.voices[voice] = Voice(e, b"", total)
@@ -1211,13 +1223,19 @@ class Manager:
         data = s.read(RATE)
         heard = self.shape(v, data)
         v.add(data)
-        self.send(REPLACE, struct.pack("<I", voice) + louder(heard, e.gain))
+        self.send(REPLACE, struct.pack("<I", voice) + louder(blend(heard, 0, True) if smooth else heard, e.gain))
         v.expect(v.have)
         e.own = e.decide()
         self.playing, self.shown = (e.key, s.name, True), voice
         self.event(event="take", voice=voice, name=s.name)
         self.send_rules()
         self.send_popup()
+
+    def last_of(self, voice, v, data):
+        """This is all that is still heard of a song, instead of what lies ready in the game."""
+        v.drop()
+        v.sent += len(data) // FRAME
+        self.send(REPLACE, struct.pack("<I", voice) + louder(data, v.event.gain))
 
     def intro_horn(self, voice, song):
         """The horn as the team skates out: its own loudness, for a file of the player."""
