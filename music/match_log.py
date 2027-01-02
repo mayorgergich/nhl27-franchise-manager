@@ -150,7 +150,7 @@ class MatchLog:
             home, away = (team_name(m.team_keys[t]) if t in m.team_keys else f"team {t}" for t in d["teams"])
             out.append(f"{'GOAL' if sum(d['score']) > sum(self.score) else 'SCORE'}: {home} {d['score'][0]}, {away} {d['score'][1]}" + "".join(f", {LABELS[x]}" for x in LINE_OF if x.startswith("goal-") and m.now_is(x)))
             self.score = d["score"]
-        if d["scorer"] >= 0 and d["scorer_name"] != self.scorer:
+        if d["scorer"] >= 0 and d["scorer_name"] != self.scorer and len(d["scorer_name"]) > 2 and "\ufffd" not in d["scorer_name"] and d["scorer_name"].isprintable():     # not known in every version of the game
             self.scorer = d["scorer_name"]; out.append(f"scorer: {self.scorer}")
         for text in out:
             self.say(text)
@@ -162,6 +162,9 @@ class MatchLog:
             self.now = now
             return "NOW: " + (", ".join(now) or "none of the special moments")
         return None
+
+    def on_called(self, d):
+        return f"PENALTY: {'the home team' if d['line'] == 'penalty-home' else 'the visitors'}"
 
     def on_arena(self, d):
         return f"arena: {team_name(d['team'])}" if d["team"] else None

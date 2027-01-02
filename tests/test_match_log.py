@@ -71,6 +71,18 @@ class MatchLog(unittest.TestCase):
         m.now = dict(Game_Clock=100, Team_OnPowerPlay=[1, 0]); self.match()
         self.assertIn("THE GAME'S OWN, as set for Home power play", self.files()[0].read_text(encoding="utf-8"))
 
+    def test_a_penalty_is_named_and_a_name_that_cannot_be_read_is_not(self):
+        m = self.e.m
+        self.e.do_log(True)
+        m.event(event="connected"); m.event(**FACTS)
+        m.event(event="called", line="penalty-away"); m.event(event="called", line="penalty-home")
+        for name in ("\ufffd?A@", "\x01abc", "A@"):         # not every version of the game tells it: seen in a user's log
+            m.event(**{**FACTS, "scorer": 4, "scorer_name": name})
+        text = self.files()[0].read_text(encoding="utf-8")
+        self.assertIn("PENALTY: the visitors", text)
+        self.assertIn("PENALTY: the home team", text)
+        self.assertNotIn("scorer:", text)
+
     def test_the_switch_is_kept_and_works_in_a_game(self):
         self.e.do_log(True)
         self.assertTrue(json.loads((self.d / "config.json").read_text())["match_log"])
