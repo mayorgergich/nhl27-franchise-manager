@@ -55,7 +55,8 @@ Item {
         Row { id: buttons; anchors.right: parent.right; anchors.rightMargin: 20; y: 14; spacing: 8
               Chip { objectName: "toArena"; visible: !!tp.i.home; height: 36; fontSize: 15; text: "ARENA: " + (tp.i.home || ""); onClicked: Music.team("") }
               Chip { objectName: "musicUndo"; visible: !!tp.i.undo; height: 36; fontSize: 15; text: "UNDO"; onClicked: Music.undo() }
-              Chip { objectName: "musicMine"; height: 36; fontSize: 15; text: "MY PLAYER EVERYWHERE"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(true) }
+              Chip { objectName: "musicMine"; height: 36; fontSize: 15; text: "MY PLAYER HERE"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(true)
+                     HoverHandler { id: mh } Tip { visible: mh.hovered; text: "Your music player in this arena. For every arena: SOUNDTRACK" } }
               Chip { objectName: "musicGame"; height: 36; fontSize: 15; text: "DEFAULT"; enabled_: !!tp.i.can && !!tp.t.key; onClicked: Music.everywhere(false)
                      HoverHandler { id: dh } Tip { visible: dh.hovered; text: "All lines of this team as set in SOUNDTRACK" } } }
         MusicTabs { id: tabs; x: 20; y: 88; groups: Music.teamGroups; team: true; fontSize: 16 }

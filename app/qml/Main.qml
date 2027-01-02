@@ -60,7 +60,7 @@ Window {
           tabs: [{ page: "review", label: "REVIEW CHANGES", hint: "CTRL+4" }, { page: "rules", label: "LEAGUE RULES", hint: "CTRL+U" },
                  { page: "saves", label: "SAVES & BACKUPS", hint: "CTRL+5" }] }]
     function single(pages) { return pages.map(p => ({ key: p, label: ({ benergy: "ENERGY", bedit: "EDIT", bconvo: "TALKS" })[p] || pageNames[p], tabs: [{ page: p, label: pageNames[p] }] })) }
-    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : mode === "mods" ? ["presets", "tuning", "jerseys", "design", "scorebug", "files"] : mode === "music" ? ["soundtrack", "mteams", "mplayers", "msongs"] : rosterPages)
+    readonly property var nav: mode === "franchise" ? franchiseNav : single(mode === "beapro" ? bapPages : mode === "mods" ? ["presets", "tuning", "jerseys", "design", "scorebug", "files"] : mode === "music" ? ["mteams", "soundtrack", "mplayers", "msongs"] : rosterPages)
     property var groupLast: ({})             // menu key -> the tab index last open in it
     function tabShown(t) { return t.show !== "owner" || !!(Owner.info && Owner.info.ownerOn) || win.page === "owner" }
     function tabOn(t) { return t.page === win.page && (!t.tab || (Talks.info && Talks.info.tab === t.tab)) && (!t.lt || (League.info && League.info.tab === t.lt)) && (!t.ht || (Seasons.info && (Seasons.info.tab === t.ht || t.ht === "book" && Seasons.info.tab === "standings"))) }
@@ -98,7 +98,7 @@ Window {
         fromTeam = false
         presetsSeen = false
         if (m === "rosters") { Rosters.refresh(); page = "rlibrary" }
-        else if (m === "music") { presetsSeen = true; Presets.refresh(); Music.enter(); page = "soundtrack" }
+        else if (m === "music") { presetsSeen = true; Presets.refresh(); Music.enter(); page = "mteams" }
         else if (m === "mods") page = modStart      // the presets are checked when their page opens
         else if (m === "beapro") { if (!BeAPro.info.ready) BeAPro.refresh(); page = "bhome" }
         else page = App.header.ready ? "dashboard" : "picker"

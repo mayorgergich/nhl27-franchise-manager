@@ -12,6 +12,7 @@ On **MUSIC > SOUNDTRACK**, open the tab **GOALS FOR**, click **GOAL HORN** or **
 - **For one player:** open **PLAYERS**, type a name in **ADD A PLAYER BY NAME**, click the player and choose a song. **MY PRO** is your Be a Pro player.
 - **Horn and song in one file:** choose the file for **GOAL HORN** and switch on **GOES ON AS GOAL SONG**.
 - **No horn when the team skates out:** click **GOAL HORN** and switch on **NO HORN IN TEAM INTRO**. With a file of yours, **INTRO HORN VOLUME** makes it quieter or louder there.
+- **Another horn, or none, at certain moments:** below **GOAL HORN** are **HORN IN OVERTIME**, **HORN IN THE SHOOTOUT**, **HORN FOR THE VISITORS** and **FINAL HORN**. Switch off **HORN**, or choose a **FILE**.
 
 ## If it doesn't work
 

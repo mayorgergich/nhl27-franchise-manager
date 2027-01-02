@@ -12,7 +12,7 @@ Choose what plays at each moment: your own songs, your music player, silence, or
 
 ## In four steps
 
-1. Open **Music** and click **MY PLAYER EVERYWHERE**. Now your music player is heard wherever a player is possible.
+1. Open **Music**, then **SOUNDTRACK**, and click **MY PLAYER EVERYWHERE**. Now your music player is heard wherever a player is possible.
 2. Goals, horns and other short moments need a file: click the line, then **FILE**.
 3. Start a song in your player.
 4. Press **START NHL 27**. On Windows, press **PLAY** in Faceoff then, and keep the app open until the game runs.
@@ -37,8 +37,8 @@ Each line also has its **volume**, **how often** it plays, **FADE IN** and **FAD
 
 ## The four pages
 
-- **SOUNDTRACK:** what plays everywhere. Seven tabs, from the introductions to the menus.
-- **TEAMS:** other music in one team's arena. What you set there is marked **ITS OWN**; the rest plays as in SOUNDTRACK.
+- **TEAMS:** the music in one team's arena. MUSIC opens here. What you set is marked **ITS OWN**; the rest plays as in SOUNDTRACK.
+- **SOUNDTRACK:** what plays in every arena that has nothing of its own, and the music of the menus. Seven tabs.
 - **PLAYERS:** a goal song for a single player, or for your own pro. It is heard in every arena.
 - **GAME SONGS:** listen to every song of the game and of your own folders, or switch it off.
 
@@ -51,6 +51,7 @@ Each line also has its **volume**, **how often** it plays, **FADE IN** and **FAD
 Lines set a little to the right are special moments of the line above. Leave one alone, and it plays as that line.
 
 - **Whistles:** power play, penalty kill, last two minutes, overtime, shootout, goalie pulled, after a fight
+- **Goal horn:** in overtime, in the shootout, for the visitors, and the final horn. Each has a switch **HORN** and can have its own file
 - **Goals for and against:** tying goal, go-ahead goal, power play, short-handed, overtime winner
 
 **When several fit**, this one plays: your pro's goal song, then the player's, then the team's, then the one for everyone. A special moment goes before the line above it, also before a team's own line, unless that team has
@@ -60,6 +61,8 @@ the same moment set.
 
 - **Horn and goal song in one file:** choose the file for **Goal horn** and switch on **GOES ON AS GOAL SONG**. It plays as long as the game's own goal song does, which for some teams ends before the puck is dropped. If the game's horn ends before its goal song begins, there is a short pause. A goal song set for a team, a player or a special moment goes first. Silence for a special goal does not cut the file, unless it is set for one team and the horn is set for every arena.
 - **The horn in the team intro:** the line **Goal horn** has **NO HORN IN TEAM INTRO**, and **INTRO HORN VOLUME** for a file of yours, for every arena or for one team. The horn after a goal stays as it is.
+- **One file with horn and goal song sounds equally loud all the way:** the game plays each arena's horn at its own loudness, and the app evens that out. The app reads the values from your game.
+- **A horn on or off:** the lines below **Goal horn** are the horn in overtime, in the shootout, for the visitors and at the end of the game. Each has the switch **HORN**, or choose a **FILE** of its own, for every arena or for one team. Left alone, it sounds as **Goal horn** does. In most leagues the game has no horn for the visitors, only in international games.
 - **A whole song during a penalty:** just choose it. It plays on until the puck is dropped, unless **Home power play**, **Home penalty kill** or another special moment has its own setting. At some penalties the game leaves its penalty song out and plays another one: yours is heard there too.
 - **One song through the whole introduction:** choose it for **Team intro** and leave **Broadcast** on the game's own. **UNDER THE HORN** sets how loud it stays while the arena's horn sounds.
 

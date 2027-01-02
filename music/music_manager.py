@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import faceoff, ffmpeg, game_folder, game_patch, game_songs, player
 
 VERSION = "0.3.5"
-from events import ALONE, ARENA, GO_ON, LABELS, LINE_OF, MENUS, PLAY, NAMES, TRIGGERS, keys_of, label, team_name
+from events import ALONE, ARENA, GO_ON, HORNS, LABELS, LINE_OF, MENUS, PLAY, NAMES, TRIGGERS, keys_of, label, team_name
 from sources import GameDeck, Deck, FRAME, Library, RATE, find_tracks
 
 MAGIC, PROTOCOL = b"NHLMUSIC", 1
@@ -39,6 +39,9 @@ KEEP = 10 * RATE * FRAME
 PORT = 27127
 PENALTY = ("penalty-home", "penalty-away")      # short songs of the game, a whistle song follows after about .45 s
 PENALTY_SONG = 4.0                  # seconds after the whistle: the game's penalty song has begun by then, measured 2.2 to 3
+GOAL_EVENT = 0x05C6A5FF              # the game says who scored, also in the shootout, where the score stays as it is; 1.0 to 1.1 s before the horn
+GOAL_NOW, HORN_NOW = 4.0, 1.5       # seconds: a horn so soon after a goal is the one for it; so long after it began, no other horn belongs to the goal
+FINAL = 2                           # seconds on the clock: the final horn comes .07 s after the game says that it is over, so it is made ready before
 GOAL_HORN = 30.0                    # seconds: a horn so soon after a goal belongs to it, measured 1.0 to 1.1. The introduction has one too
 CUT = .3                            # seconds of fade where the game goes from one song to the next, and the player's goes on
 LATE, BLEND = .084, .04                 # seconds: a song of the game that has just begun is heard so much later than one that runs, measured in the game; from one to the other
@@ -105,7 +108,7 @@ def fade(data):
 
 def usual_fade(moment):
     """Seconds of fade-out of a line that says nothing. 0: the game does not cut this line in the middle, or it is a horn."""
-    return FADE_OUT if moment in (*ARENA, "my-goal", "player-goal") and moment != "goal-horn" else 0
+    return FADE_OUT if moment in (*ARENA, "my-goal", "player-goal") and moment not in ("goal-horn", *HORNS) else 0
 
 
 def rise(data, at, long):
@@ -183,9 +186,9 @@ class Event:
     def __init__(self, key, conf, source):
         self.key, self.conf, self.source, self.base = key, conf, source, key.partition(":")[0]
         self.base = LINE_OF.get(self.base, (self.base,))[0]     # a moment behaves as its line
-        self.single = key.startswith("goal-horn")       # the game may lay several horns over each other, only one is replaced
+        self.single = self.base == "goal-horn"       # the game may lay several horns over each other, only one is replaced
         self.share = max(0.0, min(1.0, float(conf.get("share", 1.0))))
-        self.volume = 1.0
+        self.volume = self.even = 1.0           # even: against the game, which has the horns louder than the goal songs
         self.set_volume(conf)
         self.count = 0.0
         self.own = self.decide()
@@ -196,7 +199,7 @@ class Event:
         self.fade_in, self.fade_out = seconds("fade_in", 0), seconds("fade_out", usual_fade(self.base))
         self.under_horn = max(0.0, min(1.0, float(conf.get("under_horn", DIP))))
         self.conf, self.volume = conf, round(max(.1, min(1.5, float(conf.get("volume", 1.0)))), 2)
-        self.gain = round(self.volume * (ARENA_GAIN if self.base in (*ARENA, "my-goal", "player-goal") else 1), 3)
+        self.gain = round(self.volume * self.even * (ARENA_GAIN if self.base in (*ARENA, "my-goal", "player-goal") else 1), 3)
         self.ready = self.gain, self.fade_in    # what lies ready in the game is made for these
 
     def decide(self):
@@ -364,6 +367,7 @@ class Manager:
         self.men = info.get("players", [])      # of the game's own rosters: [name, team]
         self.teams = info.get("teams", [])      # of all leagues: {id, key, name, league}
         self.changed = info.get("changed", {})  # line -> how many of its sounds another mod changed: they are not known, so they play as they are
+        self.horn_levels = info.get("horn_levels", {})      # sound of an arena -> how many dB louder than a goal song the game plays its horn
         self.team_keys = {t["id"]: t["key"] for t in self.teams}
         NAMES.clear(); NAMES.update({t["key"]: t["name"] for t in self.teams if t["key"].isdigit()})
         self.songs = songs                      # last: the window looks at any time, and takes all the rest when this is new
@@ -539,6 +543,7 @@ class Manager:
     def link(self):
         """Which event decides about each game song: the team's setting first, then the one for all teams."""
         conf, self.by_song, known = self.conf["events"], {}, self.home_team()
+        self.even_out()
         self.shooter = self.scorer()
         self.swap = {s: self.events[k[-1] + "!"] for s in self.gone if (k := self.keys_now(s))}
         for s in self.keys:
@@ -581,6 +586,16 @@ class Manager:
                 self.drop_cues(e.source)
                 e.source.close()
         self.prepare_all()
+
+    def even_out(self):
+        """One file with horn and goal song: the part in the horn is as much softer as the game makes this arena's horn louder. So both are heard alike."""
+        sound, home = (self.facts.get("arena_audio"), self.facts["teams"][0]) if self.facts else (None, None)
+        level = self.horn_levels.get(f"{sound}:{home}", self.horn_levels.get(str(sound), 0))
+        for e in self.events.values():
+            even = round(10 ** (-level / 20), 3) if e.base == "goal-horn" and e.conf.get("goal_song") else 1.0
+            if even != e.even:
+                e.even = even
+                e.set_volume(e.conf)            # what lies ready in the game is made anew: prepare
 
     def moment(self, line, home):
         """The setting of a moment that is true now and decides about this line, None: no such."""
@@ -665,7 +680,7 @@ class Manager:
 
     def horn_goes_on(self, e):
         """The horn of a goal has begun, and its file has the goal song too: the game's goal song gets the rest of it, also when it begins below the horn."""
-        if e.conf.get("goal_song") and time.monotonic() < self.scored + GOAL_HORN and not (self.carry and next(iter(self.carry.values())).source is e.source):
+        if e.conf.get("goal_song") and time.monotonic() < self.scored + GOAL_HORN and "horn-final" not in self.hits and not (self.carry and next(iter(self.carry.values())).source is e.source):
             self.end_carry()
             self.carry = {"goal-home": PlayOn(e, "goal-home")}
             self.event(event="play-on", line=e.key)
@@ -690,7 +705,7 @@ class Manager:
         """Can this event come next? Its music then lies ready. Before the arena is known: also the goal and intro songs of
         single teams, unless there are many of them (each needs a running FFmpeg)."""
         event, _, team = key.partition(":")
-        if event in LINE_OF and event not in self.hits:
+        if event in LINE_OF and event not in self.hits and event not in HORNS:       # a horn lies ready before: the final one comes without notice
             return False
         if event == "player-goal":
             return key == self.shooter
@@ -989,6 +1004,9 @@ class Manager:
                             if v.behind:
                                 v.behind = False
                                 self.ask(voice, v)
+                    if self.goal_until and time.monotonic() > self.goal_until:
+                        self.goal_until = 0
+                        self.look()
                     if self.goal and time.monotonic() > self.goal:
                         self.goal = 0
                         self.link()
@@ -1045,6 +1063,8 @@ class Manager:
 
     def on_start(self, voice, song, layer, action, cue, blocks, total, from_cue):
         e, keys = self.by_song.get(song), self.keys_now(song) or ["?"]
+        if keys[-1] == "goal-horn":
+            action, cue, from_cue = self.late_horn(voice, song, e, action, cue, from_cue)
         if song in self.swapped and action in (OWN, SILENT):
             if e is not None and not e.own:
                 e.own = e.decide()
@@ -1084,6 +1104,8 @@ class Manager:
                     self.intro_horn(voice, song)
                 if action == OWN and e is not None and e.source is not None and self.now:
                     self.horn_goes_on(e)
+                if time.monotonic() < self.goal_until:
+                    self.goal_until = min(self.goal_until, time.monotonic() + HORN_NOW)
                 known, self.goal = self.goal, time.monotonic() + 30
                 self.horn = (self.places.get(song, ""), time.monotonic())
                 if not known:
@@ -1103,6 +1125,22 @@ class Manager:
                 self.set_home(known)
             elif keys[-1] in MENUS or (keys[-1] == "team-intro" and not teams):       # the intro of clubs without one of their own
                 self.set_home(None)
+
+    def late_horn(self, voice, song, e, action, cue, from_cue):
+        """The horn began before the game had heard which one it is: the final horn comes .07 s after the news. It is put right at once. -> what it has now"""
+        if time.monotonic() - self.horn[1] < 1:
+            return action, cue, from_cue        # another layer of the same horn: the turn is over, and the rules are those for the next one
+        want, its = next((r[1:] for r in self.last_rules or () if r[0] == song), (0, 0))
+        ready = e.source.cues if e is not None and e.source is not None else {}
+        if want == action and (want != OWN or cue == its or cue in ready.values() or not from_cue):
+            return action, cue, from_cue
+        self.event(event="late-horn", voice=voice, was=action, now=want)
+        self.send(TAKE, struct.pack("<II", voice, want))
+        if want != OWN:
+            return want, 0, 0
+        data = e.source.cue_data if its and its in ready.values() else b""
+        self.send(REPLACE, struct.pack("<I", voice) + louder(data, e.gain))
+        return OWN, its if data else 0, len(data) // FRAME
 
     def no_intro_came(self):
         """The rest of a song that began in the tune before the intro waits for that. Without an intro the next match begins with a new one."""
@@ -1245,10 +1283,10 @@ class Manager:
         team = self.horn_team(song)
         set_to = self.conf.get("intro_horn_volume", {})
         factor = set_to.get(team, set_to.get("", 1.0))
-        if factor == 1:
+        if factor == 1 and v.event.even == 1:
             return
-        v.event = copy.copy(v.event)
-        v.event.gain = round(v.event.gain * (factor * factor if factor > 1 else factor), 3)   # 400 %: about 3 dB more
+        v.event = copy.copy(v.event)            # no goal song comes after this one: as loud as it always was
+        v.event.gain = round(v.event.gain / v.event.even * (factor * factor if factor > 1 else factor), 3)   # 400 %: about 3 dB more
         ready = v.left()
         if ready:
             self.send(REPLACE, struct.pack("<I", voice) + louder(ready, v.event.gain))
@@ -1322,6 +1360,7 @@ class Manager:
         self.called, self.penalty_song = "", False       # the penalty of this whistle: its line, and whether the game has played a penalty song for it
         self.now, self.in_play, self.stopped, self.hits = {}, {}, 0, set()      # the moments as the game says them, as they were when the clock last ran, and when it was stopped; those of MOMENTS that are true
         self.scored = -GOAL_HORN                # when the last goal was
+        self.goal_by, self.goal_until = None, 0         # the goal that a horn now belongs to: 0 = the home team's, 1 = the visitors'; until when
         self.facts, self.man, self.mine = {}, (-1, 0), False        # the match as the game sees it; the man the player has, and since when; whether that one scored last
 
     def scorer(self):
@@ -1355,6 +1394,8 @@ class Manager:
                           scorer_code=[int.from_bytes(words[w][:4], "little") if n[22] == 4 else 0 for w in (7, 5)])        # first and last name
         if old.get("score") and old["type"] != NO_MATCH != self.facts["type"] and sum(self.facts["score"]) > sum(old["score"]):
             self.scored = time.monotonic()
+            if not self.now.get("Game_SOGame"):         # the shootout is counted as one goal when it is over
+                self.goal_for(self.facts["score"][1] > old["score"][1])
         self.look()
         mine, self.mine = self.mine, self.own_goal(old)
         self.event(event="facts", **self.facts, mine=self.mine, sizes=n[19:24], raw=[w.hex() for w in words])
@@ -1381,6 +1422,17 @@ class Manager:
         self.look()
         self.penalty_called()
 
+    def goal_for(self, side):
+        """A goal, and whose: 0 = the home team's."""
+        self.goal_by, self.goal_until = int(side), time.monotonic() + GOAL_NOW
+
+    def final(self, n):
+        """Is the next horn the one at the end of the game? Also just before, when the clock runs out and one team leads."""
+        if n.get("Game_IsGameOver"):
+            return True
+        score = self.facts.get("score") or [0, 0]
+        return n.get("Game_PeriodNumber") == 2 and not n.get("Game_OTGame") and n["Game_Clock"] <= FINAL and score[0] != score[1]
+
     def look(self):
         """Which of MOMENTS are true now? Another one: other music for the songs that come, and for the one that waits for the whistle."""
         hits = {m for m in LINE_OF if self.now_is(m)}
@@ -1394,8 +1446,13 @@ class Manager:
         n, f = self.now, self.facts
         if not n or n.get("Game_Clock") is None:
             return False
-        if n.get("Game_IsGameOver") and not moment.startswith("goal-"):
+        if n.get("Game_IsGameOver") and not moment.startswith(("goal-", "horn-")):
             return False
+        if moment in HORNS:
+            goal = self.goal_by if time.monotonic() < self.goal_until else None
+            if goal is None or goal and n.get("Game_IsGameOver"):
+                return moment == "horn-final" and self.final(n)
+            return moment == ("horn-away" if goal else "horn-shootout" if n.get("Game_SOGame") else "horn-overtime" if n.get("Game_OTGame") else "")
         both = lambda name, d=n: [x or 0 for x in d.get(name) or (0, 0)]
         if moment == "shootout":
             return bool(n.get("Game_SOGame") or n.get("Game_IsPenaltyShot"))
@@ -1487,6 +1544,11 @@ class Manager:
                 if v.source.voice == voice and self.fades(v):
                     self.leave(voice, v, .08)       # the puck was quicker
             self.end_carry()
+        elif what == GOAL_EVENT and len(more) > 4 and more[4] in (0, 1):
+            self.goal_for(more[4])
+            if self.now.get("Game_SOGame"):
+                self.scored = now               # the score does not say it
+            self.look()
         elif what == WHISTLE:
             unheard, self.drop, self.dropped = bool(self.dropped), 0, 0
             for voice, v in list(self.voices.items()):
