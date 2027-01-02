@@ -1,4 +1,4 @@
-"""ROSTERS > TEAMS: the colours, gear and arena of a club, and its names.
+"""ROSTERS > TEAMS: the colours, gear and arena of a club or a national team, and the names of a club.
 
 Colours, helmets, gloves and the arena lie in the roster: they are pending edits of the open one (rosters_page `_cells`) and go into
 the new roster with SAVE. The names the game shows come from its language files: they are kept in the settings as team_names
@@ -18,7 +18,7 @@ import zlib
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from app import gearview
-from nhl27core import faceoff as FO, jerseys as JE, media as MD, rostertables as RT
+from nhl27core import faceoff as FO, jerseys as JE, media as MD, rostermoves as RM, rostertables as RT
 from nhl27core.gamefiles import clockswitch, gamefolder as GF, texts as TX
 from nhl27core.gamefiles.archive import GameFiles, GameFilesError
 from nhl27core.gamefiles.tables import read_strings
@@ -70,7 +70,7 @@ class TeamsEditor(QObject):
             self._c = {k: RT.codes(k) for k in self._t}
             self._low = {k: RT.lowest(k) for k in self._t}
             self._at = {k: RT.rows(self._t[k], self._c[k]) for k in (RT.TEAM, RT.ARENA)}
-            self._clubs = {x["row"]: x for x in self.r._teams if x["row"] in self._at[RT.TEAM]}
+            self._clubs = {x["row"]: x for x in [*self.r._teams, *RM.national_teams(r.sd.dec)] if x["row"] in self._at[RT.TEAM]}
             self._owner = {self._was(RT.ARENA, self._arena_row(n), "index"): n for n in self._clubs if self._arena_row(n) is not None}
             self._gear, self._menus, self._for = {}, {}, r
         return True
@@ -218,7 +218,7 @@ class TeamsEditor(QObject):
 
     @Slot(str, str)
     def rename(self, what, text):
-        if what not in NAMES or not self._ready() or self._row not in self._clubs:
+        if what not in NAMES or not self._ready() or self._row not in self._clubs or self._national(self._row):
             return
         club, all_ = self._clubs[self._row], self._names()
         text, was = " ".join(text.split())[:NAMES[what]], self._plain(self._row)
@@ -246,6 +246,10 @@ class TeamsEditor(QObject):
                 all_[club["fullName"]] = {"row": self._row, "art": art, **d}
             self.b.home.save_settings(team_names=all_)
         self.changed.emit()
+
+    def _national(self, club) -> bool:
+        """A country plays in up to four competitions, all with the same texts in the game: its names stay."""
+        return self._clubs[club]["category"] == "national"
 
     @staticmethod
     def _whole(d, was) -> str:
@@ -299,7 +303,7 @@ class TeamsEditor(QObject):
             gear.append({"key": what, "title": what.upper(), "also": ", ".join(also), "count": len(also),
                          "items": [{"key": str(z), "value": colour(self._now(RT.GEAR, mine["row"], at[0])), "was": colour(z)} for z, at in slots.items()]})
         return {"row": n, "name": x["fullName"].upper(), "league": x["leagueName"].upper(), "logo": MD.club_logo(x["fullName"]), "edited": any(c["row"] == n for c in self.changes()) or bool(new),
-                "names": [{"key": k, "label": t, "value": new.get(k, plain[k]), "new": k in new, "max": NAMES[k]} for k, t in (("city", "CITY"), ("nickname", "NICKNAME"), ("name", "FULL NAME"), ("abbr", "SHORT NAME"))],
+                "names": [] if self._national(n) else [{"key": k, "label": t, "value": new.get(k, plain[k]), "new": k in new, "max": NAMES[k]} for k, t in (("city", "CITY"), ("nickname", "NICKNAME"), ("name", "FULL NAME"), ("abbr", "SHORT NAME"))],
                 "colours": colours, "gear": gear, "pictures": self._pictures(n), "looking": self._looking, "shirt": MD.jersey_url(self._shown(n)[2]), "jerseys": jerseys, "jersey": self._chosen(n), "toAll": "" if not spread else "done" if all(self._now(RT.GEAR, *at) == v for at, v in spread.items()) else "wait",
                 "near": [OWN, *near], "hasArena": arena is not None, "ownArena": own,
                 "arena": OWN if own else self._owner_name(self._now(RT.TEAM, row, "arenaid")), "horn": self._horn(arena) if arena is not None else "",

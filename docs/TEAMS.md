@@ -1,10 +1,10 @@
 # Teams: names, colours, helmets, gloves and arena
 
-Change a club of any league: give it a new name, other colours, another goal horn.
+Change a club of any league: give it a new name, other colours, another goal horn. National teams can have other colours, another goal horn and another arena.
 
 ![The TEAMS page: new names, a purple helmet and green gloves, drawn as they are picked](roster-teams.jpg)
 
-1. Close the game. Open **Rosters** and a roster, then **TEAMS**, and pick a club. The search finds every league.
+1. Close the game. Open **Rosters** and a roster, then **TEAMS**, and pick a club. The search finds every league, and the national teams: **National teams**, **World Juniors** and both **World Championships**.
 2. Change what you like. A click on a colour opens the palette; any other colour goes in as a code such as `#00C040`.
 3. **Names:** click **PUT THE NAMES IN THE GAME**. The page says **IN THE GAME** when that is done.
 4. **Everything else:** save the roster on **SAVE**.
@@ -17,6 +17,12 @@ Change a club of any league: give it a new name, other colours, another goal hor
 - **+ 2 JERSEYS** behind the colours means that other jerseys share this helmet or these gloves, and change too. Point at it to see which.
 - **USE FOR ALL JERSEYS** puts the colours you changed on this helmet and these gloves in the same places on every set of the club, the away set too. **✓ ALL JERSEYS** means they all have them.
 - Players wear different models. The pictures show one of them; on another model a colour can sit in another place.
+
+## National teams
+
+- **Play a tournament in an NHL arena:** choose one under **HOME ARENA** for each national team. The team at home decides where a game is played.
+- Canada, for example, is four teams: men, juniors, men's and women's World Championship. Each is set on its own.
+- Their names stay as they are.
 
 ## Good to know
 
