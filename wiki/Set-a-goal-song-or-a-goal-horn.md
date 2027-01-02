@@ -19,6 +19,6 @@ On **MUSIC > SOUNDTRACK**, open the tab **GOALS FOR**, click **GOAL HORN** or **
 - **Another song plays:** the order is your pro, then the player, then the team, then everyone. Special moments such as **TYING GOAL** go before **GOAL SONG**.
 - **Nothing plays when the visitors score:** that is the tab **GOALS AGAINST**.
 
-A different horn or song for the 2nd or 3rd goal of a match is not possible in version 0.19.0.
+A different horn or song for the 2nd or 3rd goal of a match is not possible in version 0.20.0.
 
 **Next:** [Team intro and penalties](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Set-a-team-intro-or-a-penalty-song) · [Why is there no music?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Why-is-there-no-music) · Full guide: [Music](https://github.com/mayorgergich/nhl27-franchise-manager/blob/main/docs/MUSIC.md)
