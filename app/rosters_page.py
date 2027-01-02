@@ -281,14 +281,17 @@ class RosterManagerBoard(QObject):
 
     def set_portrait(self, pid, art, has):
         """A pending edit: this portrait for the player."""
-        p = self._player(pid)
-        ed = self._edits.setdefault(pid, {})
-        for key, v, old in zip((ART, HAS), (art, has), self.portrait(p)):
-            ed.pop(key, None)
-            if v != old:
-                ed[key] = v
-        if not ed:
-            self._edits.pop(pid, None)
+        self.set_portraits({pid: (art, has)})
+
+    def set_portraits(self, them):
+        for pid, want in them.items():
+            ed = self._edits.setdefault(pid, {})
+            for key, v, old in zip((ART, HAS), want, self.portrait(self._player(pid))):
+                ed.pop(key, None)
+                if v != old:
+                    ed[key] = v
+            if not ed:
+                self._edits.pop(pid, None)
         self._msg = ""
         self._dirty()
 

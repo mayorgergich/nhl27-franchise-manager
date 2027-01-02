@@ -92,6 +92,8 @@ class Game:
                     k = struct.unpack("<I", d[:4])[0]; self.cues.pop(k, None)
                     if len(d) > 4:
                         self.cues[k] = d[4:]
+                elif kind == 7 and (v := self.voices.get(struct.unpack("<I", d[:4])[0])):        # a song that runs already gets other sound, or its own again
+                    act = struct.unpack("<I", d[4:8])[0]; v["own"], v["silent"] = act == 1, act == 2
                 elif kind in (4, 5) and (v := self.voices.get(struct.unpack("<I", d[:4])[0])):
                     if kind == 5:
                         v["played"] += len(v["sound"]) // 4; v["sound"], v["asked"] = b"", 0
