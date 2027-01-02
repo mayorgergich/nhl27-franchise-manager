@@ -7,7 +7,7 @@ game's files are only read. IMPORT takes a preset file from somebody else (check
 writes one to share; the editor is app/tuning_page.py. IMPORT TUNED GAME reads the eboot.bin of a copy of the game that was
 tuned with another tool and keeps the differences as a preset.
 Presets are for offline play only. On Windows Faceoff goes online by itself when it has an online ID, on Linux the switch ONLINE PLAY
-decides. START asks first then, and a patch with presets also holds the places of Faceoff's online patch (gamepatch.keep_offline):
+decides. START asks first then, also while a scorebug, headshots or new team names are in the game folder, and a patch with presets also holds the places of Faceoff's online patch (gamepatch.keep_offline):
 Faceoff refuses the two together. Own music goes online when Faceoff takes several patch files (0.73), else it counts like a preset.
 What runs in the game is read from Faceoff's own log, never assumed. Registered in QML as the singleton `Presets`.
 settings: presets_on, presets_music, play_online (Linux), faceoff_dir (found next to the save folder unless chosen)."""
@@ -65,6 +65,7 @@ class PresetsBoard(QObject):
         self.music_part = lambda root, title: FO.music_patch(self.faceoff(), title)       # with the MUSIC mode: its own (music_page.py)
         self.music_used = lambda: False      # does the player have music of their own? Set by the MUSIC mode; asked only on Windows
         self.game = lambda: self.root()      # the installed game, also while a scorebug or headshot has a folder of its own (scorebug_page.py)
+        self.game_changes = lambda: []       # what is changed in the folder that will be started: SCOREBUG, HEADSHOTS, TEAM NAMES (scorebug_page.py)
         self._offline = False                # the player said "play offline" for this start
         self._locked = False                 # this start has something that must stay out of online play
         self._closed = False
@@ -136,7 +137,7 @@ class PresetsBoard(QObject):
 
     def _offline_only(self):
         """Does a start now have something that must stay out of online play? Own music can go along in Faceoff 0.73 and later."""
-        return bool(self._on()) or self._changes() and not self._several()
+        return bool(self._on()) or bool(self.game_changes()) or self._changes() and not self._several()
 
     def _online(self):
         """Would a start now go online?"""
@@ -417,6 +418,7 @@ class PresetsBoard(QObject):
                 "bad": bool(problem) and self._state != "checking" and not self._running, "error": self._start_error,
                 "music": self._music(), "ownMusic": self._state == "ask" and self._music() and self.music_used(), "waiting": self._state == "play", "ask": self._state == "ask", "windows": FO.WINDOWS, "faceoff": str(self._found or ""),
                 "canOnline": bool(self._found) and FO.online_id(self._found), "online": self._online(), "musicOnline": self._several(), "on": [p["name"].upper() for p in on],
+                "noOnline": bool(self._found) and FO.no_online_play(self._found), "gameChanges": self.game_changes() if self._state == "ask" else [],
                 "active": [a.upper() for a in self._active or []], "known": self._active is not None,
                 "last": self._seen, "folder": str(self.b.home.root / "presets")}
 
@@ -445,6 +447,10 @@ class PresetsBoard(QObject):
             self._offline = True
             self._go()
             return
+        if what == "online" and FO.WINDOWS and self.game_changes():      # only Faceoff can choose another folder
+            self._start_error = "FOR ONLINE PLAY CHOOSE YOUR NORMAL GAME FOLDER IN FACEOFF"
+            self.changed.emit()
+            return
         if what == "online" and (not FO.WINDOWS or self._changes() and self._music() and self.music_used() and self._several()):
             self._go(without=True)
             return
@@ -464,7 +470,8 @@ class PresetsBoard(QObject):
         if without:
             on, music = [], music and self._several()
         self._state, self._start_error, self._active, self._seen = "starting", "", None, False
-        self._locked, self._closed = bool(FO.WINDOWS and (on or music and self.music_used() and not self._several())), False
+        # a changed folder is held offline by its patch, which has to stay: no second question for it
+        self._locked, self._closed = bool(FO.WINDOWS and not self.game_changes() and (on or music and self.music_used() and not self._several())), False
         self.changed.emit()
         threading.Thread(target=self._start_worker, args=(on, music, online), daemon=True).start()
 
@@ -473,13 +480,16 @@ class PresetsBoard(QObject):
         root, fo = self.root(), self.faceoff()
         game = GP.Game(root)
         part = self.music_part(root, game.title) if music else None
-        if not presets and not part:
+        hold = FO.WINDOWS and bool(self.game_changes()) and bool(fo) and (self._online() or bool(FO.trust_files(fo)))
+        if not presets and not part and not hold:
             return None
         parts = [GP.make(game, presets)] if presets else []
         try:
             if part:
                 parts.append(json.loads(part.read_text(encoding="utf-8")))
-            if presets or not (fo and FO.takes_several(fo)):
+            if hold and not presets:
+                parts.append(GP.only_offline(game, FO.trust_files(fo)))
+            elif presets or not (fo and FO.takes_several(fo)):
                 GP.keep_offline(game, parts[0], FO.trust_files(fo) if fo else [])
             joined = GP.join(game, parts)
         except (GP.Refused, ValueError, KeyError, TypeError) as e:

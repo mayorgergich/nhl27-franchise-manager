@@ -1177,7 +1177,8 @@ class ShotRunner(QObject):
 
         def mine():
             return sorted(r["key"] for r in pr._rows() if r["mine"])
-        went, real = [], FO.start
+        went, real, keep_changes = [], FO.start, []
+        from PySide6.QtQuick import QQuickItem
 
         def ask():
             """The question before an offline start; on Windows by pressing START with an online ID in the folder. Nothing is started."""
@@ -1253,6 +1254,10 @@ class ShotRunner(QObject):
                 (".vbb", lambda: click("askCancel")), (".vbc", lambda: want("cancel the question", (pr._state, pr.info["canStart"], went), ("", True, []))),
                 (".vbd", lambda: ask()), (".vbe", lambda: click("askOffline")), (".vbf", lambda: want("play offline", (pr._state, went), ("", ["presets"]))),
                 (".vbg", lambda: ask()), (".vbh", lambda: click("askOnline")), (".vbi", lambda: want("Faceoff without presets", (pr._state, went), ("", ["presets", None if FO.WINDOWS else "online"]))),
+                (".vbi1", lambda: (keep_changes.append(pr.game_changes), setattr(pr, "game_changes", lambda: ["SCOREBUG", "HEADSHOTS", "TEAM NAMES"]), ask())),
+                ("presets-ask-folder", lambda: want("asks for a changed game folder", (pr.info["gameChanges"], *(next(x for x in w.findChildren(QQuickItem) if x.objectName() == n).isVisible() for n in ("askOnline", "askChoose"))),
+                                                    (["SCOREBUG", "HEADSHOTS", "TEAM NAMES"], not FO.WINDOWS, FO.WINDOWS))),
+                (".vbi2", lambda: click("askCancel")), (".vbi3", lambda: (want("nothing was started", (pr._state, len(went)), ("", 2)), setattr(pr, "game_changes", keep_changes.pop()))),
                 (".vbj", lambda: answered()), ("presets-online-now", lambda: (setattr(pr, "_start_error", "FACEOFF HAS AN ONLINE ID NOW: PRESS START AGAIN"), pr.changed.emit())), (".vbk", lambda: (setattr(pr, "_start_error", ""), pr.changed.emit())),
                 (".vc", lambda: pr.chooseFaceoff(str(self.out))), ("presets-no-faceoff", lambda: want("wrong folder", (pr.info["error"], pr.info["canStart"]), ("NO FACEOFF IN THIS FOLDER", True))), (".vd", lambda: pr.chooseFaceoff(str(fo))),
                 ("presets-running", lambda: running(True, ["Presets: Bouncy puck", "Music Manager"])),

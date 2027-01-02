@@ -46,7 +46,7 @@ More: [Rosters guide](ROSTERS.md), [photos for players](HEADSHOTS.md)
 ### Hear your own music
 
 1. Open **Music** and click **MY PLAYER EVERYWHERE**.
-2. For goals and horns click the line, then **FILE**. That needs FFmpeg; when it is missing, a button at the top right helps.
+2. For goals and horns click the line, then **FILE**. That needs FFmpeg; when it is missing, a button at the top right helps after you have chosen your first file.
 3. Start a song in your player, then click **START NHL 27**.
 
 More: [Music guide](MUSIC.md)
@@ -83,7 +83,7 @@ More: [Scorebug guide](SCOREBUG.md)
 | A gameplay preset | Switch it on under **Mods**, then **START NHL 27** |
 | Your own scorebug or headshots | **START NHL 27** in **Mods**. On Windows first choose the second game folder in Faceoff ([how](SCOREBUG.md#windows-choose-the-second-folder-in-faceoff)) |
 | Music **and** a preset | The same button, in **Music** or **Mods**: it starts with both |
-| **Online play** | The same button, with an online ID in Faceoff. Own music works with Faceoff 0.73 or later. No presets, scorebugs or headshots |
+| **Online play** | The same button, with an online ID in Faceoff. Own music works with Faceoff 0.73 or later. No presets, scorebugs, headshots or new team names |
 
 On Windows the button opens Faceoff: press **PLAY** there, and keep the app open until the game runs. On Linux the game starts at once.
 

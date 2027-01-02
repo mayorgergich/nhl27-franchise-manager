@@ -10,7 +10,7 @@ Change how the game plays and looks. Your installed game is never changed.
 - [Headshots](HEADSHOTS.md): a guide of their own; you make them under **Rosters**
 - [Files](#files): look into the game's pictures, sounds, videos and tables
 
-Everything here is **for offline play only**. When the next start would go online, the app asks first: play offline, or go online without the presets. Your own [music](MUSIC.md) can go along.
+Everything here is **for offline play only**. When the next start would go online, the app asks first: play offline, or go online without the changes. That also counts for scorebugs, headshots and new team names. On Windows, choose your normal game folder in Faceoff again before you go online. Your own [music](MUSIC.md) can go along.
 
 ## Presets
 

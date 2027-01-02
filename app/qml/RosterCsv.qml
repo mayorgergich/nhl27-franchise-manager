@@ -6,6 +6,7 @@ import Nhl27
 Column {
     id: rc
     property var i: Rosters.csv || ({})
+    property real most: 200                  // the notes' height; longer ones scroll
     spacing: 12
     Row { spacing: 8
           Hdr { text: "SPREADSHEET (CSV)" }
@@ -26,7 +27,7 @@ Column {
     ListView {
         id: nl
         objectName: "csvNotes"
-        width: parent.width; height: Math.min(contentHeight, 200); visible: count > 0; clip: true; boundsBehavior: Flickable.StopAtBounds
+        width: parent.width; height: Math.min(contentHeight, rc.most); visible: count > 0; clip: true; boundsBehavior: Flickable.StopAtBounds
         model: rc.i.notes || []
         delegate: Txt { required property string modelData; width: nl.width; height: implicitHeight + 6; wrapMode: Text.Wrap; text: modelData; color: "#FFB547"; font.weight: Font.DemiBold; font.pixelSize: 15 }
     }

@@ -448,6 +448,98 @@ class BoardTests(unittest.TestCase):
                     self.assertEqual(b._state, "play")
                     self.assertFalse(b._locked)
 
+    def test_a_changed_game_folder_stays_out_of_online_play(self):
+        """A scorebug, headshots or team names: START asks as it does before presets, also with a Faceoff that takes several patches."""
+        b, FO = self.board, self.P.FO
+        went, opened, worked = [], [], []
+        b._presets, b.game_dir = [], self.dir
+        b.b.home.save_settings(presets_on=[], presets_music=True, play_online=True)
+        for windows, online, changed, asks in ((True, True, True, True), (False, True, True, True), (True, False, True, False), (False, False, True, False), (True, True, False, False),
+                                               (False, True, False, False)):
+            b.game_changes, b._state, b._start_error = lambda: ["SCOREBUG", "HEADSHOTS"] if changed else [], "", ""
+            worked.clear()
+            opened.clear()
+            with self.subTest(windows=windows, online=online, changed=changed), mock.patch.object(FO, "WINDOWS", windows), mock.patch.object(FO, "online_id", lambda fo: online), \
+                    mock.patch.object(FO, "takes_several", lambda fo: True), mock.patch.object(self.P.emulator, "find_emulators", lambda: []), \
+                    mock.patch.object(FO, "start", lambda *a: opened.append(a)), mock.patch.object(b, "_start_worker", lambda *a: worked.append(a)):
+                b.start()
+                self.assertEqual(b._state == "ask", asks)
+                if not asks:
+                    self.wait(lambda: worked)
+                    self.assertEqual(worked, [([], True, online)])
+                    continue
+                self.assertEqual(b.info["gameChanges"], ["SCOREBUG", "HEADSHOTS"])
+                self.assertEqual(worked, [])
+                b.answer("online")
+                if windows:                                                          # the folder is Faceoff's to choose: nothing is opened
+                    self.assertEqual((b._state, worked, opened), ("", [], []))
+                    self.assertIn("NORMAL GAME FOLDER", b.info["error"])
+                else:
+                    self.wait(lambda: worked)
+                    self.assertEqual(worked, [([], True, True)])                     # the installed game goes online
+                b._state = "ask"
+                worked.clear()
+                b.answer("offline")
+                self.wait(lambda: worked)
+                self.assertEqual(worked, [([], True, False)])
+                self.assertFalse(b._locked)
+
+    @unittest.skipUnless((GAME / "eboot.bin").is_file(), "no game")
+    def test_a_changed_game_folder_is_held_offline_on_windows(self):
+        b, FO, g = self.board, self.P.FO, GP.Game(GAME)
+        b.game_changes = lambda: ["TEAM NAMES"]
+        with mock.patch.object(FO, "WINDOWS", True), mock.patch.object(FO, "music_patch", lambda *a: None):
+            b._found = self.fo
+            self.assertIsNone(b.build([], True))                                     # no online play in this Faceoff at all
+            (self.fo / FO.ONLINE_ID).write_text("x")
+            with self.assertRaises(GP.Refused):                                      # it may go online and cannot be held
+                b.build([], True)
+            good = self.fo / "builds/rc9/assets/crosscrease/nhl27-crosscrease-trust.json"
+            good.parent.mkdir(parents=True)
+            good.write_text(json.dumps({"id": g.title, "version": g.version, "process": "eboot.bin", "mods": [{"name": "trust", "memory": [
+                {"offset": "4c05900", "off": g.read(0x4c05900, 8).hex(), "on": "11" * 8}]}]}))
+            b._presets = [{**preset("Mine"), "key": "k", "error": ""}]
+            for several in (True, False):
+                for on, names in (([], ["Offline only: changed game folder"]), (b._presets, ["Presets: Mine"])):
+                    with self.subTest(several=several, on=len(on)), mock.patch.object(FO, "takes_several", lambda fo: several):
+                        made = json.loads(b.build(on, True).read_text())
+                        self.assertEqual([m["name"] for m in made["mods"]], names)
+                        self.assertEqual(GP.join(g, [made]), made)
+                        with self.assertRaises(GP.Refused):
+                            GP.join(g, [made, json.loads(good.read_text())])
+            alone = json.loads(b.build([], True).read_text())["mods"][0]["memory"]
+            self.assertTrue(alone and all(e["off"] == e["on"] for e in alone))       # nothing in the game changes
+            (self.fo / FO.ONLINE_ID).unlink()
+            self.assertIsNotNone(b.build([], True))                                  # an ID made after START does not help either
+            b.game_changes = lambda: []
+            self.assertIsNone(b.build([], True))
+        b.game_changes = lambda: ["TEAM NAMES"]
+        with mock.patch.object(FO, "WINDOWS", False), mock.patch.object(FO, "music_patch", lambda *a: None):
+            self.assertIsNone(b.build([], True))                                     # Linux: this app starts the game, offline
+
+    def test_what_is_changed_in_the_game_folder(self):
+        from app import scorebug_page as S
+        board = S.ScorebugBoard.__new__(S.ScorebugBoard)
+        home = store.Home(self.dir / "home2")
+        board.b, board.root = SimpleNamespace(home=home), lambda: self.dir
+        for made, kept, words in ((None, {"scorebug_made": "x"}, []), ({"old": False}, {"scorebug_made": "x", "heads_made": "", "names_made": "y"}, ["SCOREBUG", "TEAM NAMES"]),
+                                  ({"old": True}, {"scorebug_made": "", "heads_made": "z", "names_made": ""}, ["HEADSHOTS"]), ({"old": False}, {"heads_made": ""}, ["CHANGED GAME FOLDER"])):
+            home.save_settings(**kept)
+            with mock.patch.object(S.GF, "state", lambda folder: made):
+                self.assertEqual(S.ScorebugBoard.changes(board), words)
+
+    def test_why_there_is_no_online_play_on_linux(self):
+        b, FO = self.board, self.P.FO
+        with mock.patch.object(FO, "WINDOWS", False), mock.patch.dict(os.environ, {"FACEOFF_IDENTITY": str(self.dir / "id.json")}):
+            (self.dir / "id.json").write_text("x")
+            self.assertEqual((b.info["canOnline"], b.info["noOnline"]), (False, True))       # the ID is there, this Faceoff is too old
+            (self.fo / "online.py").write_text("")
+            self.assertEqual((b.info["canOnline"], b.info["noOnline"]), (True, False))
+            (self.dir / "id.json").unlink()
+            self.assertEqual((b.info["canOnline"], b.info["noOnline"]), (False, False))
+        with mock.patch.object(FO, "WINDOWS", True):
+            self.assertFalse(b.info["noOnline"])
+
     def test_several_patches_are_read_from_the_emulator(self):
         FO = self.P.FO
         exe = self.fo / "kyty_emulator"
