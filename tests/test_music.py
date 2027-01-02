@@ -326,6 +326,39 @@ class Engine(unittest.TestCase):
             engine.Engine.do_patch(e, "x")
             self.assertGreater(e.expected, time.monotonic())
 
+    def test_the_horn_goes_over_into_the_goal_song_without_a_hole(self):
+        """What a song of the game that has just begun plays is heard LATE: until then the horn goes on, and the two make the file again."""
+        sys.path.insert(0, str(ROOT / "music")); self.addCleanup(sys.path.remove, str(ROOT / "music"))
+        import array
+        import music_manager as M
+        file = array.array("h", [int(9000 * ((i // 2 * 37 % 200) / 100 - 1)) for i in range(2 * 48000 * 3)]).tobytes()
+        late, both = int(M.LATE * 48000) * 4, int(M.BLEND * 48000) * 4
+        for name, lay in (("a second lies ready", 48000 * 4), ("the horn is nearly over", 4000 * 4)):
+            sent, rest = [], [file[lay:]]
+            def give_back(d):
+                rest[0] = d + rest[0]
+            def read(n):
+                d, rest[0] = rest[0][:n * 4], rest[0][n * 4:]
+                return d
+            source = types.SimpleNamespace(voice=1, flow=0, name="x", cues={}, cue_data=b"", give_back=give_back, read=read)
+            m = M.Manager.__new__(M.Manager)
+            for quiet in ("drop_cues", "event", "send_rules", "send_popup"):
+                setattr(m, quiet, lambda *a, **k: None)
+            m.voices, m.shape, m.send = {}, lambda v, d: d, lambda kind, d: sent.append((kind, struct.unpack("<I", d[:4])[0], d[4:]))
+            conf = types.SimpleNamespace(gain=1, source=source, key="goal-horn", base="goal-horn", decide=lambda: True)
+            horn = M.Voice(conf, file[:lay])
+            horn.left = lambda: file[:lay]
+            m.voices[1] = horn
+            m.move_horn(2, conf, horn, 0)
+            (_, one, tail), (_, two, song) = sent
+            self.assertEqual((one, two, len(song), source.voice, horn.have), (1, 2, 48000 * 4, 2, 0), name)
+            if lay < late + both:                                                                  # too little to go on with: from the same place, as it was
+                self.assertEqual((tail, song), (b"", file[:len(song)]), name)
+                continue
+            self.assertEqual(len(tail), late + both)
+            whole = [x + y for x, y in zip(array.array("h", tail + bytes(len(song) + late - len(tail))), array.array("h", bytes(late) + song))]
+            self.assertLessEqual(max(abs(x - y) for x, y in zip(whole, array.array("h", file[:len(song) + late]))), 2, name)
+
     def test_only_one_and_only_for_the_manager(self):
         pid = self.link.ask("here")["pid"]
         r = subprocess.run([*ML.command(), "--folder", str(self.folder), "--port", str(self.port)], timeout=30)
