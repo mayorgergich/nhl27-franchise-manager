@@ -1,13 +1,13 @@
 # Can I play online with my mods?
 
-**Your own music: yes,** with Faceoff 0.73 or later and an online ID. Only you hear it. **Presets, scorebugs, headshots, team names, unlocked jerseys and jerseys of your own: no,** they are for offline play.
+**Your own music: yes,** with Faceoff 0.73 or later and an online ID. Only you hear it. **Presets, scorebugs, headshots, team names, unlocked jerseys, changed pause menu logos and jerseys of your own: no,** they are for offline play.
 
 Online play runs on a community server, through Faceoff. It is still a test there.
 
 ## Windows
 
 1. Update Faceoff to 0.73 or later, and make an online ID in it, on its Play tab.
-2. Do you use a scorebug, headshots, new team names or jerseys of your own? Choose your [normal game folder](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Choose-the-second-game-folder-in-Faceoff) in Faceoff again. Otherwise the app asks **PLAY OFFLINE?** and keeps the game offline.
+2. Do you use a scorebug, headshots, new team names, **PAUSE MENU TOO** or jerseys of your own? Choose your [normal game folder](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Choose-the-second-game-folder-in-Faceoff) in Faceoff again. Otherwise the app asks **PLAY OFFLINE?** and keeps the game offline.
 3. In NHL 27 Manager, switch your presets off on **MODS > PRESETS**.
 4. The line **ONLINE PLAY** says **ONLINE ID FOUND**. Click **START NHL 27** and press Play in Faceoff. It goes online by itself.
 
@@ -15,7 +15,7 @@ Online play runs on a community server, through Faceoff. It is still a test ther
 
 1. Update Faceoff to 0.73 or later, and [make an online ID](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/No-online-ID).
 2. In NHL 27 Manager, open **MUSIC** or **MODS > PRESETS** and switch on **ONLINE PLAY**.
-3. Click **START NHL 27**. With a preset, scorebug, headshots, new team names or jerseys of your own in use, the app asks first. Click **ONLINE WITHOUT THEM** or **ONLINE WITH MUSIC ONLY**.
+3. Click **START NHL 27**. With a preset, scorebug, headshots, new team names, **PAUSE MENU TOO** or jerseys of your own in use, the app asks first. Click **ONLINE WITHOUT THEM** or **ONLINE WITH MUSIC ONLY**.
 
 ## If it doesn't work
 

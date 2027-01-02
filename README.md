@@ -24,7 +24,7 @@ on Windows, [tell us how it goes](https://github.com/mayorgergich/nhl27-franchis
 | [Franchise](docs/FRANCHISE.md) | Every page, edits, trades and signings |
 | [Be a Pro](docs/BE-A-PRO.md) | Where your career stands, and editing your pro |
 | [Rosters](docs/ROSTERS.md) | Ratings, moves, new players, spreadsheets |
-| [Teams](docs/TEAMS.md) | A club's names, colours, helmets, gloves, goal horn and arena |
+| [Teams](docs/TEAMS.md) | A club's names, colours, helmets, gloves, goal horn and arena; national teams too |
 | [Mods](docs/MODS.md) | Presets, tuning, jerseys, game files |
 | [Scorebugs](docs/SCOREBUG.md) | Make your own, share it, one for each club |
 | [Headshots](docs/HEADSHOTS.md) | Your own photos for players |
@@ -61,7 +61,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 
 - **Edit** anyone in any league: ratings, overall, potential and next season's growth, and nearly every other value the roster holds
 - **Move or swap** players between clubs, and **make new players**
-- **Teams:** a club's names, colours, helmets, gloves, goal horn and arena
+- **Teams:** a club's names, colours, helmets, gloves, goal horn and arena. National teams can have other colours, gear, goal horns and arenas
 - **Headshots:** your own photo for any player, one by one or a whole folder at once
 - **Spreadsheets (CSV):** export and import whole leagues, with trades, signings, releases and new players
 - Saved as a new custom roster, or over one of yours, to play with and start a franchise with
@@ -70,7 +70,7 @@ The app has five modes. Click the name next to **NHL27** at the top left to swit
 
 - **Presets:** gameplay changes you switch on and off; two are included
 - **Tuning:** about 250 settings with clear names, and more than 17,000 others, with sliders, search and favourites
-- **Jerseys:** see every jersey in the game, unlock the hidden ones for a team, and sort its jersey menu
+- **Jerseys:** see every jersey in the game, unlock the hidden ones for a team, sort its jersey menu, and show the older logos in the scorebug and the pause menu
 - **Design:** make your own jerseys from the game's designs, with any colours and your own logos anywhere on them
 - **Scorebugs:** make your own with a logo, colours and texts, in three layouts, also a different one for each club
 - **Files:** look at the game's pictures, sounds, videos and tables, and save them
