@@ -38,6 +38,7 @@ CUE_FRAMES = 2 * RATE
 KEEP = 10 * RATE * FRAME
 PORT = 27127
 PENALTY = ("penalty-home", "penalty-away")      # short songs of the game, a whistle song follows after about .45 s
+PENALTY_SONG = 4.0                  # seconds after the whistle: the game's penalty song has begun by then, measured 2.2 to 3
 GOAL_HORN = 30.0                    # seconds: a horn so soon after a goal belongs to it, measured 1.0 to 1.1. The introduction has one too
 CUT = .3                            # seconds of fade where the game goes from one song to the next, and the player's goes on
 MATCH = (*ARENA, "highlights", "broadcast")       # these are heard when a match has begun
@@ -245,6 +246,7 @@ class Voice:
         self.paused, self.laid = False, 0       # laid: length of the new song that waits for the next whistle
         self.behind = False                     # a match that was left goes on below the menu: not heard
         self.fresh = 0                          # where in this song of the game ours began, in frames
+        self.taken = False                      # it ran already when it got this music
         self.leaving = False                    # it fades out, and no more of it is sent
         self.probe, self.runs = 0, False        # when the game was asked whether its song still runs, and whether it does
         self.early, self.before = False, None   # the game has only made it ready, it does not run yet; the song that had the sound before
@@ -592,6 +594,30 @@ class Manager:
             self.carry = {line: PlayOn(e, line) for line in PLAY}
             self.event(event="play-on", line=e.key)
             self.link()
+        self.take_running()
+
+    def take_running(self):
+        """A whistle song from before the penalty may still run, and then the game begins no new one: that song gets the penalty music too.
+        It waits like a song below another one, and has its turn when it asks for sound. One that is paused does not ask."""
+        for voice, (song, total) in list(self.songs_now.items()):
+            v, e = self.voices.get(voice), self.by_song.get(song)
+            if (self.keys_now(song) or ["?"])[-1] not in PLAY or not isinstance(e, PlayOn) or e.source.voice is not None or song in self.swapped:
+                continue
+            if v and (v.behind or v.leaving or v.source is e.source):
+                continue
+            if v and v.source.voice == voice:   # it had music of its own line
+                s = v.source
+                s.give_back(v.tail if v.laid else v.left())
+                s.voice = None
+                if getattr(s, "live", False):
+                    s.set_busy(False)
+            new = self.voices[voice] = Voice(e, b"", total)
+            new.sent = new.fresh = v.sent if v else 0
+            new.waited = new.paused = new.taken = True
+            e.decide()
+            self.event(event="reseat", voice=voice, line=e.key)
+            self.send(TAKE, struct.pack("<II", voice, OWN))
+            self.ask(voice, new)
 
     def penalty_called(self):
         """A penalty at this whistle? Mostly the game plays a penalty song 2.2 s later, sometimes a big moment or a whistle song after .17 s and no penalty
@@ -603,7 +629,7 @@ class Manager:
         less = [a > b > 0 for a, b in zip(was, now)]
         if less[0] == less[1]:
             return                              # nobody, or both: the game decides
-        self.called = PENALTY[less[1]]
+        self.called, self.called_at = PENALTY[less[1]], time.monotonic()
         self.event(event="called", line=self.called)
         key = next((k for k in (f"{self.called}:{self.home}", self.called) if k in self.conf["events"]), "")
         e = self.events.get(key)
@@ -636,6 +662,10 @@ class Manager:
         if not getattr(s, "live", False) and ((v := self.voices.get(s.voice)) is None or isinstance(v.event, PlayOn) and v.leaving):
             self.drop_cues(s)
             s.next_track()
+        for voice, v in list(self.voices.items()):      # a song from before the penalty that never had its turn
+            if v.taken and v.source is s and s.voice != voice:
+                del self.voices[voice]
+                self.send(TAKE, struct.pack("<II", voice, 0))
         self.link()
 
     def near(self, key):
@@ -1208,6 +1238,7 @@ class Manager:
 
     def no_facts(self):
         self.shooter = ""                       # the setting of the player who scored last, "" when they have none
+        self.called_at = 0                      # when it was called
         self.called, self.penalty_song = "", False       # the penalty of this whistle: its line, and whether the game has played a penalty song for it
         self.now, self.in_play, self.stopped, self.hits = {}, {}, 0, set()      # the moments as the game says them, as they were when the clock last ran, and when it was stopped; those of MOMENTS that are true
         self.scored = -GOAL_HORN                # when the last goal was
@@ -1263,7 +1294,7 @@ class Manager:
         if self.now.get("Game_IsClockRunning"):
             self.in_play = self.now
             self.end_carry()
-            self.called, self.penalty_song = "", False
+            self.called, self.penalty_song, self.called_at = "", False, 0
         elif ran:
             self.stopped = time.monotonic()
         self.event(event="moments", v=self.now)
@@ -1410,6 +1441,10 @@ class Manager:
 
     def before_drop(self, now):
         """Songs are over when the puck is dropped."""
+        if self.called_at and now > self.called_at + PENALTY_SONG:      # no penalty song of the game: one that runs since before the penalty gets it
+            self.called_at = 0
+            if not self.penalty_song and not self.drop:
+                self.take_running()
         if self.drop and now > self.drop + NO_PUCK:       # no puck after all
             self.drop = 0
             for voice, v in self.voices.items():

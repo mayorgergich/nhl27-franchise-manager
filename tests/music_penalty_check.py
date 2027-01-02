@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """After a penalty the game plays a short penalty song and then a whistle song, sometimes only 5 s before the puck. Does the player's penalty song play on?
 At some penalties it plays a big moment or a whistle song .17 s after the whistle and no penalty song at all (parts 7 to 13).
+And sometimes a whistle song from before still runs when the penalty song is over, so that no new one begins (parts 14 to 19).
 usage: python3 music_penalty_check.py --songs songs.json [--manager FOLDER]
 Parts side by side with the stand-ins of standin.py: nothing can be heard. About 50 seconds. Needs FFmpeg."""
-import argparse, json, os, subprocess, sys, tempfile, threading, time, wave
+import argparse, json, os, shutil, subprocess, sys, tempfile, threading, time, wave
 here = os.path.dirname(os.path.abspath(__file__)); a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 a.add_argument("--songs", required=True); a.add_argument("--port", type=int, default=27450)
 a.add_argument("--manager", default=os.path.join(here, "..", "music")); a.add_argument("--part", type=int, help=argparse.SUPPRESS); a = a.parse_args()
-PARTS = 13
+PARTS = 19
 if not a.part:
     runs = [subprocess.Popen([sys.executable, __file__, "--songs", a.songs, "--manager", a.manager, "--port", str(a.port + n), "--part", str(n + 1)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for n in range(PARTS)]
     out = [r.communicate()[0] for r in runs]; lines = [x for o in out for x in o.splitlines() if x.startswith(("ok  ", "FAILED", "Traceback")) or "Error" in x]
@@ -35,7 +36,8 @@ def file(song):
 EVENTS = [{"penalty-away": file(7), "stoppage": file(9), "hype": file(8)}, {"penalty-away": file(7)}, {"penalty-away": file(7), "power-play": file(4), "stoppage": file(9)},
           {"penalty-home": file(6), "stoppage": file(9)}, {"penalty-away": {"source": "player"}, "stoppage": file(9)}, {"penalty-away": file(7), "stoppage": file(9)},
           {"penalty-away": file(7)}, {"penalty-home": file(6), "stoppage": file(9), "hype": file(8)}, {"penalty-away": file(7), "power-play": file(4)}, {"penalty-away": file(7)},
-          {"penalty-away": file(7), "penalty-home": file(6)}, {"penalty-away": file(7), "penalty-away:tampabay": {"source": "game"}}, {"penalty-away": {"source": "player"}}][a.part - 1]
+          {"penalty-away": file(7), "penalty-home": file(6)}, {"penalty-away": file(7), "penalty-away:tampabay": {"source": "game"}}, {"penalty-away": {"source": "player"}},
+          {"penalty-away": file(7)}, {"penalty-away": file(7), "stoppage": file(9)}, {"penalty-away": file(7), "power-play": file(4)}, {"penalty-away": file(7)}, {"penalty-away": file(7)}, {"penalty-away": {"source": "player"}}][a.part - 1]
 json.dump(dict(port=a.port, songs=os.path.abspath(a.songs), events=EVENTS, volumes=2), open(work + "/config.json", "w"))
 m = M.Manager(work + "/config.json", open(work + "/log.jsonl", "a")); threading.Thread(target=m.serve, daemon=True).start()
 
@@ -85,8 +87,40 @@ def called(song=HYPE, home=0, strength=None, after=.17, **now):
     whistle(OnPowerPlay=[1 - home, home], Strength=strength or [5 - home, 4 + home], DelayedPenaltyCount=1, **now); wait(after); return g.start(song)
 
 
-puck()
-if a.part == 1:
+def below(long=5):
+    """A whistle song has begun before the play and runs on through it, then a penalty with a short song of the game: as logged by a user. -> both"""
+    w = g.start(W); wait(1); puck(); wait(1); whistle(OnPowerPlay=[1, 0], Strength=[5, 4], DelayedPenaltyCount=1); wait(2.2)
+    v = g.start(AWAY, round(long * 187.5)); wait(long); g.end(v, True); return v, w
+
+
+def last(v, sec=.6):
+    """What is heard of this song now: (song, place in it), None: the game's own or silence."""
+    return next(((n, round(at, 1)) for _, n, at, _ in standin.look(v, len(v["heard"]) / 50 - sec - .1, sec) if n is not None), (None, 0)) if v["own"] else (None, 0)
+
+
+if a.part not in (14, 15, 16, 18, 19):
+    puck()
+if a.part == 14:
+    v, w = below(); wait(1.5); x = last(w); ok(heard(v)[0] == 7 and x[0] == 7 and 5 < x[1] < 7, f"the whistle song from before the play goes on with the penalty song: song {x[0]} at {x[1]} s")
+    g.end(w, True); wait(.1); w = g.start(W2); wait(1.3); x = last(w); ok(x[0] == 7 and 6.5 < x[1] < 8.5, f"it is over, and the next one goes on too: song {x[0]} at {x[1]} s")
+    puck(); wait(1); ok(last(w)[0] is None, "silent when the puck is dropped"); whistle(DelayedPenaltyCount=0); wait(1.5); ok(last(w)[0] is None, f"the next whistle, the same song of the game: song {last(w)[0]}")
+elif a.part == 15:
+    v, w = below(); wait(1.5); x = last(w); ok(x[0] == 7 and 5 < x[1] < 7, f"Whistles has a song of its own: song {x[0]} at {x[1]} s")
+    puck(); wait(1); whistle(DelayedPenaltyCount=0); wait(1.5); ok(last(w)[0] == 9, f"the next whistle: song {last(w)[0]}, as Whistles says"); g.end(w); puck()
+    whistle(OnPowerPlay=[0, 0], Strength=[5, 5]); wait(1); w = g.start(W2); wait(1.3); ok(last(w)[0] == 9, f"and a new whistle song: song {last(w)[0]}")
+elif a.part == 16:
+    v, w = below(); wait(1.5); ok(last(w)[0] != 7, f"Home power play is set: song {last(w)[0]}, not the penalty song")
+elif a.part == 19:
+    v, w = below(); wait(1.5); x, y = heard(v), last(w); ok(x[0] == y[0] and 5 < y[1] - x[1] < 8, f"the music player: song {x[0]} at {x[1]} s, then song {y[0]} at {y[1]} s"); puck(); wait(1)
+    whistle(DelayedPenaltyCount=0); wait(1.5); ok(last(w)[0] is None, f"the next whistle: song {last(w)[0]}, the game's own")
+elif a.part == 18:
+    w = g.start(W); wait(1); puck(); wait(1); whistle(OnPowerPlay=[1, 0], Strength=[5, 4], DelayedPenaltyCount=1); wait(3); ok(not w["own"], "no penalty song yet: the game's own")
+    wait(2.5); x = last(w); ok(x[0] == 7 and x[1] < 2.5, f"none came: the song that runs gets it, song {x[0]} at {x[1]} s"); puck(w)
+    whistle(DelayedPenaltyCount=0); wait(1); w = g.start(W2); wait(.5); ok(not w["own"], "the next whistle: the game's own again")
+elif a.part == 17:
+    w = g.start(W); wait(1); g.pause(w); v = penalty(); n = g.start(W2); wait(1.3); goes_on("the one from before is paused, and a new one begins", v, n, 7, 6); puck(n)
+    whistle(DelayedPenaltyCount=0); wait(.5); w["paused"] = False; wait(1); ok(last(w)[0] is None, f"the next whistle, the paused one goes on: song {last(w)[0]}, the game's own")
+elif a.part == 1:
     v = penalty(); w = g.start(W); wait(1.3); goes_on("the whistle song after the penalty song", v, w, 7, 6)
     g.end(w); wait(.3); h = g.start(HYPE); wait(1.3); goes_on("the game changes its song once more", v, h, 7, 7.3); puck(h)
     whistle(); wait(1); w = g.start(W2); wait(1.3); ok(heard(w)[0] == 9, f"the next whistle: song {heard(w)[0]}, as Whistles says"); puck(w)
@@ -134,4 +168,4 @@ else:
     whistle(OnPowerPlay=[1, 0], DelayedPenaltyCount=1); wait(1); g.event(M.LINE_UP); wait(.1); v = g.start(AWAY, round(5.9 * 48000 / 256)); wait(5.9); g.end(v, True); wait(.3)
     w = g.start(W); wait(1); got = {n for _, n, _, _ in standin.look(w, .2)}; ok(got == {None}, f"a whistle song that begins just before the puck, after the fade: {got or '-'}"); puck(w)
     whistle(OnPowerPlay=[0, 0]); wait(1); w = g.start(W); wait(1.3); ok(heard(w)[0] == 9, f"a whistle without a penalty: song {heard(w)[0]}")
-g.s.close(); print(len(standin.failed), "failed", flush=True); os._exit(bool(standin.failed))
+g.s.close(); shutil.rmtree(work, ignore_errors=True); print(len(standin.failed), "failed", flush=True); os._exit(bool(standin.failed))
