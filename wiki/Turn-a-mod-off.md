@@ -10,6 +10,7 @@ To switch one thing off for good:
 | Music | Switch off **OWN MUSIC** beside the start button. Or click **ALL GAME MUSIC** on **MUSIC > SOUNDTRACK** to clear what you set |
 | Scorebug | Close the game. **MODS > SCOREBUG**: pick **NHL 27** at the top of the list and click **USE** |
 | A club's scorebug | Pick it, click **CLUBS**, click the club so that it is no longer marked, then **DONE**. Then click **USE THE CHANGES** |
+| Scorebug logo of a jersey | **MODS > JERSEYS > SCOREBUG LOGO**: click the jersey and choose the first logo, then save the roster. Switch off **PAUSE MENU TOO** for the pause menu |
 | Headshot | **ROSTERS > PLAYERS**: click the picture on the player's card, then **REMOVE**. Save the roster |
 | Team names | **ROSTERS > TEAMS**: pick the club, click **UNDO THIS TEAM**, then **PUT THE OLD NAMES BACK** |
 | Roster, jerseys, team colours | In the game, choose another roster under **Customize > Active Roster** |

@@ -484,11 +484,11 @@ class Roster:
         return read_slot(gamedata.default_roster())
 
     def write_new(self, out: Path, title: str, changes: dict[int, dict], ops: list[dict] = (), when=None,
-                  jerseys=((), ()), cells=None, menus=None, built=((), ())) -> None:
+                  jerseys=((), ()), cells=None, menus=None, built=((), ()), logos=None) -> None:
         """Write a NEW slot folder `out` (RosterCustom<n>, must not exist): the edited database, the name in param.bin
         (title + subtitle: the PS save list and the manager show it) and the metadata's FileDisplayName. The game's own
-        roster list shows only "Custom Roster N" (game_label). when: the date it gets (default: now); jerseys, cells, menus, built: see save_new."""
-        from . import jerseybuild, jerseyunlock, rostertables
+        roster list shows only "Custom Roster N" (game_label). when: the date it gets (default: now); jerseys, cells, menus, built, logos: see save_new."""
+        from . import jerseybuild, jerseylogos, jerseyunlock, rostertables
         dec = self.build_db(changes, ops)
         if any(jerseys):
             dec = jerseyunlock.apply(dec, *jerseys)
@@ -496,6 +496,8 @@ class Roster:
             dec = jerseybuild.apply(dec, *built)
         for team, order in (menus or {}).items():
             dec = rostertables.arrange(dec, team, order)
+        if logos:
+            dec = jerseylogos.apply(dec, logos)
         self.write_dec(out, title, rostertables.cells(dec, cells) if cells else dec, when)
 
     def write_dec(self, out: Path, title: str, dec: bytes, when=None) -> None:
@@ -712,16 +714,17 @@ def _with_vfile(sd: SlotData, name: str, blob: bytes) -> SlotData:
 
 
 def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: list[dict] = (), jerseys=((), ()),
-             cells=None, menus=None, built=((), ())) -> dict:
+             cells=None, menus=None, built=((), ()), logos=None) -> dict:
     """Write roster `r` with its edits as a NEW custom roster: the next free RosterCustom<n>, never an existing one. Prepared
     in the app's own folder, read back and checked edit by edit, moved into the save folder in one step, checked again.
     Refused while the game that owns the save folder runs (looked at before the work and once more before the move).
     jerseys: (lines to add to jersey menus, lines to take out), see nhl27core.jerseyunlock. cells: {(table, row, field): value} of teams
     and arenas, menus: {team: its jerseys in their new order, after `jerseys` and `built`}, see nhl27core.rostertables.
     built: (jerseys made of the game's parts to add or replace, lines of such to take out), see nhl27core.jerseybuild.
+    logos: {(team, jersey): its logo in the scorebug}, see nhl27core.jerseylogos.
     folder / home: store.SaveFolder, store.Home. Returns {"slot", "title", "players"}."""
     from . import store
-    _can_save(folder, changes, ops, jerseys, cells, menus, built)
+    _can_save(folder, changes, ops, jerseys, cells, menus, built, logos)
     ops = [dict(o) for o in ops]                                       # writing notes the new players' ids in them
     free = next_free(folder.dir)
     if free is None:
@@ -730,7 +733,7 @@ def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: 
     title = _title(name or default_name)
     stage = folder.staging("roster")
     try:
-        new = _prepared(stage, slot, r, title, changes, ops, jerseys, cells, menus, built)
+        new = _prepared(stage, slot, r, title, changes, ops, jerseys, cells, menus, built, logos)
         content = db_hash(new)
         _closed(folder, "Nothing was written into the save folder")
         live = folder.dir / slot
@@ -742,16 +745,16 @@ def save_new(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: 
     if db_hash(live) != content:
         raise store.SafetyError(f"{slot} was written, but reading it back gave something else: delete it in the game")
     remember_name(home.root, slot, title, content)
-    return _saved(home, "roster-written", r, slot, title, changes, ops, jerseys, cells, menus, built)
+    return _saved(home, "roster-written", r, slot, title, changes, ops, jerseys, cells, menus, built, logos)
 
 
 def save_over(r: Roster, folder, home, name: str, changes: dict[int, dict], ops: list[dict] = (), jerseys=((), ()),
-              cells=None, menus=None, built=((), ())) -> dict:
+              cells=None, menus=None, built=((), ()), logos=None) -> dict:
     """Write custom roster `r` with its edits over itself. Like save_new, and: the roster in the save folder must still be the one
     that was opened; it is copied to the app's backups first and the copy checked; the two change places with a journal
     (store.SaveFolder.recover finishes or takes back a swap that was cut off). name "": it keeps its name. undo_over puts it back."""
     from . import store
-    _can_save(folder, changes, ops, jerseys, cells, menus, built)
+    _can_save(folder, changes, ops, jerseys, cells, menus, built, logos)
     ops = [dict(o) for o in ops]                                       # writing notes the new players' ids in them
     slot = r.slot.name
     live = folder.dir / slot
@@ -767,7 +770,7 @@ def save_over(r: Roster, folder, home, name: str, changes: dict[int, dict], ops:
     title = _title(name or (entry or {}).get("name") or read_param(live)["title"] or game_label(slot))
     stage = folder.staging("roster-over")
     try:
-        new = _prepared(stage / "new", slot, r, title, changes, ops, jerseys, cells, menus, built)
+        new = _prepared(stage / "new", slot, r, title, changes, ops, jerseys, cells, menus, built, logos)
         now = db_hash(new)
         _closed(folder, "Nothing was written into the save folder")
         backup = home.make_copy("backups", live, "before-save-over", content=content)
@@ -775,7 +778,7 @@ def save_over(r: Roster, folder, home, name: str, changes: dict[int, dict], ops:
     finally:
         folder.drop_stage(stage)
     remember_name(home.root, slot, title, now, before={"path": backup["path"], "entry": entry})
-    return _saved(home, "roster-written-over", r, slot, title, changes, ops, jerseys, cells, menus, built)
+    return _saved(home, "roster-written-over", r, slot, title, changes, ops, jerseys, cells, menus, built, logos)
 
 
 def before_over(home_root: Path, slot: str) -> str:
@@ -834,18 +837,18 @@ def _closed(folder, what: str) -> None:
         raise store.SafetyError(f"{st.text}. {what}")
 
 
-def _can_save(folder, changes, ops, jerseys, cells, menus, built) -> None:
-    if not changes and not ops and not any(jerseys) and not cells and not menus and not any(built):
+def _can_save(folder, changes, ops, jerseys, cells, menus, built, logos) -> None:
+    if not changes and not ops and not any(jerseys) and not cells and not menus and not any(built) and not logos:
         raise ValueError("nothing to save")
     _closed(folder, "Quit the game first")
 
 
-def _prepared(where: Path, slot: str, r: Roster, title: str, changes, ops, jerseys, cells, menus, built) -> Path:
+def _prepared(where: Path, slot: str, r: Roster, title: str, changes, ops, jerseys, cells, menus, built, logos) -> Path:
     """The edited roster as a slot folder `where`/`slot`, read back and checked edit by edit."""
-    from . import jerseybuild, jerseyunlock, rostertables
+    from . import jerseybuild, jerseylogos, jerseyunlock, rostertables
     where.mkdir(exist_ok=True)
     new = where / slot
-    r.write_new(new, title, changes, ops, jerseys=jerseys, cells=cells, menus=menus, built=built)
+    r.write_new(new, title, changes, ops, jerseys=jerseys, cells=cells, menus=menus, built=built, logos=logos)
     written = Roster(new)
     _verify(written, changes, ops)
     add, out = {*jerseys[0], *((j["team"], jerseybuild.address(j)) for j in built[0])}, {*jerseys[1], *built[1]}
@@ -857,16 +860,18 @@ def _prepared(where: Path, slot: str, r: Roster, title: str, changes, ops, jerse
         raise ValueError(f"verification failed: {', '.join(bad[:3])}")
     if any([x["key"] for x in rostertables.menu(written.sd.dec, team)] != list(order) for team, order in (menus or {}).items()):
         raise ValueError("verification failed: a jersey menu is not in the chosen order")
+    if logos and (bad := jerseylogos.wrong(written.sd.dec, logos)):
+        raise ValueError(f"verification failed: the logo of jersey {', '.join(bad[:3])}")
     return new
 
 
-def _saved(home, event: str, r: Roster, slot: str, title: str, changes, ops, jerseys, cells, menus, built) -> dict:
+def _saved(home, event: str, r: Roster, slot: str, title: str, changes, ops, jerseys, cells, menus, built, logos) -> dict:
     players = len(set(changes) | {o.get("newPid", o.get("pid")) for o in ops})
     home.log({"event": event, "slot": slot, "title": title, "from": r.slot.name, "players": len(changes),
               "fields": sum(len(v) for v in changes.values()), "moves": sum(o["op"] == "move" for o in ops),
               "created": sum(o["op"] == "create" for o in ops), "jerseys": len(jerseys[0]), "jerseysOut": len(jerseys[1]),
               "cells": len(cells or ()), "menus": len(menus or ()),
-              "built": len(built[0]), "builtOut": len(built[1])})
+              "built": len(built[0]), "builtOut": len(built[1]), "logos": len(logos or ())})
     return {"slot": slot, "title": title, "players": players}
 
 

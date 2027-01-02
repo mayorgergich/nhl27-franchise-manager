@@ -108,6 +108,7 @@ class JerseyMaker(QObject):
         unlock.maker, scorebug.shirts = self, self
         unlock.changed.connect(self.changed)
         scorebug.changed.connect(self.changed)
+        scorebug.changed.connect(unlock.changed)
 
     # ------------------------------------------------------------ folders
     def _dir(self) -> Path:

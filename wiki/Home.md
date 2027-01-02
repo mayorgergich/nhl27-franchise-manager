@@ -2,7 +2,7 @@
 
 Short answers to common questions, one page each. Every page says what to click, and what to check if it doesn't work.
 
-These pages describe **version 0.17.0**. The app is in **BETA, on the way to version 1.0.0**. The Windows version is tested with Wine, not on a real Windows PC yet.
+These pages describe **version 0.18.0**. The app is in **BETA, on the way to version 1.0.0**. The Windows version is tested with Wine, not on a real Windows PC yet.
 
 **New here?** [Install it on Windows](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Install-on-Windows) or [on Linux](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Install-on-Linux), then [choose the two folders](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Choose-the-game-folder-and-the-Faceoff-folder).
 
@@ -52,6 +52,7 @@ These pages describe **version 0.17.0**. The app is in **BETA, on the way to ver
 - [How do I change a team's name, colours or goal horn?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Change-a-team)
 - [How do I unlock hidden jerseys?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Unlock-hidden-jerseys)
 - [How do I make my own jersey?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Make-your-own-jersey)
+- [How do I get the right logo in the scorebug for an older jersey?](https://github.com/mayorgergich/nhl27-franchise-manager/wiki/Give-a-jersey-its-own-logo-in-the-scorebug)
 
 ## Franchise and Be a Pro
 
