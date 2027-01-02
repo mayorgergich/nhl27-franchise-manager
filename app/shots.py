@@ -795,6 +795,10 @@ class ShotRunner(QObject):
         new = ["Testville Bears", "TST", "Bears", "Toronto Maple Leafs"]
         return [
             (".ta", lambda: (rm.refresh(), rm.openRoster("base"))), *idle, (".tb", lambda: nav("rteams")), ("teams-open", lambda: want("Montreal, nothing pending", (club()["name"], names(), rm.info["pending"]), ("MONTREAL CANADIENS", ["Montreal", "Canadiens", "Montreal Canadiens", "MTL"], False))),
+            (".tb1", lambda: te.setLeague("World Juniors")), (".tb2", lambda: te.select(342)), (".tb3", lambda: (te.rename("city", "No"), te.setLink("arena", "EDMONTON OILERS"))),
+            ("teams-national", lambda: want("Canada's juniors in Edmonton, no names to change", (club()["name"], club()["arena"], club()["names"], len(te.info["clubs"]), [x["text"] for x in te.changes()]), ("CANADA - MENS JUNIORS", "EDMONTON OILERS", [], 10, ["HOME ARENA"]))),
+            (".tb4", lambda: (te.setLink("arena", "OWN"), te.setLink("horn", "EDMONTON OILERS"))), ("teams-national-horn", lambda: want("Edmonton's horn in its own arena", (club()["ownArena"], club()["horn"]), (True, "EDMONTON OILERS"))),
+            (".tb5", lambda: te.revert()), (".tb6", lambda: (te.select(15), want("back, nothing pending", (club()["name"], rm.info["pending"]), ("MONTREAL CANADIENS", False)))),
             (".tc", lambda: click("feprimarycolor")), ("teams-palette", lambda: typed("00c040")),
             (".tc1", lambda: click("feprimarycolor")), (".tc2", lambda: click("pick3")), (".tc3", lambda: want("a colour of the palette", (first(), named("palette")), (te.info["palette"][3], None))),
             (".tc4", lambda: click("feprimarycolor")), (".tc5", lambda: click("pickBack")), (".tc6", lambda: want("back to the old one", rm.info["editedTeams"], 0)), (".tc7", lambda: click("feprimarycolor")), (".tc8", lambda: typed("00c040")),
